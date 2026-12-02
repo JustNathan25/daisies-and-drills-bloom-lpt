@@ -54,15 +54,39 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
     );
   }
 
-  /// Builds a PRC-weighted Mock Examination pool respecting Elementary (40/60)
-  /// or Secondary (20/40/40) distribution as closely as available items allow.
+  /// Builds a true PRC-weighted Mock Examination pool enforcing exact
+  /// Elementary (40% GenEd / 60% ProfEd) or Secondary (20% GenEd / 40% ProfEd /
+  /// 40% Specialization) proportions up to the largest balanced total supported
+  /// by the available question bank.
   List<LptQuestion> _buildMockExamPool() {
     final appState = widget.appState;
-    final pool = <LptQuestion>[];
-    for (final subject in appState.activeSubjects) {
+    final subjects = appState.activeSubjects;
+    final rng = Random();
+
+    final bySubject = <LptSubject, List<LptQuestion>>{};
+    double maxBalancedTotal = double.infinity;
+
+    for (final subject in subjects) {
       final qs = List<LptQuestion>.from(appState.questionsForSubject(subject))
-        ..shuffle(Random());
-      pool.addAll(qs);
+        ..shuffle(rng);
+      bySubject[subject] = qs;
+      final weight = appState.level.weightFor(subject);
+      if (weight > 0) {
+        final possible = qs.length / weight;
+        if (possible < maxBalancedTotal) {
+          maxBalancedTotal = possible;
+        }
+      }
+    }
+
+    final total = maxBalancedTotal.isFinite ? maxBalancedTotal.floor() : 0;
+    final pool = <LptQuestion>[];
+    for (final subject in subjects) {
+      final qs = bySubject[subject] ?? const <LptQuestion>[];
+      final target = total > 0
+          ? (total * appState.level.weightFor(subject)).round().clamp(1, qs.length)
+          : qs.length;
+      pool.addAll(qs.take(target));
     }
     return pool;
   }

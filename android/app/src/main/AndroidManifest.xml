@@ -1,5 +1,6 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:label="Daisies&amp;Drills"
         android:name="${applicationName}"
@@ -26,6 +27,10 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Native Android Daily Study Reminder Receiver -->
+        <receiver
+            android:name=".BloomReminderReceiver"
+            android:exported="false" />
         <!-- Native Android Home Screen Daily Quiz Widget -->
         <receiver
             android:name=".BloomDailyQuizWidgetProvider"

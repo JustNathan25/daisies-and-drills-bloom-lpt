@@ -645,6 +645,11 @@ class BloomAppState extends ChangeNotifier {
     _studyRemindersEnabled = value;
     notifyListeners();
     await _saveToStorage();
+    await HomeWidgetBridge.scheduleDailyReminder(
+      enabled: _studyRemindersEnabled,
+      hour: _studyReminderHour,
+      minute: _studyReminderMinute,
+    );
   }
 
   Future<void> setStudyReminderTime(int hour, int minute) async {
@@ -653,6 +658,11 @@ class BloomAppState extends ChangeNotifier {
     _studyRemindersEnabled = true;
     notifyListeners();
     await _saveToStorage();
+    await HomeWidgetBridge.scheduleDailyReminder(
+      enabled: true,
+      hour: _studyReminderHour,
+      minute: _studyReminderMinute,
+    );
   }
 
   // Home Screen Widget Setters & Native Sync
@@ -693,8 +703,20 @@ class BloomAppState extends ChangeNotifier {
   }
 
   Future<void> syncHomeWidget({bool resetAnswer = false}) async {
+    LptSubject? subj;
+    if (_widgetSubjectFilter == 'genEd') {
+      subj = LptSubject.genEd;
+    } else if (_widgetSubjectFilter == 'profEd') {
+      subj = LptSubject.profEd;
+    } else if (_widgetSubjectFilter == 'specialization' &&
+        _level == LptLevel.secondary) {
+      subj = LptSubject.specialization;
+    }
+    final rotationPool = buildAdaptiveDrill(subject: subj, count: 12);
     await HomeWidgetBridge.updateWidget(
       question: currentWidgetQuestion,
+      rotationPool: rotationPool.isNotEmpty ? rotationPool : LptContentBank.questions.take(12).toList(),
+      refreshHours: _widgetRefreshHours,
       streakDays: _streakDays,
       showStreak: _widgetShowStreak,
       darkMode: _widgetDarkTheme,
@@ -741,6 +763,21 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
     await _saveToStorage();
     _syncProfileInBackground();
+    if (_sync.isSignedIn && !_isPreviewMode) {
+      unawaited(
+        _sync
+            .upsertQuestionState(
+              questionId: q.id,
+              subject: q.subject,
+              isBookmarked: _bookmarkedIds.contains(q.id),
+              isIncorrect: _incorrectIds.contains(q.id),
+              nextReviewAt: DateTime.tryParse(updatedMem.nextReviewIso ?? ''),
+            )
+            .catchError((_) {
+          _hasPendingSync = true;
+        }),
+      );
+    }
     await syncHomeWidget();
   }
 
@@ -1151,7 +1188,37 @@ class BloomAppState extends ChangeNotifier {
             if (row['is_bookmarked'] == true) _bookmarkedIds.add(qId);
             if (row['is_incorrect'] == true) _incorrectIds.add(qId);
             final nextIso = row['next_review_at'] as String?;
-            if (nextIso != null) _nextReviewAtIso[qId] = nextIso;
+            if (nextIso != null) {
+              _nextReviewAtIso[qId] = nextIso;
+              _memoryStates.putIfAbsent(
+                qId,
+                () => QuestionMemoryState(
+                  questionId: qId,
+                  nextReviewIso: nextIso,
+                  lapses: row['is_incorrect'] == true ? 1 : 0,
+                  repetitions: row['is_incorrect'] == true ? 0 : 1,
+                ),
+              );
+            }
+          }
+
+          // Reconstruct per-subject accuracy counters on fresh devices / re-login
+          if (_subjectAttempted.isEmpty && _sessions.isNotEmpty) {
+            for (final s in _sessions) {
+              final subjName = s.subjectName;
+              if (subjName == null) continue;
+              final subj = LptSubject.values.cast<LptSubject?>().firstWhere(
+                    (e) => e?.name == subjName,
+                    orElse: () => null,
+                  );
+              if (subj != null) {
+                _subjectAttempted[subj] =
+                    (_subjectAttempted[subj] ?? 0) + s.totalItems;
+                _subjectCorrect[subj] =
+                    (_subjectCorrect[subj] ?? 0) + s.correctCount;
+                _lastSubjectPracticeIso.putIfAbsent(subj, () => s.timestampIso);
+              }
+            }
           }
 
           for (final row in snapshot.moduleProgress) {
@@ -1205,11 +1272,32 @@ class BloomAppState extends ChangeNotifier {
     for (final stat in _attemptStats.values) {
       await _sync.upsertAttemptStats(stat);
     }
-    for (final entry in _moduleProgress.entries) {
+    final allModuleIds = <String>{
+      ..._moduleProgress.keys,
+      ..._savedModuleIds,
+    };
+    for (final mId in allModuleIds) {
       await _sync.upsertModuleProgress(
-        moduleId: entry.key,
-        progress: entry.value,
-        isSaved: _savedModuleIds.contains(entry.key),
+        moduleId: mId,
+        progress: _moduleProgress[mId] ?? 0.0,
+        isSaved: _savedModuleIds.contains(mId),
+      );
+    }
+    final questionById = {for (final q in allQuestions) q.id: q};
+    final allQuestionStateIds = <String>{
+      ..._bookmarkedIds,
+      ..._incorrectIds,
+      ..._nextReviewAtIso.keys,
+    };
+    for (final qId in allQuestionStateIds) {
+      final q = questionById[qId];
+      if (q == null) continue;
+      await _sync.upsertQuestionState(
+        questionId: qId,
+        subject: q.subject,
+        isBookmarked: _bookmarkedIds.contains(qId),
+        isIncorrect: _incorrectIds.contains(qId),
+        nextReviewAt: DateTime.tryParse(_nextReviewAtIso[qId] ?? ''),
       );
     }
   }
@@ -1387,7 +1475,7 @@ class BloomAppState extends ChangeNotifier {
     _saveToStorage();
 
     if (_sync.isSignedIn && !_isPreviewMode) {
-      final q = LptContentBank.questions.firstWhere(
+      final q = allQuestions.firstWhere(
         (item) => item.id == questionId,
         orElse: () => LptContentBank.questions.first,
       );

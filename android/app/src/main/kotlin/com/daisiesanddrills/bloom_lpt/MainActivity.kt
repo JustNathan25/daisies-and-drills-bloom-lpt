@@ -1,8 +1,10 @@
 package com.daisiesanddrills.bloom_lpt
 
+import android.Manifest
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.pm.PackageManager
 import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -11,6 +13,7 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.daisiesanddrills.bloom_lpt/home_widget"
+        private const val NOTIF_PERMISSION_REQ = 7101
     }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -41,6 +44,14 @@ class MainActivity : FlutterActivity() {
                             }
                             (args["correctIndex"] as? Number)?.let {
                                 editor.putInt(BloomDailyQuizWidgetProvider.KEY_CORRECT_INDEX, it.toInt())
+                            }
+                            (args["refreshHours"] as? Number)?.let {
+                                editor.putInt(BloomDailyQuizWidgetProvider.KEY_REFRESH_HOURS, it.toInt())
+                            }
+                            (args["questionPoolJson"] as? String)?.let {
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_POOL_JSON, it)
+                                editor.putInt(BloomDailyQuizWidgetProvider.KEY_POOL_INDEX, 0)
+                                editor.putLong(BloomDailyQuizWidgetProvider.KEY_LAST_ROTATED_MS, System.currentTimeMillis())
                             }
                             if (args["resetAnswer"] == true) {
                                 editor.putInt(BloomDailyQuizWidgetProvider.KEY_SELECTED_INDEX, -1)
@@ -97,6 +108,28 @@ class MainActivity : FlutterActivity() {
                         } else {
                             result.success(null)
                         }
+                    }
+
+                    "scheduleDailyReminder" -> {
+                        val args = call.arguments as? Map<*, *>
+                        val enabled = args?.get("enabled") as? Boolean ?: false
+                        val hour = (args?.get("hour") as? Number)?.toInt() ?: 19
+                        val minute = (args?.get("minute") as? Number)?.toInt() ?: 0
+
+                        if (enabled) {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                            ) {
+                                requestPermissions(
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    NOTIF_PERMISSION_REQ
+                                )
+                            }
+                            BloomReminderReceiver.scheduleDaily(this, hour, minute)
+                        } else {
+                            BloomReminderReceiver.cancel(this)
+                        }
+                        result.success(true)
                     }
 
                     else -> result.notImplemented()

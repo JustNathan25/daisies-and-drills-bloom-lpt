@@ -32,6 +32,7 @@ class StudyMaterialsScreen extends StatefulWidget {
 class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
   String _searchQuery = '';
   LptSubject? _selectedSubject;
+  bool _savedOnly = false;
 
   IconData _iconFor(String name) {
     switch (name) {
@@ -258,7 +259,10 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
     final continueModule = widget.appState.continueReadingModule;
     final hasStartedReading = continueModule.progress > 0;
 
+    final savedCount = allModules.where((m) => m.isSaved).length;
+
     final filtered = allModules.where((m) {
+      final matchesSaved = !_savedOnly || m.isSaved;
       final matchesSubject =
           _selectedSubject == null || m.subject == _selectedSubject;
       final q = _searchQuery.trim().toLowerCase();
@@ -266,7 +270,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
           m.title.toLowerCase().contains(q) ||
           m.summary.toLowerCase().contains(q) ||
           m.subCategory.toLowerCase().contains(q);
-      return matchesSubject && matchesQuery;
+      return matchesSaved && matchesSubject && matchesQuery;
     }).toList();
 
     return SafeArea(
@@ -317,8 +321,20 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                 children: [
                   _FilterChip(
                     label: 'All (${allModules.length})',
-                    selected: _selectedSubject == null,
-                    onTap: () => setState(() => _selectedSubject = null),
+                    selected: _selectedSubject == null && !_savedOnly,
+                    onTap: () => setState(() {
+                      _selectedSubject = null;
+                      _savedOnly = false;
+                    }),
+                  ),
+                  const SizedBox(width: BloomSpacing.sm),
+                  _FilterChip(
+                    label: 'Saved ($savedCount)',
+                    selected: _savedOnly,
+                    onTap: () => setState(() {
+                      _savedOnly = !_savedOnly;
+                      if (_savedOnly) _selectedSubject = null;
+                    }),
                   ),
                   const SizedBox(width: BloomSpacing.sm),
                   ...activeSubjects.map(
@@ -326,8 +342,11 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                       padding: const EdgeInsets.only(right: BloomSpacing.sm),
                       child: _FilterChip(
                         label: subject.shortLabel,
-                        selected: _selectedSubject == subject,
-                        onTap: () => setState(() => _selectedSubject = subject),
+                        selected: _selectedSubject == subject && !_savedOnly,
+                        onTap: () => setState(() {
+                          _savedOnly = false;
+                          _selectedSubject = subject;
+                        }),
                       ),
                     ),
                   ),

@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.widget.RemoteViews
+import org.json.JSONArray
 
 class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
 
@@ -27,6 +28,10 @@ class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
         const val KEY_STREAK_DAYS = "streak_days"
         const val KEY_SHOW_STREAK = "show_streak"
         const val KEY_DARK_MODE = "dark_mode"
+        const val KEY_REFRESH_HOURS = "refresh_hours"
+        const val KEY_LAST_ROTATED_MS = "last_rotated_ms"
+        const val KEY_POOL_JSON = "question_pool_json"
+        const val KEY_POOL_INDEX = "question_pool_index"
         const val KEY_PENDING_Q_ID = "pending_answered_question_id"
         const val KEY_PENDING_CORRECT = "pending_answered_correct"
 
@@ -38,6 +43,44 @@ class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
                 for (id in ids) {
                     updateSingleWidget(context, manager, id)
                 }
+            }
+        }
+
+        private fun rotateQuestionIfDue(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            val poolJson = prefs.getString(KEY_POOL_JSON, null) ?: return
+            val refreshHours = prefs.getInt(KEY_REFRESH_HOURS, 24).coerceAtLeast(1)
+            val lastRotated = prefs.getLong(KEY_LAST_ROTATED_MS, 0L)
+            val now = System.currentTimeMillis()
+            val elapsedMs = now - lastRotated
+            val intervalMs = refreshHours * 3600_000L
+
+            if (lastRotated > 0L && elapsedMs < intervalMs) {
+                return
+            }
+
+            try {
+                val arr = JSONArray(poolJson)
+                if (arr.length() <= 1) return
+                val nextIdx = (prefs.getInt(KEY_POOL_INDEX, 0) + 1) % arr.length()
+                val item = arr.getJSONObject(nextIdx)
+                val choices = item.getJSONArray("choices")
+                if (choices.length() < 4) return
+
+                prefs.edit()
+                    .putInt(KEY_POOL_INDEX, nextIdx)
+                    .putLong(KEY_LAST_ROTATED_MS, now)
+                    .putString(KEY_QUESTION_ID, item.getString("id"))
+                    .putString(KEY_QUESTION_TEXT, item.getString("prompt"))
+                    .putString(KEY_CHOICE_0, choices.getString(0))
+                    .putString(KEY_CHOICE_1, choices.getString(1))
+                    .putString(KEY_CHOICE_2, choices.getString(2))
+                    .putString(KEY_CHOICE_3, choices.getString(3))
+                    .putInt(KEY_CORRECT_INDEX, item.getInt("correctIndex"))
+                    .putInt(KEY_SELECTED_INDEX, -1)
+                    .apply()
+            } catch (_: Exception) {
+                // Ignore malformed cached pool
             }
         }
 
@@ -65,7 +108,6 @@ class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
 
             val views = RemoteViews(context.packageName, R.layout.bloom_daily_quiz_widget)
 
-            // Apply Light or Warm Espresso Dark theme
             val primaryInk = if (darkMode) Color.parseColor("#FFD873") else Color.parseColor("#3A1D0C")
             val bodyInk = if (darkMode) Color.parseColor("#F5F1EA") else Color.parseColor("#1B1C19")
             val mutedInk = if (darkMode) Color.parseColor("#C5BDB2") else Color.parseColor("#474744")
@@ -129,7 +171,6 @@ class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
                 views.setOnClickPendingIntent(optionIds[i], pending)
             }
 
-            // Footer status
             val statusText = when {
                 selectedIndex == correctIndex -> "Correct! Daily drill complete."
                 selectedIndex >= 0 -> "Good try! Review in app."
@@ -144,7 +185,6 @@ class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_status, statusText)
             views.setTextColor(R.id.widget_status, if (darkMode && selectedIndex < 0) mutedInk else statusColor)
 
-            // Open App tap intent
             val launchIntent = Intent(context, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
             }
@@ -166,6 +206,7 @@ class BloomDailyQuizWidgetProvider : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray
     ) {
+        rotateQuestionIfDue(context)
         for (appWidgetId in appWidgetIds) {
             updateSingleWidget(context, appWidgetManager, appWidgetId)
         }
