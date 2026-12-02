@@ -99,4 +99,36 @@ class HomeWidgetBridge {
       return false;
     }
   }
+
+  /// Returns `true` if notifications are allowed, `false` if not yet granted on
+  /// Android 13+, or `null` on unsupported/test platforms.
+  static Future<bool?> checkNotificationPermission() async {
+    try {
+      return await _channel.invokeMethod<bool>('checkNotificationPermission');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Shows the official Android system notification permission prompt (Android 13+).
+  static Future<bool> requestNotificationPermission() async {
+    try {
+      final result =
+          await _channel.invokeMethod<bool>('requestNotificationPermission');
+      return result ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Immediately fires a heads-up pop-up notification outside the app so the
+  /// user can verify pop-up reminders are working.
+  static Future<bool> sendTestNotification() async {
+    try {
+      final result = await _channel.invokeMethod<bool>('sendTestNotification');
+      return result ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

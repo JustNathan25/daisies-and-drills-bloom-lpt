@@ -1,6 +1,7 @@
 package com.daisiesanddrills.bloom_lpt
 
 import android.app.AlarmManager
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -13,7 +14,8 @@ import java.util.Calendar
 class BloomReminderReceiver : BroadcastReceiver() {
 
     companion object {
-        private const val CHANNEL_ID = "bloom_daily_reminder"
+        // IMPORTANCE_HIGH enables heads-up pop-up banners outside the app.
+        private const val CHANNEL_ID = "bloom_daily_reminder_high"
         private const val NOTIFICATION_ID = 7001
         private const val REQUEST_CODE = 7002
 
@@ -56,47 +58,61 @@ class BloomReminderReceiver : BroadcastReceiver() {
             )
             alarmManager.cancel(pending)
         }
+
+        fun showHeadsUpNotification(
+            context: Context,
+            title: String = "Time for your LPT mini drill!",
+            body: String = "Take a quick 5-minute review on Daisies&Drills to keep your streak blooming."
+        ) {
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val channel = NotificationChannel(
+                    CHANNEL_ID,
+                    "Daily LPT Study Reminders",
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = "Pop-up reminders to keep your LPT study streak blooming."
+                    enableVibration(true)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                }
+                manager.createNotificationChannel(channel)
+            }
+
+            val launchIntent = Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val contentPending = PendingIntent.getActivity(
+                context,
+                REQUEST_CODE + 1,
+                launchIntent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+
+            val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Notification.Builder(context, CHANNEL_ID)
+            } else {
+                @Suppress("DEPRECATION")
+                Notification.Builder(context)
+                    .setPriority(Notification.PRIORITY_HIGH)
+                    .setDefaults(Notification.DEFAULT_ALL)
+            }
+
+            val notification = builder
+                .setSmallIcon(R.mipmap.ic_launcher)
+                .setContentTitle(title)
+                .setContentText(body)
+                .setCategory(Notification.CATEGORY_REMINDER)
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .setAutoCancel(true)
+                .setContentIntent(contentPending)
+                .build()
+
+            manager.notify(NOTIFICATION_ID, notification)
+        }
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                "Daily LPT Study Reminders",
-                NotificationManager.IMPORTANCE_DEFAULT
-            ).apply {
-                description = "Gentle daily reminders to keep your LPT study streak blooming."
-            }
-            manager.createNotificationChannel(channel)
-        }
-
-        val launchIntent = Intent(context, MainActivity::class.java).apply {
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-        }
-        val contentPending = PendingIntent.getActivity(
-            context,
-            REQUEST_CODE + 1,
-            launchIntent,
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
-
-        val builder = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            android.app.Notification.Builder(context, CHANNEL_ID)
-        } else {
-            @Suppress("DEPRECATION")
-            android.app.Notification.Builder(context)
-        }
-
-        val notification = builder
-            .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("Time for your LPT mini drill!")
-            .setContentText("Take a quick 5-minute review on Daisies&Drills to keep your streak blooming.")
-            .setAutoCancel(true)
-            .setContentIntent(contentPending)
-            .build()
-
-        manager.notify(NOTIFICATION_ID, notification)
+        showHeadsUpNotification(context)
     }
 }

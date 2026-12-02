@@ -86,6 +86,7 @@ class BloomAppState extends ChangeNotifier {
   bool _studyRemindersEnabled = false;
   int _studyReminderHour = 19; // 7:00 PM default
   int _studyReminderMinute = 0;
+  bool _notificationPromptShown = false;
 
   // Home Screen Widget Preferences
   String _widgetSubjectFilter = 'adaptive'; // adaptive, genEd, profEd, specialization
@@ -112,6 +113,7 @@ class BloomAppState extends ChangeNotifier {
   bool get studyRemindersEnabled => _studyRemindersEnabled;
   int get studyReminderHour => _studyReminderHour;
   int get studyReminderMinute => _studyReminderMinute;
+  bool get notificationPromptShown => _notificationPromptShown;
   String get widgetSubjectFilter => _widgetSubjectFilter;
   bool get widgetShowStreak => _widgetShowStreak;
   bool get widgetDarkTheme => _widgetDarkTheme;
@@ -665,6 +667,12 @@ class BloomAppState extends ChangeNotifier {
     );
   }
 
+  Future<void> markNotificationPromptShown() async {
+    if (_notificationPromptShown) return;
+    _notificationPromptShown = true;
+    await _saveToStorage();
+  }
+
   // Home Screen Widget Setters & Native Sync
   Future<void> setWidgetSubjectFilter(String filter) async {
     _widgetSubjectFilter = filter;
@@ -836,6 +844,8 @@ class BloomAppState extends ChangeNotifier {
         _studyRemindersEnabled = map['studyRemindersEnabled'] as bool? ?? false;
         _studyReminderHour = (map['studyReminderHour'] as num?)?.toInt() ?? 19;
         _studyReminderMinute = (map['studyReminderMinute'] as num?)?.toInt() ?? 0;
+        _notificationPromptShown =
+            map['notificationPromptShown'] as bool? ?? false;
         _widgetSubjectFilter =
             map['widgetSubjectFilter'] as String? ?? 'adaptive';
         _widgetShowStreak = map['widgetShowStreak'] as bool? ?? true;
@@ -1330,6 +1340,7 @@ class BloomAppState extends ChangeNotifier {
         'studyRemindersEnabled': _studyRemindersEnabled,
         'studyReminderHour': _studyReminderHour,
         'studyReminderMinute': _studyReminderMinute,
+        'notificationPromptShown': _notificationPromptShown,
         'widgetSubjectFilter': _widgetSubjectFilter,
         'widgetShowStreak': _widgetShowStreak,
         'widgetDarkTheme': _widgetDarkTheme,

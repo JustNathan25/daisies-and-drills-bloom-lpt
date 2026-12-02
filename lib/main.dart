@@ -10,6 +10,7 @@ import 'screens/progress_screen.dart';
 import 'screens/quiz_hub_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/home_widget_bridge.dart';
 import 'services/supabase_sync_service.dart';
 import 'state/bloom_app_state.dart';
 import 'theme/bloom_theme.dart';
@@ -155,6 +156,88 @@ class _BloomMainShellState extends State<BloomMainShell> {
   int _tabIndex = 0;
   // Lazy-instantiate tabs only once visited to minimize startup work on low-end phones.
   final Set<int> _visitedTabs = {0};
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _maybeRequestNotificationApproval();
+    });
+  }
+
+  /// After install / first entry into the dashboard, asks the user's approval
+  /// before invoking Android's system POST_NOTIFICATIONS permission dialog.
+  Future<void> _maybeRequestNotificationApproval() async {
+    if (!mounted || widget.appState.notificationPromptShown) return;
+    final hasPerm = await HomeWidgetBridge.checkNotificationPermission();
+    // `null` means non-Android or test environment; `true` means already granted.
+    if (hasPerm != false || !mounted) return;
+
+    await widget.appState.markNotificationPromptShown();
+    if (!mounted) return;
+
+    final cs = Theme.of(context).colorScheme;
+    final approve = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: cs.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(BloomRadius.xl),
+        ),
+        title: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: cs.primaryContainer,
+              ),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.notifications_active_outlined,
+                size: 20,
+                color: cs.secondary,
+              ),
+            ),
+            const SizedBox(width: BloomSpacing.md),
+            Expanded(
+              child: Text(
+                'Allow Study Reminders?',
+                style: BloomTypography.titleLg(color: cs.secondary),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          'Allow Daisies&Drills to send gentle pop-up reminders for your daily LPT mini drills and streak alerts. You can turn them off anytime in Profile.',
+          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Not Now'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: BloomColors.primary,
+              foregroundColor: BloomColors.onPrimary,
+              elevation: 0,
+            ),
+            child: const Text('Allow Notifications'),
+          ),
+        ],
+      ),
+    );
+
+    if (approve == true) {
+      final granted = await HomeWidgetBridge.requestNotificationPermission();
+      if (granted) {
+        await widget.appState.setStudyRemindersEnabled(true);
+      }
+    }
+  }
 
   void _selectTab(int index) {
     setState(() {

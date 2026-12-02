@@ -79,3 +79,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **Real Home Screen Widget Auto-Rotation (`6h` / `12h` / `Daily`)**: Pushes a 12-question adaptive rotation pool + refresh cadence to `BloomDailyQuizWidgetProvider` so the widget automatically rotates to fresh questions on schedule outside the app.
   - **Complete Multi-Device Cloud Sync**: Reconstructs per-subject accuracy counters & SM-2 memory states on fresh device re-login, pushes `user_question_states` & saved modules during full sync, and syncs widget answers & remote CMS bookmarks to Supabase.
   - **True PRC-Weighted Mock Exams & Saved Reviewers Filter**: `_buildMockExamPool()` now enforces exact 40/60 (BEEd) or 20/40/40 (BSEd) subject ratios, and Study Materials now includes a **Saved (N)** filter chip.
+- **Heads-Up Pop-Up Notifications & Post-Install Permission Approval** (`BloomReminderReceiver.kt`, `MainActivity.kt`, `home_widget_bridge.dart`, `main.dart`, `profile_screen.dart`):
+  - Upgraded study reminder notifications to `IMPORTANCE_HIGH` with vibration & public lock-screen visibility so alerts appear as heads-up pop-up banners outside the app.
+  - Added a one-time post-install **Allow Study Reminders?** approval dialog on first dashboard entry that triggers Android's system `POST_NOTIFICATIONS` prompt and auto-enables daily reminders if approved.
+  - Added a **Send Test Pop-up** pill under Daily Study Reminder in Profile to test live heads-up pop-up banners anytime.

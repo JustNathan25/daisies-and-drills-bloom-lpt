@@ -16,6 +16,8 @@ class MainActivity : FlutterActivity() {
         private const val NOTIF_PERMISSION_REQ = 7101
     }
 
+    private var pendingPermissionResult: MethodChannel.Result? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
@@ -110,6 +112,32 @@ class MainActivity : FlutterActivity() {
                         }
                     }
 
+                    "checkNotificationPermission" -> {
+                        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        } else {
+                            true
+                        }
+                        result.success(granted)
+                    }
+
+                    "requestNotificationPermission" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
+                                result.success(true)
+                            } else {
+                                pendingPermissionResult?.success(false)
+                                pendingPermissionResult = result
+                                requestPermissions(
+                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                                    NOTIF_PERMISSION_REQ
+                                )
+                            }
+                        } else {
+                            result.success(true)
+                        }
+                    }
+
                     "scheduleDailyReminder" -> {
                         val args = call.arguments as? Map<*, *>
                         val enabled = args?.get("enabled") as? Boolean ?: false
@@ -132,8 +160,37 @@ class MainActivity : FlutterActivity() {
                         result.success(true)
                     }
 
+                    "sendTestNotification" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                        ) {
+                            result.success(false)
+                        } else {
+                            BloomReminderReceiver.showHeadsUpNotification(
+                                this,
+                                title = "Daisies&Drills: Bloom LPT",
+                                body = "Pop-up study reminders are active! Tap to start your daily LPT drill."
+                            )
+                            result.success(true)
+                        }
+                    }
+
                     else -> result.notImplemented()
                 }
             }
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == NOTIF_PERMISSION_REQ) {
+            val granted = grantResults.isNotEmpty() &&
+                grantResults[0] == PackageManager.PERMISSION_GRANTED
+            pendingPermissionResult?.success(granted)
+            pendingPermissionResult = null
+        }
     }
 }

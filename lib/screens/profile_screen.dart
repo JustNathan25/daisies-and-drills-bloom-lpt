@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/home_widget_bridge.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
@@ -800,6 +801,48 @@ class ProfileScreen extends StatelessWidget {
                                           color: cs.onSurfaceVariant,
                                         ),
                                       ),
+                                      if (appState.studyRemindersEnabled) ...[
+                                        const SizedBox(height: 6),
+                                        InkWell(
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.full,
+                                          ),
+                                          onTap: () async {
+                                            final granted = await HomeWidgetBridge
+                                                .requestNotificationPermission();
+                                            final sent = granted
+                                                ? await HomeWidgetBridge
+                                                    .sendTestNotification()
+                                                : false;
+                                            if (context.mounted) {
+                                              _showSnack(
+                                                context,
+                                                sent
+                                                    ? 'Pop-up notification sent!'
+                                                    : 'Please allow notifications in Android Settings to see pop-up alerts.',
+                                              );
+                                            }
+                                          },
+                                          child: Container(
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 10,
+                                              vertical: 4,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: cs.primaryContainer,
+                                              borderRadius: BorderRadius.circular(
+                                                BloomRadius.full,
+                                              ),
+                                            ),
+                                            child: Text(
+                                              'Send Test Pop-up',
+                                              style: BloomTypography.labelSm(
+                                                color: cs.onPrimaryContainer,
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),
