@@ -62,6 +62,8 @@ class BloomAppState extends ChangeNotifier {
   bool _reducedMotion = false;
   String _languageCode = 'en'; // 'en' or 'fil'
   bool _studyRemindersEnabled = false;
+  int _studyReminderHour = 19; // 7:00 PM default
+  int _studyReminderMinute = 0;
 
   // Getters
   bool get isLoaded => _isLoaded;
@@ -79,6 +81,15 @@ class BloomAppState extends ChangeNotifier {
   String get languageCode => _languageCode;
   bool get isFilipino => _languageCode == 'fil';
   bool get studyRemindersEnabled => _studyRemindersEnabled;
+  int get studyReminderHour => _studyReminderHour;
+  int get studyReminderMinute => _studyReminderMinute;
+
+  String get studyReminderTimeLabel {
+    final hour12 = _studyReminderHour % 12 == 0 ? 12 : _studyReminderHour % 12;
+    final min = _studyReminderMinute.toString().padLeft(2, '0');
+    final period = _studyReminderHour >= 12 ? 'PM' : 'AM';
+    return '$hour12:$min $period';
+  }
 
   String get learnerName => _learnerName.trim().isEmpty
       ? (isFilipino ? 'Guro' : 'Future Teacher')
@@ -469,6 +480,14 @@ class BloomAppState extends ChangeNotifier {
     await _saveToStorage();
   }
 
+  Future<void> setStudyReminderTime(int hour, int minute) async {
+    _studyReminderHour = hour.clamp(0, 23);
+    _studyReminderMinute = minute.clamp(0, 59);
+    _studyRemindersEnabled = true;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
   // Resumable Quiz Drafts (Offline Convenience)
   void saveQuizDraft(InProgressQuizDraft draft) {
     _inProgressDraft = draft;
@@ -516,6 +535,8 @@ class BloomAppState extends ChangeNotifier {
         _reducedMotion = map['reducedMotion'] as bool? ?? false;
         _languageCode = map['languageCode'] as String? ?? 'en';
         _studyRemindersEnabled = map['studyRemindersEnabled'] as bool? ?? false;
+        _studyReminderHour = (map['studyReminderHour'] as num?)?.toInt() ?? 19;
+        _studyReminderMinute = (map['studyReminderMinute'] as num?)?.toInt() ?? 0;
 
         final modProg = map['moduleProgress'] as Map<String, dynamic>?;
         if (modProg != null) {
@@ -852,6 +873,8 @@ class BloomAppState extends ChangeNotifier {
         'reducedMotion': _reducedMotion,
         'languageCode': _languageCode,
         'studyRemindersEnabled': _studyRemindersEnabled,
+        'studyReminderHour': _studyReminderHour,
+        'studyReminderMinute': _studyReminderMinute,
         'moduleProgress': _moduleProgress,
         'savedModuleIds': _savedModuleIds.toList(),
         'bookmarkedIds': _bookmarkedIds.toList(),

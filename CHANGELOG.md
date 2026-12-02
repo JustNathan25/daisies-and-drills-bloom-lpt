@@ -51,3 +51,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Student Identity Card with Sunflower Yellow initials avatar, editable name, LPT track summary, target exam pill, and 3-column stat row (`Days left`, `Drills`, `Saved`).
   - Clean divided **Study Preferences** card (`Daily Study Reminder`, `Dark Mode`, and `Display & Accessibility` bottom sheet for Text Size, Language, and Reduced Motion).
   - Clean divided **Account** card (`Specialization & Exam Date`, `Saved Questions` direct practice launcher, `Cloud Sync`, `Replay Intro Splash`, and `Reset All Progress`) plus a destructive outlined **Log Out** button.
+- Enhanced **Profile Dashboard** interactivity (`lib/screens/profile_screen.dart`, `lib/state/bloom_app_state.dart`, `lib/main.dart`):
+  - Made the AppBar Streak Pill open the 7-day **Daily Study Streak** sheet, and made the Target Exam Pill and all 3 identity stat tiles (**Days left**, **Drills**, **Saved**) directly interactive.
+  - Added persisted custom **Daily Study Reminder** time picker (`showTimePicker`), real awaited **Cloud Sync** success/error feedback with loading indicator, **Log Out** confirmation dialog, and live English/Filipino localization on Profile.

@@ -1,6 +1,8 @@
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
+import 'package:bloom_lpt/screens/profile_screen.dart';
 import 'package:bloom_lpt/state/bloom_app_state.dart';
+import 'package:bloom_lpt/theme/bloom_theme.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -93,7 +95,7 @@ void main() {
     expect(find.text('Text Size'), findsOneWidget);
     await tester.tap(find.text('Filipino'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Done'));
+    await tester.tap(find.text('Tapos na'));
     await tester.pumpAndSettle();
 
     // Return to Home and verify Filipino nav labels
@@ -236,5 +238,77 @@ void main() {
     state.reconcileStreakForToday();
     expect(state.streakDays, 0);
     expect(state.bestStreakDays, 2);
+  });
+
+  testWidgets(
+      '7. Profile Dashboard: edit name, streak sheet, track switch, reminders, saved questions',
+      (WidgetTester tester) async {
+    final state = BloomAppState();
+    await state.loadFromStorage();
+    await state.completeOnboarding(
+      learnerName: 'Ana Reyes',
+      level: LptLevel.secondary,
+      major: 'English',
+    );
+    state.toggleBookmark('pe_tp_1');
+
+    var openedProgress = false;
+    var openedSaved = false;
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBloomTheme(),
+        home: ProfileScreen(
+          appState: state,
+          onReplaySplash: () {},
+          onExitPreviewToAuth: () {},
+          onOpenProgress: () => openedProgress = true,
+          onOpenSavedQuestions: () => openedSaved = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // Initials & stats render accurately
+    expect(find.text('AR'), findsOneWidget);
+    expect(find.text('Ana Reyes'), findsOneWidget);
+    expect(find.text('Saved Questions (1)'), findsOneWidget);
+
+    // 1. Edit display name
+    await tester.tap(find.text('Ana Reyes'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), 'Maria Clara');
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('MC'), findsOneWidget);
+    expect(find.text('Maria Clara'), findsOneWidget);
+
+    // 2. Tap Streak Pill -> opens Daily Study Streak sheet
+    await tester.tap(find.text('0-day streak'));
+    await tester.pumpAndSettle();
+    expect(find.text('Daily Study Streak'), findsOneWidget);
+    await tester.tap(find.text('Got it'));
+    await tester.pumpAndSettle();
+
+    // 3. Toggle Daily Study Reminder & Dark Mode
+    await tester.tap(find.byType(Switch).first);
+    await tester.pumpAndSettle();
+    expect(state.studyRemindersEnabled, isTrue);
+
+    // 4. Switch Specialization via Target Pill
+    await tester.tap(find.text('Target: Set Exam Date'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Elementary (BEEd)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save Changes'));
+    await tester.pumpAndSettle();
+    expect(state.level, LptLevel.elementary);
+    expect(find.text('Future LPT • Elementary (BEEd)'), findsOneWidget);
+
+    // 5. Tap Drills tile -> triggers onOpenProgress
+    await tester.tap(find.text('Drills'));
+    await tester.pumpAndSettle();
+    expect(openedProgress, isTrue);
+    expect(openedSaved, isFalse);
   });
 }

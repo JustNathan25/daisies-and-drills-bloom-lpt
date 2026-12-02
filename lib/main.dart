@@ -158,6 +158,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
           appState: widget.appState,
           onReplaySplash: widget.onReplaySplash,
           onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
+          onOpenProgress: () => setState(() => _tabIndex = 3),
           onOpenSavedQuestions: () {
             final saved = widget.appState.bookmarkedQuestions;
             if (saved.isNotEmpty) {

@@ -5,11 +5,15 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Official Google Stitch "Profile Dashboard" design:
-/// - Student Identity Card (64x64 sunflower initials avatar, name, track, target pill, 3-col stats)
-/// - Study Preferences (single clean divided card with switches & progressive disclosure)
-/// - Account (single clean divided card: Specialization & Exam Date, Saved Questions, Cloud Sync, Reset)
-/// - Clean outlined crimson Log Out button
+/// Official Google Stitch "Profile Dashboard" design — fully wired & functional:
+/// - AppBar with interactive Streak Pill (opens 7-day Daily Study Streak sheet)
+/// - Student Identity Card (64x64 sunflower initials avatar, editable name, track,
+///   interactive target exam pill, and 3 interactive stat tiles: Days left | Drills | Saved)
+/// - Study Preferences (Daily Study Reminder + custom time picker, Dark Mode,
+///   Display & Accessibility bottom sheet for Text Size, Language, Reduced Motion)
+/// - Account (Specialization & Exam Date, Saved Questions launcher, Cloud Sync with
+///   real status feedback, Replay Intro Splash, Reset All Progress)
+/// - Clean outlined crimson Log Out button with confirmation dialog
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
@@ -17,12 +21,14 @@ class ProfileScreen extends StatelessWidget {
     required this.onReplaySplash,
     required this.onExitPreviewToAuth,
     this.onOpenSavedQuestions,
+    this.onOpenProgress,
   });
 
   final BloomAppState appState;
   final VoidCallback onReplaySplash;
   final VoidCallback onExitPreviewToAuth;
   final VoidCallback? onOpenSavedQuestions;
+  final VoidCallback? onOpenProgress;
 
   String _initialsFor(String name) {
     final parts = name
@@ -32,13 +38,17 @@ class ProfileScreen extends StatelessWidget {
         .toList();
     if (parts.isEmpty) return 'FT';
     if (parts.length == 1) {
-      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
+      return parts.first
+          .substring(0, parts.first.length >= 2 ? 2 : 1)
+          .toUpperCase();
     }
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
   String _targetPillText(DateTime? date) {
-    if (date == null) return 'Target: Set Exam Date';
+    if (date == null) {
+      return appState.tr('Target: Set Exam Date', 'Target: Itakda ang Petsa');
+    }
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
@@ -46,47 +56,104 @@ class ProfileScreen extends StatelessWidget {
     return 'Target: ${months[date.month - 1]} ${date.year} LPT';
   }
 
+  void _showSnack(BuildContext context, String message) {
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
+  }
+
   Future<void> _editName(BuildContext context) async {
-    final cs = Theme.of(context).colorScheme;
-    final controller = TextEditingController(
-      text: appState.learnerName == 'Future Teacher' ||
-              appState.learnerName == 'Guro'
-          ? ''
-          : appState.learnerName,
-    );
     final saved = await showDialog<String>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: cs.surface,
-        title: Text(
-          'Edit Display Name',
-          style: BloomTypography.titleLg(color: cs.onSurface),
-        ),
-        content: TextField(
-          controller: controller,
-          autofocus: true,
-          textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'e.g., Maria Clara Santos'),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, controller.text),
-            child: const Text('Save'),
-          ),
-        ],
+      builder: (_) => _EditNameDialog(
+        initialName: appState.learnerName == 'Future Teacher' ||
+                appState.learnerName == 'Guro'
+            ? ''
+            : appState.learnerName,
+        title: appState.tr('Edit Display Name', 'Palitan ang Pangalan'),
+        cancelLabel: appState.tr('Cancel', 'Kanselahin'),
+        saveLabel: appState.tr('Save', 'I-save'),
       ),
     );
     if (saved != null) {
       await appState.updateProfile(learnerName: saved);
+      if (context.mounted) {
+        _showSnack(
+          context,
+          appState.tr('Display name updated.', 'Na-update ang iyong pangalan.'),
+        );
+      }
+    }
+  }
+
+  Future<void> _pickReminderTime(BuildContext context) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay(
+        hour: appState.studyReminderHour,
+        minute: appState.studyReminderMinute,
+      ),
+    );
+    if (picked != null) {
+      await appState.setStudyReminderTime(picked.hour, picked.minute);
+      if (context.mounted) {
+        _showSnack(
+          context,
+          appState.tr(
+            'Daily study reminder set for ${appState.studyReminderTimeLabel}.',
+            'Nakatakda ang paalala tuwing ${appState.studyReminderTimeLabel}.',
+          ),
+        );
+      }
+    }
+  }
+
+  void _handleOpenSavedQuestions(BuildContext context) {
+    if (appState.bookmarkedCount == 0) {
+      _showSnack(
+        context,
+        appState.tr(
+          'No saved questions yet. Tap the bookmark icon during any quiz.',
+          'Wala pang naka-save na tanong. I-tap ang bookmark sa kahit anong quiz.',
+        ),
+      );
+      return;
+    }
+    Navigator.of(context).pop();
+    onOpenSavedQuestions?.call();
+  }
+
+  Future<void> _handleCloudSync(BuildContext context) async {
+    if (appState.isPreviewMode) {
+      Navigator.of(context).pop();
+      onExitPreviewToAuth();
+      return;
+    }
+    if (appState.isSyncing) return;
+
+    await appState.syncWithCloud();
+    if (!context.mounted) return;
+    if (appState.lastSyncError != null) {
+      _showSnack(
+        context,
+        appState.tr(
+          'Sync failed — your progress is safely saved locally.',
+          'Hindi naka-sync — ligtas na naka-save sa device ang iyong progreso.',
+        ),
+      );
+    } else {
+      _showSnack(
+        context,
+        appState.tr(
+          'All study progress synced with Supabase!',
+          'Na-sync na ang iyong progreso sa Supabase!',
+        ),
+      );
     }
   }
 
   Future<void> _openTrackAndExamDateSheet(BuildContext context) async {
-    final cs = Theme.of(context).colorScheme;
     var level = appState.level;
     var major = appState.major;
     var examDate = appState.targetExamDate;
@@ -94,15 +161,16 @@ class ProfileScreen extends StatelessWidget {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: cs.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
         return StatefulBuilder(
-          builder: (context, setModalState) {
+          builder: (modalContext, setModalState) {
+            final cs = Theme.of(modalContext).colorScheme;
             final dateLabel = examDate == null
-                ? 'Not set (optional)'
+                ? appState.tr('Not set (optional)', 'Hindi pa nakatakda')
                 : '${examDate!.year}-${examDate!.month.toString().padLeft(2, '0')}-${examDate!.day.toString().padLeft(2, '0')}';
 
             return SafeArea(
@@ -114,7 +182,10 @@ class ProfileScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Specialization & Exam Date',
+                      appState.tr(
+                        'Specialization & Exam Date',
+                        'Espesyalisasyon at Petsa ng Exam',
+                      ),
                       style: BloomTypography.headlineMd(color: cs.onSurface),
                     ),
                     const SizedBox(height: BloomSpacing.md),
@@ -184,7 +255,7 @@ class ProfileScreen extends StatelessWidget {
                     BloomCard(
                       onTap: () async {
                         final picked = await showDatePicker(
-                          context: context,
+                          context: modalContext,
                           initialDate: examDate ??
                               DateTime.now().add(const Duration(days: 60)),
                           firstDate: DateTime.now(),
@@ -208,7 +279,10 @@ class ProfileScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'Target PRC LET Date',
+                                  appState.tr(
+                                    'Target PRC LET Date',
+                                    'Target na Petsa ng PRC LET',
+                                  ),
                                   style: BloomTypography.titleMd(
                                     color: cs.onSurface,
                                   ),
@@ -226,14 +300,14 @@ class ProfileScreen extends StatelessWidget {
                             TextButton(
                               onPressed: () =>
                                   setModalState(() => examDate = null),
-                              child: const Text('Clear'),
+                              child: Text(appState.tr('Clear', 'Burahin')),
                             ),
                         ],
                       ),
                     ),
                     const SizedBox(height: BloomSpacing.lg),
                     BloomPrimaryButton(
-                      label: 'Save Changes',
+                      label: appState.tr('Save Changes', 'I-save ang Pagbabago'),
                       onPressed: () async {
                         await appState.updateProfile(
                           level: level,
@@ -242,6 +316,15 @@ class ProfileScreen extends StatelessWidget {
                           clearExamDate: examDate == null,
                         );
                         if (sheetContext.mounted) Navigator.pop(sheetContext);
+                        if (context.mounted) {
+                          _showSnack(
+                            context,
+                            appState.tr(
+                              'Exam path and target date updated.',
+                              'Na-update ang iyong exam track at petsa.',
+                            ),
+                          );
+                        }
                       },
                     ),
                   ],
@@ -255,18 +338,18 @@ class ProfileScreen extends StatelessWidget {
   }
 
   void _openComfortSheet(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: cs.surface,
+      backgroundColor: Theme.of(context).colorScheme.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
         return ListenableBuilder(
           listenable: appState,
-          builder: (context, _) {
+          builder: (modalContext, _) {
+            final cs = Theme.of(modalContext).colorScheme;
             return SafeArea(
               top: false,
               child: SingleChildScrollView(
@@ -276,7 +359,10 @@ class ProfileScreen extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Display & Accessibility',
+                      appState.tr(
+                        'Display & Accessibility',
+                        'Display at Accessibility',
+                      ),
                       style: BloomTypography.headlineMd(color: cs.onSurface),
                     ),
                     const SizedBox(height: BloomSpacing.lg),
@@ -284,7 +370,7 @@ class ProfileScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Text Size',
+                          appState.tr('Text Size', 'Laki ng Teksto'),
                           style: BloomTypography.titleMd(color: cs.onSurface),
                         ),
                         Row(
@@ -313,7 +399,7 @@ class ProfileScreen extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'Language',
+                          appState.tr('Language', 'Wika'),
                           style: BloomTypography.titleMd(color: cs.onSurface),
                         ),
                         Row(
@@ -336,8 +422,10 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: BloomSpacing.md),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
+                      activeThumbColor: BloomColors.surfaceContainerLowest,
+                      activeTrackColor: BloomColors.primary,
                       title: Text(
-                        'Reduced Motion',
+                        appState.tr('Reduced Motion', 'Bawasan ang Animasyon'),
                         style: BloomTypography.titleMd(color: cs.onSurface),
                       ),
                       value: appState.reducedMotion,
@@ -345,7 +433,7 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     const SizedBox(height: BloomSpacing.lg),
                     BloomPrimaryButton(
-                      label: 'Done',
+                      label: appState.tr('Done', 'Tapos na'),
                       onPressed: () => Navigator.pop(sheetContext),
                     ),
                   ],
@@ -365,22 +453,25 @@ class ProfileScreen extends StatelessWidget {
       builder: (dialogContext) => AlertDialog(
         backgroundColor: cs.surface,
         title: Text(
-          'Reset All Progress?',
+          appState.tr('Reset All Progress?', 'I-reset ang Lahat ng Progreso?'),
           style: BloomTypography.titleLg(color: cs.onSurface),
         ),
         content: Text(
-          'This clears your streak, drill scores, bookmarks, and reviewer progress so you can start fresh.',
+          appState.tr(
+            'This clears your streak, drill scores, bookmarks, and reviewer progress so you can start fresh.',
+            'Buburahin nito ang iyong streak, marka sa quiz, bookmarks, at progreso sa mga reviewer.',
+          ),
           style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Cancel'),
+            child: Text(appState.tr('Cancel', 'Kanselahin')),
           ),
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
-              'Reset',
+              appState.tr('Reset', 'I-reset'),
               style: BloomTypography.labelLg(color: cs.error),
             ),
           ),
@@ -390,20 +481,69 @@ class ProfileScreen extends StatelessWidget {
     if (confirmed == true) {
       await appState.resetAllProgress();
       if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('All progress reset to zero.')),
+        _showSnack(
+          context,
+          appState.tr(
+            'All progress reset to zero.',
+            'Na-reset na sa zero ang lahat ng progreso.',
+          ),
         );
       }
     }
   }
 
+  Future<void> _handleLogOut(BuildContext context) async {
+    if (appState.isPreviewMode) {
+      Navigator.of(context).pop();
+      onExitPreviewToAuth();
+      return;
+    }
+
+    final cs = Theme.of(context).colorScheme;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        backgroundColor: cs.surface,
+        title: Text(
+          appState.tr('Log Out?', 'Mag-log Out?'),
+          style: BloomTypography.titleLg(color: cs.onSurface),
+        ),
+        content: Text(
+          appState.tr(
+            'Your study progress is synced to your account. You can sign back in anytime.',
+            'Naka-save ang iyong progreso sa iyong account. Maaari kang mag-sign in muli kahit kailan.',
+          ),
+          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(appState.tr('Cancel', 'Kanselahin')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: Text(
+              appState.tr('Log Out', 'Mag-log Out'),
+              style: BloomTypography.labelLg(color: cs.error),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      if (context.mounted) {
+        Navigator.of(context).pop();
+      }
+      await appState.signOut();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
+        final cs = Theme.of(context).colorScheme;
         final days = appState.daysUntilExam;
         final initials = _initialsFor(appState.learnerName);
 
@@ -411,38 +551,48 @@ class ProfileScreen extends StatelessWidget {
           backgroundColor: cs.surface,
           appBar: AppBar(
             title: Text(
-              'Profile',
+              appState.tr('Profile', 'Profile'),
               style: BloomTypography.titleLg(color: cs.secondary),
             ),
             actions: [
               Padding(
                 padding: const EdgeInsets.only(right: BloomSpacing.md),
                 child: Center(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 5,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                    onTap: () => showBloomStreakSheet(
+                      context: context,
+                      streakDays: appState.streakDays,
+                      bestStreakDays: appState.bestStreakDays,
+                      studiedToday: appState.studiedToday,
+                      last7Days: appState.last7DaysActivity,
                     ),
-                    decoration: BoxDecoration(
-                      color: cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.full),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.local_florist,
-                          size: 14,
-                          color: cs.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          '${appState.streakDays}-day streak',
-                          style: BloomTypography.labelMd(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.local_florist,
+                            size: 14,
                             color: cs.onPrimaryContainer,
                           ),
-                        ),
-                      ],
+                          const SizedBox(width: 4),
+                          Text(
+                            '${appState.streakDays}-day streak',
+                            style: BloomTypography.labelMd(
+                              color: cs.onPrimaryContainer,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
@@ -459,17 +609,17 @@ class ProfileScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 1. Student Identity Card (Exact Stitch Layout)
+                // 1. Student Identity Card (Exact Stitch Layout, Fully Interactive)
                 BloomCard(
                   radius: BloomRadius.xl,
                   child: Column(
                     children: [
-                      InkWell(
-                        borderRadius: BorderRadius.circular(BloomRadius.md),
-                        onTap: () => _editName(context),
-                        child: Row(
-                          children: [
-                            Container(
+                      Row(
+                        children: [
+                          InkWell(
+                            borderRadius: BorderRadius.circular(BloomRadius.full),
+                            onTap: () => _editName(context),
+                            child: Container(
                               width: 64,
                               height: 64,
                               decoration: const BoxDecoration(
@@ -484,42 +634,60 @@ class ProfileScreen extends StatelessWidget {
                                 ).copyWith(fontWeight: FontWeight.w700),
                               ),
                             ),
-                            const SizedBox(width: BloomSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Flexible(
-                                        child: Text(
-                                          appState.learnerName,
-                                          style: BloomTypography.headlineMd(
-                                            color: cs.secondary,
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 4),
-                                      Icon(
-                                        Icons.edit_outlined,
-                                        size: 15,
-                                        color: cs.onSurfaceVariant,
-                                      ),
-                                    ],
+                          ),
+                          const SizedBox(width: BloomSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    BloomRadius.sm,
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Future LPT • ${appState.trackSummary}',
-                                    style: BloomTypography.bodyMd(
-                                      color: cs.onSurfaceVariant,
+                                  onTap: () => _editName(context),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 2,
                                     ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            appState.learnerName,
+                                            style: BloomTypography.headlineMd(
+                                              color: cs.secondary,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Icon(
+                                          Icons.edit_outlined,
+                                          size: 15,
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ],
+                                    ),
                                   ),
-                                  const SizedBox(height: 6),
-                                  Container(
+                                ),
+                                Text(
+                                  'Future LPT • ${appState.trackSummary}',
+                                  style: BloomTypography.bodyMd(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                const SizedBox(height: 6),
+                                InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    BloomRadius.full,
+                                  ),
+                                  onTap: () =>
+                                      _openTrackAndExamDateSheet(context),
+                                  child: Container(
                                     padding: const EdgeInsets.symmetric(
                                       horizontal: 10,
                                       vertical: 3,
@@ -537,34 +705,40 @@ class ProfileScreen extends StatelessWidget {
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
+                          ),
+                        ],
                       ),
                       const SizedBox(height: BloomSpacing.lg),
-                      // 3-Column Stat Row (Days left | Drills | Saved)
+                      // 3-Column Interactive Stat Row (Days left | Drills | Saved)
                       Row(
                         children: [
                           Expanded(
                             child: _IdentityStatTile(
                               value: days == null ? '--' : '$days',
-                              label: 'Days left',
+                              label: appState.tr('Days left', 'Araw na natitira'),
+                              onTap: () => _openTrackAndExamDateSheet(context),
                             ),
                           ),
                           const SizedBox(width: BloomSpacing.sm),
                           Expanded(
                             child: _IdentityStatTile(
                               value: '${appState.drillsCompleted}',
-                              label: 'Drills',
+                              label: appState.tr('Drills', 'Mga Drill'),
+                              onTap: () {
+                                Navigator.of(context).pop();
+                                onOpenProgress?.call();
+                              },
                             ),
                           ),
                           const SizedBox(width: BloomSpacing.sm),
                           Expanded(
                             child: _IdentityStatTile(
                               value: '${appState.bookmarkedCount}',
-                              label: 'Saved',
+                              label: appState.tr('Saved', 'Naka-save'),
+                              onTap: () => _handleOpenSavedQuestions(context),
                             ),
                           ),
                         ],
@@ -577,7 +751,7 @@ class ProfileScreen extends StatelessWidget {
 
                 // 2. Study Preferences (Single Divided Card — Stitch Layout)
                 Text(
-                  'Study Preferences',
+                  appState.tr('Study Preferences', 'Mga Kagustuhan sa Pag-aaral'),
                   style: BloomTypography.headlineMd(color: cs.secondary),
                 ),
                 const SizedBox(height: BloomSpacing.md),
@@ -591,24 +765,69 @@ class ProfileScreen extends StatelessWidget {
                           horizontal: BloomSpacing.lg,
                           vertical: BloomSpacing.sm,
                         ),
-                        child: SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          activeThumbColor: BloomColors.surfaceContainerLowest,
-                          activeTrackColor: BloomColors.primary,
-                          title: Text(
-                            'Daily Study Reminder',
-                            style:
-                                BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          subtitle: Text(
-                            '7:00 PM every evening (optional)',
-                            style: BloomTypography.bodyMd(
-                              color: cs.onSurfaceVariant,
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  BloomRadius.sm,
+                                ),
+                                onTap: () => _pickReminderTime(context),
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        appState.tr(
+                                          'Daily Study Reminder',
+                                          'Araw-araw na Paalala',
+                                        ),
+                                        style: BloomTypography.titleMd(
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        appState.studyRemindersEnabled
+                                            ? '${appState.studyReminderTimeLabel} every day • Tap to change'
+                                            : '${appState.studyReminderTimeLabel} (off • tap to set time)',
+                                        style: BloomTypography.bodyMd(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
                             ),
-                          ),
-                          value: appState.studyRemindersEnabled,
-                          onChanged: (v) =>
-                              appState.setStudyRemindersEnabled(v),
+                            Switch(
+                              activeThumbColor:
+                                  BloomColors.surfaceContainerLowest,
+                              activeTrackColor: BloomColors.primary,
+                              value: appState.studyRemindersEnabled,
+                              onChanged: (v) async {
+                                await appState.setStudyRemindersEnabled(v);
+                                if (context.mounted) {
+                                  _showSnack(
+                                    context,
+                                    v
+                                        ? appState.tr(
+                                            'Daily study reminder turned on (${appState.studyReminderTimeLabel}).',
+                                            'Naka-on ang paalala tuwing ${appState.studyReminderTimeLabel}.',
+                                          )
+                                        : appState.tr(
+                                            'Daily study reminder turned off.',
+                                            'Naka-off ang araw-araw na paalala.',
+                                          ),
+                                  );
+                                }
+                              },
+                            ),
+                          ],
                         ),
                       ),
                       const Divider(height: 1),
@@ -622,12 +841,14 @@ class ProfileScreen extends StatelessWidget {
                           activeThumbColor: BloomColors.surfaceContainerLowest,
                           activeTrackColor: BloomColors.primary,
                           title: Text(
-                            'Dark Mode',
-                            style:
-                                BloomTypography.titleMd(color: cs.onSurface),
+                            appState.tr('Dark Mode', 'Dark Mode'),
+                            style: BloomTypography.titleMd(color: cs.onSurface),
                           ),
                           subtitle: Text(
-                            'Warm espresso theme for night study',
+                            appState.tr(
+                              'Warm espresso theme for night study',
+                              'Madilim na tema para sa pag-aaral sa gabi',
+                            ),
                             style: BloomTypography.bodyMd(
                               color: cs.onSurfaceVariant,
                             ),
@@ -638,7 +859,10 @@ class ProfileScreen extends StatelessWidget {
                       ),
                       const Divider(height: 1),
                       _PreferenceActionRow(
-                        title: 'Display & Accessibility',
+                        title: appState.tr(
+                          'Display & Accessibility',
+                          'Display at Accessibility',
+                        ),
                         subtitle:
                             '${appState.isFilipino ? 'Filipino' : 'English'} • Text ${(appState.textScale * 100).round()}%',
                         onTap: () => _openComfortSheet(context),
@@ -651,7 +875,7 @@ class ProfileScreen extends StatelessWidget {
 
                 // 3. Account Section (Single Divided Card — Stitch Layout)
                 Text(
-                  'Account',
+                  appState.tr('Account', 'Account'),
                   style: BloomTypography.headlineMd(color: cs.secondary),
                 ),
                 const SizedBox(height: BloomSpacing.md),
@@ -662,56 +886,56 @@ class ProfileScreen extends StatelessWidget {
                     children: [
                       _AccountRow(
                         icon: Icons.school_outlined,
-                        label: 'Specialization & Exam Date',
+                        label: appState.tr(
+                          'Specialization & Exam Date',
+                          'Espesyalisasyon at Petsa ng Exam',
+                        ),
                         onTap: () => _openTrackAndExamDateSheet(context),
                       ),
                       const Divider(height: 1),
                       _AccountRow(
                         icon: Icons.bookmark_outline,
-                        label: 'Saved Questions (${appState.bookmarkedCount})',
-                        onTap: () {
-                          if (appState.bookmarkedCount == 0) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'No saved questions yet. Tap the bookmark icon during any quiz.',
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          Navigator.of(context).pop();
-                          onOpenSavedQuestions?.call();
-                        },
+                        label:
+                            '${appState.tr('Saved Questions', 'Naka-save na Tanong')} (${appState.bookmarkedCount})',
+                        onTap: () => _handleOpenSavedQuestions(context),
                       ),
                       const Divider(height: 1),
                       _AccountRow(
                         icon: appState.isPreviewMode
                             ? Icons.person_add_outlined
-                            : Icons.cloud_done_outlined,
+                            : (appState.hasPendingSync
+                                ? Icons.cloud_upload_outlined
+                                : Icons.cloud_done_outlined),
                         label: appState.isPreviewMode
-                            ? 'Create Account to Sync'
+                            ? appState.tr(
+                                'Create Account to Sync',
+                                'Gumawa ng Account para Mag-sync',
+                              )
                             : (appState.isSyncing
-                                ? 'Syncing with Supabase...'
+                                ? appState.tr(
+                                    'Syncing with Supabase...',
+                                    'Nagsi-sync sa Supabase...',
+                                  )
                                 : 'Cloud Sync (${appState.userEmail ?? 'Connected'})'),
-                        onTap: () {
-                          if (appState.isPreviewMode) {
-                            Navigator.of(context).pop();
-                            onExitPreviewToAuth();
-                          } else if (!appState.isSyncing) {
-                            appState.syncWithCloud();
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Syncing with Supabase...'),
-                              ),
-                            );
-                          }
-                        },
+                        trailing: appState.isSyncing
+                            ? SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: cs.secondary,
+                                ),
+                              )
+                            : null,
+                        onTap: () => _handleCloudSync(context),
                       ),
                       const Divider(height: 1),
                       _AccountRow(
                         icon: Icons.replay,
-                        label: 'Replay Intro Splash',
+                        label: appState.tr(
+                          'Replay Intro Splash',
+                          'I-replay ang Intro Splash',
+                        ),
                         onTap: () {
                           Navigator.of(context).pop();
                           onReplaySplash();
@@ -720,7 +944,10 @@ class ProfileScreen extends StatelessWidget {
                       const Divider(height: 1),
                       _AccountRow(
                         icon: Icons.delete_outline,
-                        label: 'Reset All Progress',
+                        label: appState.tr(
+                          'Reset All Progress',
+                          'I-reset ang Lahat ng Progreso',
+                        ),
                         onTap: () => _confirmReset(context),
                       ),
                     ],
@@ -733,14 +960,7 @@ class ProfileScreen extends StatelessWidget {
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
-                    onPressed: () async {
-                      Navigator.of(context).pop();
-                      if (appState.isPreviewMode) {
-                        onExitPreviewToAuth();
-                      } else {
-                        await appState.signOut();
-                      }
-                    },
+                    onPressed: () => _handleLogOut(context),
                     style: OutlinedButton.styleFrom(
                       backgroundColor: cs.surfaceContainerLowest,
                       foregroundColor: cs.error,
@@ -755,7 +975,12 @@ class ProfileScreen extends StatelessWidget {
                     ),
                     icon: const Icon(Icons.logout, size: 18),
                     label: Text(
-                      appState.isPreviewMode ? 'Exit Preview & Sign In' : 'Log Out',
+                      appState.isPreviewMode
+                          ? appState.tr(
+                              'Exit Preview & Sign In',
+                              'Lumabas sa Preview at Mag-sign In',
+                            )
+                          : appState.tr('Log Out', 'Mag-log Out'),
                       style: BloomTypography.labelLg(color: cs.error),
                     ),
                   ),
@@ -770,35 +995,46 @@ class ProfileScreen extends StatelessWidget {
 }
 
 class _IdentityStatTile extends StatelessWidget {
-  const _IdentityStatTile({required this.value, required this.label});
+  const _IdentityStatTile({
+    required this.value,
+    required this.label,
+    required this.onTap,
+  });
 
   final String value;
   final String label;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        vertical: BloomSpacing.sm,
-        horizontal: BloomSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLow,
+    return Material(
+      color: cs.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(BloomRadius.md),
+      child: InkWell(
         borderRadius: BorderRadius.circular(BloomRadius.md),
-      ),
-      child: Column(
-        children: [
-          Text(
-            value,
-            style: BloomTypography.metricMd(color: cs.secondary),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(
+            vertical: BloomSpacing.sm,
+            horizontal: BloomSpacing.xs,
           ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
+          child: Column(
+            children: [
+              Text(
+                value,
+                style: BloomTypography.metricMd(color: cs.secondary),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                label,
+                style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -853,11 +1089,13 @@ class _AccountRow extends StatelessWidget {
     required this.icon,
     required this.label,
     required this.onTap,
+    this.trailing,
   });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Widget? trailing;
 
   @override
   Widget build(BuildContext context) {
@@ -878,10 +1116,73 @@ class _AccountRow extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
               ),
             ),
-            Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            trailing ?? Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
           ],
         ),
       ),
+    );
+  }
+}
+
+class _EditNameDialog extends StatefulWidget {
+  const _EditNameDialog({
+    required this.initialName,
+    required this.title,
+    required this.cancelLabel,
+    required this.saveLabel,
+  });
+
+  final String initialName;
+  final String title;
+  final String cancelLabel;
+  final String saveLabel;
+
+  @override
+  State<_EditNameDialog> createState() => _EditNameDialogState();
+}
+
+class _EditNameDialogState extends State<_EditNameDialog> {
+  late final TextEditingController _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.initialName);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return AlertDialog(
+      backgroundColor: cs.surface,
+      title: Text(
+        widget.title,
+        style: BloomTypography.titleLg(color: cs.onSurface),
+      ),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        textCapitalization: TextCapitalization.words,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (value) => Navigator.pop(context, value),
+        decoration: const InputDecoration(hintText: 'e.g., Maria Clara Santos'),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: Text(widget.cancelLabel),
+        ),
+        TextButton(
+          onPressed: () => Navigator.pop(context, _controller.text),
+          child: Text(widget.saveLabel),
+        ),
+      ],
     );
   }
 }

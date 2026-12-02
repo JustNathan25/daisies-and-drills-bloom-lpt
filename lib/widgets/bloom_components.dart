@@ -1,6 +1,205 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/bloom_theme.dart';
 
+/// Shared 7-day Daily Study Streak bottom sheet used by TopHeader and Profile.
+void showBloomStreakSheet({
+  required BuildContext context,
+  required int streakDays,
+  required int bestStreakDays,
+  required bool studiedToday,
+  required List<({String dayLetter, String ymd, bool completed, bool isToday})>
+      last7Days,
+}) {
+  final cs = Theme.of(context).colorScheme;
+  showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    backgroundColor: cs.surface,
+    shape: const RoundedRectangleBorder(
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+    ),
+    builder: (sheetContext) {
+      return SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(
+            BloomSpacing.xl,
+            BloomSpacing.md,
+            BloomSpacing.xl,
+            BloomSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.outlineVariant,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Daily Study Streak',
+                    style: BloomTypography.headlineMd(color: cs.onSurface),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: studiedToday
+                          ? BloomColors.successContainer
+                          : cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Text(
+                      studiedToday ? 'Done today' : 'Study today',
+                      style: BloomTypography.labelMd(
+                        color: studiedToday
+                            ? BloomColors.onSuccessContainer
+                            : cs.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: BloomCard(
+                      padding: const EdgeInsets.all(BloomSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Current Streak',
+                            style: BloomTypography.labelSm(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
+                            style: BloomTypography.metricLg(
+                              color: cs.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.md),
+                  Expanded(
+                    child: BloomCard(
+                      padding: const EdgeInsets.all(BloomSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Best Streak',
+                            style: BloomTypography.labelSm(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$bestStreakDays ${bestStreakDays == 1 ? 'day' : 'days'}',
+                            style: BloomTypography.metricLg(
+                              color: cs.secondary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (last7Days.isNotEmpty) ...[
+                const SizedBox(height: BloomSpacing.lg),
+                Text(
+                  'Last 7 Days',
+                  style: BloomTypography.titleMd(color: cs.onSurface),
+                ),
+                const SizedBox(height: BloomSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: last7Days.map((day) {
+                    return Column(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: day.completed
+                                ? BloomColors.primary
+                                : cs.surfaceContainer,
+                            border: day.isToday
+                                ? Border.all(
+                                    color: cs.secondary,
+                                    width: 2,
+                                  )
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            day.completed
+                                ? Icons.local_florist
+                                : Icons.circle_outlined,
+                            size: day.completed ? 18 : 12,
+                            color: day.completed
+                                ? BloomColors.onPrimary
+                                : cs.outline,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          day.dayLetter,
+                          style: BloomTypography.labelSm(
+                            color: day.isToday
+                                ? cs.secondary
+                                : cs.onSurfaceVariant,
+                          ).copyWith(
+                            fontWeight: day.isToday
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: BloomSpacing.lg),
+              Text(
+                studiedToday
+                    ? 'Great consistency! Come back tomorrow to keep your streak blooming.'
+                    : 'Complete any drill or read a reviewer module today to earn today’s streak.',
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              BloomPrimaryButton(
+                label: 'Got it',
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Top brand bar shared across Home, Learn, Practice, and Progress screens.
 /// Includes the official logo, optional offline/preview status badge,
 /// tappable 7-Day Daily Streak pill, and Profile/Settings menu button.
@@ -26,193 +225,12 @@ class BloomTopHeader extends StatelessWidget {
   final VoidCallback? onOpenProfile;
 
   void _openStreakSheet(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    showModalBottomSheet<void>(
+    showBloomStreakSheet(
       context: context,
-      isScrollControlled: true,
-      backgroundColor: cs.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              BloomSpacing.xl,
-              BloomSpacing.md,
-              BloomSpacing.xl,
-              BloomSpacing.xl,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Center(
-                  child: Container(
-                    width: 40,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: cs.outlineVariant,
-                      borderRadius: BorderRadius.circular(BloomRadius.full),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: BloomSpacing.lg),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'Daily Study Streak',
-                      style: BloomTypography.headlineMd(color: cs.onSurface),
-                    ),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: studiedToday
-                            ? BloomColors.successContainer
-                            : cs.primaryContainer,
-                        borderRadius: BorderRadius.circular(BloomRadius.full),
-                      ),
-                      child: Text(
-                        studiedToday ? 'Done today' : 'Study today',
-                        style: BloomTypography.labelMd(
-                          color: studiedToday
-                              ? BloomColors.onSuccessContainer
-                              : cs.onPrimaryContainer,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: BloomSpacing.md),
-                Row(
-                  children: [
-                    Expanded(
-                      child: BloomCard(
-                        padding: const EdgeInsets.all(BloomSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Current Streak',
-                              style: BloomTypography.labelSm(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
-                              style: BloomTypography.metricLg(
-                                color: cs.secondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: BloomSpacing.md),
-                    Expanded(
-                      child: BloomCard(
-                        padding: const EdgeInsets.all(BloomSpacing.md),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Best Streak',
-                              style: BloomTypography.labelSm(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              '$bestStreakDays ${bestStreakDays == 1 ? 'day' : 'days'}',
-                              style: BloomTypography.metricLg(
-                                color: cs.secondary,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                if (last7Days.isNotEmpty) ...[
-                  const SizedBox(height: BloomSpacing.lg),
-                  Text(
-                    'Last 7 Days',
-                    style: BloomTypography.titleMd(color: cs.onSurface),
-                  ),
-                  const SizedBox(height: BloomSpacing.md),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: last7Days.map((day) {
-                      return Column(
-                        children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              color: day.completed
-                                  ? BloomColors.primary
-                                  : cs.surfaceContainer,
-                              border: day.isToday
-                                  ? Border.all(
-                                      color: cs.secondary,
-                                      width: 2,
-                                    )
-                                  : null,
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              day.completed
-                                  ? Icons.local_florist
-                                  : Icons.circle_outlined,
-                              size: day.completed ? 18 : 12,
-                              color: day.completed
-                                  ? BloomColors.onPrimary
-                                  : cs.outline,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          Text(
-                            day.dayLetter,
-                            style: BloomTypography.labelSm(
-                              color: day.isToday
-                                  ? cs.secondary
-                                  : cs.onSurfaceVariant,
-                            ).copyWith(
-                              fontWeight: day.isToday
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                            ),
-                          ),
-                        ],
-                      );
-                    }).toList(),
-                  ),
-                ],
-                const SizedBox(height: BloomSpacing.lg),
-                Text(
-                  studiedToday
-                      ? 'Great consistency! Come back tomorrow to keep your streak blooming.'
-                      : 'Complete any drill or read a reviewer module today to earn today’s streak.',
-                  style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: BloomSpacing.lg),
-                BloomPrimaryButton(
-                  label: 'Got it',
-                  onPressed: () => Navigator.pop(sheetContext),
-                ),
-              ],
-            ),
-          ),
-        );
-      },
+      streakDays: streakDays,
+      bestStreakDays: bestStreakDays,
+      studiedToday: studiedToday,
+      last7Days: last7Days,
     );
   }
 
