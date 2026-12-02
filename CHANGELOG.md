@@ -28,3 +28,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Added local persistence via `shared_preferences` (`lib/state/bloom_app_state.dart`) starting from `0` streak, `0` drills, `0%` readiness, and `0` sessions, plus a **Reset All Progress** action in Profile.
   - Replaced mock sample data with **30 authentic PRC Enhanced TOS–aligned LPT questions** (with Revised Bloom's Taxonomy tags) and **10 structured PRC reviewers** (`lib/data/lpt_content_bank.dart`).
   - Implemented official **PRC Weighted Rating** and the **50% Floor Rule** check across Quiz Result and My Progress.
+- Connected **Supabase** (`Bloom-LPT`, region `ap-southeast-1`, project `zeropjxksxjpdgfddxiq`) with Email/Password Auth + Offline-First Guest Mode:
+  - Applied Postgres schema migration `bloom_lpt_initial_schema` (`user_profiles`, `user_quiz_sessions`, `user_question_states`, `user_module_progress`) with strict Row-Level Security (zero Security Advisor issues).
+  - Added `supabase_flutter`, `lib/config/supabase_config.dart`, `lib/services/supabase_sync_service.dart`, and `lib/screens/auth_sheet.dart` for automatic two-way cloud sync from Onboarding and Profile.

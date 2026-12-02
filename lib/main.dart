@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'config/supabase_config.dart';
 import 'models/bloom_models.dart';
 import 'screens/home_screen.dart';
 import 'screens/materials_screen.dart';
@@ -8,12 +9,21 @@ import 'screens/progress_screen.dart';
 import 'screens/quiz_hub_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/supabase_sync_service.dart';
 import 'state/bloom_app_state.dart';
 import 'theme/bloom_theme.dart';
 import 'widgets/bloom_components.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await SupabaseSyncService.initialize(
+      url: SupabaseConfig.url,
+      publishableKey: SupabaseConfig.publishableKey,
+    );
+  } catch (_) {
+    // Allow offline guest mode even if cloud initialization fails
+  }
   runApp(const BloomLptApp());
 }
 

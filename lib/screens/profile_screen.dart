@@ -4,6 +4,7 @@ import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import 'auth_sheet.dart';
 
 /// Profile & PRC LET Settings tab (5th bottom navigation tab).
 class ProfileScreen extends StatelessWidget {
@@ -223,6 +224,107 @@ class ProfileScreen extends StatelessWidget {
               style: BloomTypography.bodyMd(),
             ),
             const SizedBox(height: BloomSpacing.xl),
+
+            // Cloud Sync Account Card (Supabase)
+            BloomCard(
+              radius: BloomRadius.xl,
+              backgroundColor: appState.isSignedIn
+                  ? BloomColors.successContainer.withValues(alpha: 0.45)
+                  : BloomColors.surfaceContainerLowest,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          color: appState.isSignedIn
+                              ? BloomColors.success
+                              : BloomColors.primaryContainer,
+                          borderRadius: BorderRadius.circular(BloomRadius.md),
+                        ),
+                        child: Icon(
+                          appState.isSignedIn
+                              ? Icons.cloud_done_outlined
+                              : Icons.cloud_off_outlined,
+                          color: appState.isSignedIn
+                              ? Colors.white
+                              : BloomColors.onPrimaryContainer,
+                          size: 20,
+                        ),
+                      ),
+                      const SizedBox(width: BloomSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              appState.isSignedIn
+                                  ? 'Cloud Sync Active'
+                                  : 'Guest Mode (Local Only)',
+                              style: BloomTypography.titleMd(),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              appState.isSignedIn
+                                  ? (appState.userEmail ?? 'Signed in')
+                                  : 'Sign in with Supabase to back up your LPT progress',
+                              style: BloomTypography.bodyMd()
+                                  .copyWith(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+                  if (appState.isSignedIn)
+                    Row(
+                      children: [
+                        Expanded(
+                          child: BloomSecondaryButton(
+                            label: appState.isSyncing ? 'Syncing...' : 'Sync Now',
+                            icon: Icons.sync,
+                            onPressed: appState.isSyncing
+                                ? null
+                                : () => appState.syncWithCloud(),
+                          ),
+                        ),
+                        const SizedBox(width: BloomSpacing.sm),
+                        Expanded(
+                          child: BloomSecondaryButton(
+                            label: 'Sign Out',
+                            icon: Icons.logout,
+                            onPressed: () => appState.signOut(),
+                          ),
+                        ),
+                      ],
+                    )
+                  else
+                    BloomPrimaryButton(
+                      label: 'Sign In / Create Account',
+                      icon: Icons.cloud_upload_outlined,
+                      onPressed: () async {
+                        final signedIn = await showBloomAuthSheet(
+                          context,
+                          appState: appState,
+                        );
+                        if (signedIn == true && context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text('Synced with your Supabase account!'),
+                            ),
+                          );
+                        }
+                      },
+                    ),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: BloomSpacing.lg),
 
             BloomCard(
               radius: BloomRadius.xl,

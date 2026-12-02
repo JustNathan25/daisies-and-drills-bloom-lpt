@@ -71,6 +71,8 @@ void main() {
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
+    expect(find.text('Guest Mode (Local Only)'), findsOneWidget);
+    expect(find.text('Sign In / Create Account'), findsOneWidget);
     expect(find.text('PRC LET Exam Track'), findsOneWidget);
     expect(find.text('Reset All Progress'), findsOneWidget);
   });

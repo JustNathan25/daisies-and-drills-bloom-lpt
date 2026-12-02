@@ -11,7 +11,7 @@
 | :--- | :--- | :--- |
 | **Frontend / Client** | Flutter (Android, iOS, Web) | **Flutter 3.50.1 / Dart 3.14.0** |
 | **Styling / Tokens** | Flutter `ThemeData` + Stitch design tokens | **Flutter Material 3 Theme** |
-| **Backend / Database** | Supabase (Postgres + Auth), Firebase, Local-first (SQLite) | *TBD* |
+| **Backend / Database** | Supabase (Postgres + Auth), Local-first (`shared_preferences`) | **Supabase (`Bloom-LPT`, `ap-southeast-1`) + Offline-First Sync** |
 | **State Management** | Riverpod / Provider / Bloc | *TBD* |
 | **Hosting / Deployment** | Google Play Store, App Store, Web (Vercel / Firebase Hosting) | *TBD* |
 

@@ -1,0 +1,230 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+import '../models/bloom_models.dart';
+
+class CloudUserSnapshot {
+  const CloudUserSnapshot({
+    this.profile,
+    this.sessions = const [],
+    this.questionStates = const [],
+    this.moduleProgress = const [],
+  });
+
+  final Map<String, dynamic>? profile;
+  final List<Map<String, dynamic>> sessions;
+  final List<Map<String, dynamic>> questionStates;
+  final List<Map<String, dynamic>> moduleProgress;
+
+  bool get hasAnyData =>
+      profile != null ||
+      sessions.isNotEmpty ||
+      questionStates.isNotEmpty ||
+      moduleProgress.isNotEmpty;
+}
+
+/// Handles Supabase Auth (Email/Password) and cloud persistence for Bloom LPT.
+/// Gracefully becomes a no-op when Supabase is not initialized (e.g., in widget tests
+/// or offline guest mode).
+class SupabaseSyncService {
+  static bool _initialized = false;
+
+  static bool get isInitialized => _initialized;
+
+  static Future<void> initialize({
+    required String url,
+    required String publishableKey,
+  }) async {
+    if (_initialized) return;
+    await Supabase.initialize(
+      url: url,
+      publishableKey: publishableKey,
+    );
+    _initialized = true;
+  }
+
+  SupabaseClient? get _client => _initialized ? Supabase.instance.client : null;
+
+  User? get currentUser => _client?.auth.currentUser;
+
+  bool get isSignedIn => currentUser != null;
+
+  String? get userEmail => currentUser?.email;
+
+  Stream<AuthState>? get authStateChanges =>
+      _client?.auth.onAuthStateChange;
+
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    return client.auth.signUp(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    return client.auth.signInWithPassword(
+      email: email.trim(),
+      password: password,
+    );
+  }
+
+  Future<void> signOut() async {
+    final client = _client;
+    if (client == null) return;
+    await client.auth.signOut();
+  }
+
+  Future<CloudUserSnapshot?> pullCloudState() async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return null;
+
+    final profileRows = await client
+        .from('user_profiles')
+        .select()
+        .eq('user_id', user.id)
+        .limit(1);
+
+    final sessionRows = await client
+        .from('user_quiz_sessions')
+        .select()
+        .eq('user_id', user.id)
+        .order('completed_at', ascending: false)
+        .limit(30);
+
+    final questionRows = await client
+        .from('user_question_states')
+        .select()
+        .eq('user_id', user.id);
+
+    final moduleRows = await client
+        .from('user_module_progress')
+        .select()
+        .eq('user_id', user.id);
+
+    return CloudUserSnapshot(
+      profile: profileRows.isNotEmpty
+          ? Map<String, dynamic>.from(profileRows.first)
+          : null,
+      sessions: sessionRows
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+      questionStates: questionRows
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+      moduleProgress: moduleRows
+          .map((e) => Map<String, dynamic>.from(e))
+          .toList(),
+    );
+  }
+
+  Future<void> upsertProfile({
+    required String learnerName,
+    required LptLevel level,
+    required String major,
+    required DateTime targetExamDate,
+    required int streakDays,
+    required String? lastStudyDateYmd,
+    required int drillsCompleted,
+  }) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return;
+
+    final examDateStr =
+        '${targetExamDate.year}-${targetExamDate.month.toString().padLeft(2, '0')}-${targetExamDate.day.toString().padLeft(2, '0')}';
+
+    await client.from('user_profiles').upsert({
+      'user_id': user.id,
+      'learner_name': learnerName,
+      'lpt_level': level.name,
+      'major': major,
+      'target_exam_date': examDateStr,
+      'streak_days': streakDays,
+      'last_study_date': lastStudyDateYmd,
+      'drills_completed': drillsCompleted,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> upsertSession(QuizSessionRecord session) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return;
+
+    await client.from('user_quiz_sessions').upsert(
+      {
+        'user_id': user.id,
+        'client_session_id': session.id,
+        'title': session.title,
+        'subject_name': session.subjectName,
+        'total_items': session.totalItems,
+        'correct_count': session.correctCount,
+        'score_percent': session.scorePercent,
+        'is_timed_exam': session.isTimedExam,
+        'completed_at': session.timestampIso,
+      },
+      onConflict: 'user_id,client_session_id',
+    );
+  }
+
+  Future<void> upsertQuestionState({
+    required String questionId,
+    required LptSubject subject,
+    required bool isBookmarked,
+    required bool isIncorrect,
+  }) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return;
+
+    await client.from('user_question_states').upsert({
+      'user_id': user.id,
+      'question_id': questionId,
+      'subject_name': subject.name,
+      'is_bookmarked': isBookmarked,
+      'is_incorrect': isIncorrect,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> upsertModuleProgress({
+    required String moduleId,
+    required double progress,
+    required bool isSaved,
+  }) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return;
+
+    await client.from('user_module_progress').upsert({
+      'user_id': user.id,
+      'module_id': moduleId,
+      'progress': progress,
+      'is_saved': isSaved,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
+  Future<void> clearCloudProgress() async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return;
+
+    await client.from('user_quiz_sessions').delete().eq('user_id', user.id);
+    await client.from('user_question_states').delete().eq('user_id', user.id);
+    await client.from('user_module_progress').delete().eq('user_id', user.id);
+  }
+}

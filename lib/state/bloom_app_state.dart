@@ -1,17 +1,26 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/supabase_sync_service.dart';
 
-/// Persistent, zero-pre-data state store for Daisies & Drills: Bloom LPT.
-/// Every new learner starts from scratch (0 streak, 0 drills, 0% readiness)
-/// and builds authentic progress saved locally via SharedPreferences.
+/// Persistent, offline-first state store for Daisies & Drills: Bloom LPT.
+/// Starts at zero pre-data for every new learner, persists locally via
+/// SharedPreferences, and automatically syncs with Supabase when signed in.
 class BloomAppState extends ChangeNotifier {
+  BloomAppState({SupabaseSyncService? syncService})
+      : _sync = syncService ?? SupabaseSyncService();
+
   static const String _storageKey = 'bloom_lpt_user_state_v1';
+
+  final SupabaseSyncService _sync;
 
   bool _isLoaded = false;
   bool _onboardingCompleted = false;
+  bool _isSyncing = false;
+  String? _lastSyncError;
 
   String _learnerName = '';
   LptLevel _level = LptLevel.secondary;
@@ -29,12 +38,15 @@ class BloomAppState extends ChangeNotifier {
   final Set<String> _incorrectIds = {};
   final List<QuizSessionRecord> _sessions = [];
 
-  // Running mastery stats per subject (total correct / total attempted)
   final Map<LptSubject, int> _subjectCorrect = {};
   final Map<LptSubject, int> _subjectAttempted = {};
 
   bool get isLoaded => _isLoaded;
   bool get onboardingCompleted => _onboardingCompleted;
+  bool get isSignedIn => _sync.isSignedIn;
+  bool get isSyncing => _isSyncing;
+  String? get userEmail => _sync.userEmail;
+  String? get lastSyncError => _lastSyncError;
 
   String get learnerName =>
       _learnerName.trim().isEmpty ? 'Future Teacher' : _learnerName.trim();
@@ -96,7 +108,6 @@ class BloomAppState extends ChangeNotifier {
     return (sum / timed.length).round();
   }
 
-  /// Subject mastery percentage (null if the learner hasn't answered any items yet).
   int? masteryFor(LptSubject subject) {
     final attempted = _subjectAttempted[subject] ?? 0;
     if (attempted == 0) return null;
@@ -104,8 +115,6 @@ class BloomAppState extends ChangeNotifier {
     return ((correct / attempted) * 100).round().clamp(0, 100);
   }
 
-  /// Official PRC LET Weighted General Average across active subjects.
-  /// Returns 0 if no drills have been completed yet.
   int get overallReadiness {
     double weightedSum = 0;
     double weightUsed = 0;
@@ -121,7 +130,6 @@ class BloomAppState extends ChangeNotifier {
     return (weightedSum / weightUsed).round();
   }
 
-  /// True if any attempted subject is currently below the PRC 50% floor rule.
   bool get hasSubjectBelowFloor {
     for (final subject in activeSubjects) {
       final score = masteryFor(subject);
@@ -170,7 +178,6 @@ class BloomAppState extends ChangeNotifier {
     return allQuestions.where((q) => q.subject == subject).toList();
   }
 
-  /// Loads persisted user state from SharedPreferences.
   Future<void> loadFromStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -239,10 +246,147 @@ class BloomAppState extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // Fallback safely to fresh zero-state if storage is unavailable
+      // Fallback safely to fresh zero-state
     } finally {
       _isLoaded = true;
       notifyListeners();
+    }
+
+    if (_sync.isSignedIn) {
+      unawaited(syncWithCloud());
+    }
+  }
+
+  /// Signs up with Email/Password and syncs any local guest progress to Supabase.
+  Future<String?> signUpWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final res = await _sync.signUp(email: email, password: password);
+    if (res.session == null) {
+      return 'Account created! Please check your email to confirm, then sign in.';
+    }
+    await syncWithCloud(preferLocalIfCloudEmpty: true);
+    notifyListeners();
+    return null;
+  }
+
+  /// Signs in with Email/Password and pulls existing cloud progress (or uploads guest data).
+  Future<void> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    await _sync.signIn(email: email, password: password);
+    await syncWithCloud(preferLocalIfCloudEmpty: true);
+    notifyListeners();
+  }
+
+  Future<void> signOut() async {
+    await _sync.signOut();
+    notifyListeners();
+  }
+
+  /// Two-way sync: pulls cloud snapshot if present, or uploads local guest progress.
+  Future<void> syncWithCloud({bool preferLocalIfCloudEmpty = true}) async {
+    if (!_sync.isSignedIn) return;
+    _isSyncing = true;
+    _lastSyncError = null;
+    notifyListeners();
+
+    try {
+      final snapshot = await _sync.pullCloudState();
+      if (snapshot != null && snapshot.hasAnyData) {
+        final profile = snapshot.profile;
+        if (profile != null) {
+          _learnerName = profile['learner_name'] as String? ?? _learnerName;
+          final levelStr = profile['lpt_level'] as String?;
+          _level = LptLevel.values.firstWhere(
+            (l) => l.name == levelStr,
+            orElse: () => _level,
+          );
+          _major = profile['major'] as String? ?? _major;
+          final examStr = profile['target_exam_date'] as String?;
+          if (examStr != null) {
+            _targetExamDate = DateTime.tryParse(examStr) ?? _targetExamDate;
+          }
+          _streakDays = (profile['streak_days'] as num?)?.toInt() ?? _streakDays;
+          _lastStudyDateYmd = profile['last_study_date'] as String?;
+          _drillsCompleted =
+              (profile['drills_completed'] as num?)?.toInt() ?? _drillsCompleted;
+          _onboardingCompleted = true;
+        }
+
+        if (snapshot.sessions.isNotEmpty) {
+          _sessions
+            ..clear()
+            ..addAll(
+              snapshot.sessions.map(
+                (row) => QuizSessionRecord(
+                  id: row['client_session_id'] as String? ??
+                      (row['id'] as String? ?? ''),
+                  title: row['title'] as String? ?? 'Drill Session',
+                  timestampIso: row['completed_at'] as String? ??
+                      DateTime.now().toIso8601String(),
+                  totalItems: (row['total_items'] as num?)?.toInt() ?? 0,
+                  correctCount: (row['correct_count'] as num?)?.toInt() ?? 0,
+                  scorePercent: (row['score_percent'] as num?)?.toInt() ?? 0,
+                  isTimedExam: row['is_timed_exam'] as bool? ?? false,
+                  subjectName: row['subject_name'] as String?,
+                ),
+              ),
+            );
+        }
+
+        _bookmarkedIds.clear();
+        _incorrectIds.clear();
+        for (final row in snapshot.questionStates) {
+          final qId = row['question_id'] as String?;
+          if (qId == null) continue;
+          if (row['is_bookmarked'] == true) _bookmarkedIds.add(qId);
+          if (row['is_incorrect'] == true) _incorrectIds.add(qId);
+        }
+
+        _moduleProgress.clear();
+        _savedModuleIds.clear();
+        for (final row in snapshot.moduleProgress) {
+          final mId = row['module_id'] as String?;
+          if (mId == null) continue;
+          _moduleProgress[mId] = (row['progress'] as num?)?.toDouble() ?? 0.0;
+          if (row['is_saved'] == true) _savedModuleIds.add(mId);
+        }
+
+        await _saveToStorage();
+      } else if (preferLocalIfCloudEmpty && _onboardingCompleted) {
+        await _pushFullStateToCloud();
+      }
+    } catch (e) {
+      _lastSyncError = e.toString();
+    } finally {
+      _isSyncing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<void> _pushFullStateToCloud() async {
+    if (!_sync.isSignedIn) return;
+    await _sync.upsertProfile(
+      learnerName: _learnerName,
+      level: _level,
+      major: _major,
+      targetExamDate: _targetExamDate,
+      streakDays: _streakDays,
+      lastStudyDateYmd: _lastStudyDateYmd,
+      drillsCompleted: _drillsCompleted,
+    );
+    for (final s in _sessions.take(20)) {
+      await _sync.upsertSession(s);
+    }
+    for (final entry in _moduleProgress.entries) {
+      await _sync.upsertModuleProgress(
+        moduleId: entry.key,
+        progress: entry.value,
+        isSaved: _savedModuleIds.contains(entry.key),
+      );
     }
   }
 
@@ -272,7 +416,7 @@ class BloomAppState extends ChangeNotifier {
       };
       await prefs.setString(_storageKey, jsonEncode(payload));
     } catch (_) {
-      // Ignore storage write errors in non-persistent environments
+      // Ignore storage errors in non-persistent environments
     }
   }
 
@@ -305,6 +449,23 @@ class BloomAppState extends ChangeNotifier {
     _lastStudyDateYmd = todayYmd;
   }
 
+  void _syncProfileInBackground() {
+    if (!_sync.isSignedIn) return;
+    unawaited(
+      _sync
+          .upsertProfile(
+            learnerName: _learnerName,
+            level: _level,
+            major: _major,
+            targetExamDate: _targetExamDate,
+            streakDays: _streakDays,
+            lastStudyDateYmd: _lastStudyDateYmd,
+            drillsCompleted: _drillsCompleted,
+          )
+          .catchError((_) {}),
+    );
+  }
+
   Future<void> completeOnboarding({
     required String learnerName,
     required LptLevel level,
@@ -318,6 +479,7 @@ class BloomAppState extends ChangeNotifier {
     _onboardingCompleted = true;
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   Future<void> updateProfile({
@@ -332,6 +494,7 @@ class BloomAppState extends ChangeNotifier {
     if (targetExamDate != null) _targetExamDate = targetExamDate;
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   void toggleBookmark(String questionId) {
@@ -342,13 +505,44 @@ class BloomAppState extends ChangeNotifier {
     }
     notifyListeners();
     _saveToStorage();
+
+    if (_sync.isSignedIn) {
+      final q = LptContentBank.questions.firstWhere(
+        (item) => item.id == questionId,
+        orElse: () => LptContentBank.questions.first,
+      );
+      unawaited(
+        _sync
+            .upsertQuestionState(
+              questionId: questionId,
+              subject: q.subject,
+              isBookmarked: _bookmarkedIds.contains(questionId),
+              isIncorrect: _incorrectIds.contains(questionId),
+            )
+            .catchError((_) {}),
+      );
+    }
   }
 
   void updateModuleProgress(String moduleId, double progress) {
-    _moduleProgress[moduleId] = progress.clamp(0.0, 1.0);
-    if (progress > 0) _touchDailyStreak();
+    final clamped = progress.clamp(0.0, 1.0);
+    _moduleProgress[moduleId] = clamped;
+    if (clamped > 0) _touchDailyStreak();
     notifyListeners();
     _saveToStorage();
+
+    if (_sync.isSignedIn) {
+      _syncProfileInBackground();
+      unawaited(
+        _sync
+            .upsertModuleProgress(
+              moduleId: moduleId,
+              progress: clamped,
+              isSaved: _savedModuleIds.contains(moduleId),
+            )
+            .catchError((_) {}),
+      );
+    }
   }
 
   void toggleModuleSaved(String moduleId) {
@@ -359,6 +553,18 @@ class BloomAppState extends ChangeNotifier {
     }
     notifyListeners();
     _saveToStorage();
+
+    if (_sync.isSignedIn) {
+      unawaited(
+        _sync
+            .upsertModuleProgress(
+              moduleId: moduleId,
+              progress: _moduleProgress[moduleId] ?? 0.0,
+              isSaved: _savedModuleIds.contains(moduleId),
+            )
+            .catchError((_) {}),
+      );
+    }
   }
 
   void recordQuizResult(QuizAttemptResult result) {
@@ -374,26 +580,42 @@ class BloomAppState extends ChangeNotifier {
       } else {
         _incorrectIds.add(q.id);
       }
+
+      if (_sync.isSignedIn) {
+        unawaited(
+          _sync
+              .upsertQuestionState(
+                questionId: q.id,
+                subject: q.subject,
+                isBookmarked: _bookmarkedIds.contains(q.id),
+                isIncorrect: _incorrectIds.contains(q.id),
+              )
+              .catchError((_) {}),
+        );
+      }
     }
 
-    _sessions.insert(
-      0,
-      QuizSessionRecord(
-        id: 'sess_${DateTime.now().millisecondsSinceEpoch}',
-        title: result.title,
-        timestampIso: DateTime.now().toIso8601String(),
-        totalItems: result.totalItems,
-        correctCount: result.correctCount,
-        scorePercent: result.scorePercent,
-        isTimedExam: result.isTimedExam,
-        subjectName: result.subject?.name,
-      ),
+    final record = QuizSessionRecord(
+      id: 'sess_${DateTime.now().millisecondsSinceEpoch}',
+      title: result.title,
+      timestampIso: DateTime.now().toIso8601String(),
+      totalItems: result.totalItems,
+      correctCount: result.correctCount,
+      scorePercent: result.scorePercent,
+      isTimedExam: result.isTimedExam,
+      subjectName: result.subject?.name,
     );
+
+    _sessions.insert(0, record);
     notifyListeners();
     _saveToStorage();
+
+    if (_sync.isSignedIn) {
+      _syncProfileInBackground();
+      unawaited(_sync.upsertSession(record).catchError((_) {}));
+    }
   }
 
-  /// Wipes all progress and returns the app to a completely fresh first-time state.
   Future<void> resetAllProgress({bool resetOnboarding = false}) async {
     _streakDays = 0;
     _lastStudyDateYmd = null;
@@ -411,5 +633,10 @@ class BloomAppState extends ChangeNotifier {
     }
     notifyListeners();
     await _saveToStorage();
+
+    if (_sync.isSignedIn) {
+      unawaited(_sync.clearCloudProgress().catchError((_) {}));
+      _syncProfileInBackground();
+    }
   }
 }
