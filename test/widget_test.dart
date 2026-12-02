@@ -1,6 +1,7 @@
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
 import 'package:bloom_lpt/screens/profile_screen.dart';
+import 'package:bloom_lpt/services/lpt_study_algorithm.dart';
 import 'package:bloom_lpt/services/supabase_sync_service.dart';
 import 'package:bloom_lpt/state/bloom_app_state.dart';
 import 'package:bloom_lpt/theme/bloom_theme.dart';
@@ -414,6 +415,83 @@ void main() {
       password: 'password123',
     );
     expect(state.onboardingCompleted, isFalse);
+  });
+
+  test('9. Smart LPT Algorithm: SM-2, PRC priority, 40/40/20 mixer, countdown phases',
+      () {
+    final now = DateTime(2026, 12, 3, 10, 0);
+
+    // 1. SM-2 interval growth & reset on mistake
+    var mem = const QuestionMemoryState(questionId: 'q1');
+    mem = mem.recordReview(isCorrect: true, now: now, confidenceLevel: 'refreshing');
+    expect(mem.repetitions, 1);
+    expect(mem.intervalDays, 2);
+
+    mem = mem.recordReview(
+      isCorrect: true,
+      now: now.add(const Duration(days: 2)),
+      confidenceLevel: 'refreshing',
+    );
+    expect(mem.repetitions, 2);
+    expect(mem.intervalDays, 4);
+
+    mem = mem.recordReview(
+      isCorrect: true,
+      now: now.add(const Duration(days: 6)),
+      confidenceLevel: 'refreshing',
+    );
+    expect(mem.repetitions, 3);
+    expect(mem.intervalDays, greaterThan(4));
+
+    // Wrong answer resets repetitions to 0 & schedules tomorrow
+    mem = mem.recordReview(
+      isCorrect: false,
+      now: now.add(const Duration(days: 10)),
+      confidenceLevel: 'refreshing',
+    );
+    expect(mem.repetitions, 0);
+    expect(mem.intervalDays, 1);
+    expect(mem.lapses, 1);
+
+    // 2. PRC Exam-Impact Priority with 50% Floor Rule boost
+    final ranked = LptStudyAlgorithm.rankSubjectsByPriority(
+      level: LptLevel.secondary,
+      activeSubjects: LptLevel.secondary.activeSubjects,
+      masteryFor: (s) => s == LptSubject.profEd ? 40 : 80,
+      attemptsFor: (_) => 6,
+      surveyPreferredSubject: null,
+      daysSinceLastPracticed: (_) => 2,
+    );
+    expect(ranked.first, LptSubject.profEd);
+
+    // 3. Exam-countdown phase shifting
+    expect(LptStudyAlgorithm.resolveStudyPhase(null), ExamStudyPhase.foundation);
+    expect(LptStudyAlgorithm.resolveStudyPhase(60), ExamStudyPhase.foundation);
+    expect(LptStudyAlgorithm.resolveStudyPhase(30), ExamStudyPhase.reinforcement);
+    expect(LptStudyAlgorithm.resolveStudyPhase(7), ExamStudyPhase.finalCrunch);
+
+    // 4. 40/40/20 Adaptive Drill Mixer prioritizes missed/overdue & avoids duplicates
+    final state = BloomAppState();
+    final pool = state.questionsForSubject(LptSubject.profEd);
+    final missedId = pool.last.id;
+    final mixed = LptStudyAlgorithm.buildAdaptiveDrill(
+      pool: pool,
+      count: 5,
+      now: now,
+      memoryStates: {
+        missedId: QuestionMemoryState(
+          questionId: missedId,
+          lapses: 2,
+          nextReviewIso: now.subtract(const Duration(days: 2)).toIso8601String(),
+        ),
+      },
+      incorrectIds: {missedId},
+      masteryFor: (_) => 80, // >= 75% -> Bloom's HOTS ramp
+      confidenceLevel: 'refreshing',
+    );
+    expect(mixed.length, 5);
+    expect(mixed.map((q) => q.id).toSet().length, 5);
+    expect(mixed.first.id, missedId);
   });
 }
 

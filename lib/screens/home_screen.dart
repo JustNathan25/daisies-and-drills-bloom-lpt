@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
+import '../services/lpt_study_algorithm.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
@@ -59,14 +60,17 @@ class HomeDashboardScreen extends StatelessWidget {
       case RecommendationType.neglectedSubject:
         final subj = rec.subject ?? LptSubject.profEd;
         final count = appState.recommendedDrillCount;
-        final mode = appState.studyStyle == 'timed'
+        final mode = appState.studyStyle == 'timed' ||
+                appState.studyPhase == ExamStudyPhase.reinforcement
             ? QuizMode.timedDrill
-            : QuizMode.practice;
+            : (appState.studyPhase == ExamStudyPhase.finalCrunch
+                ? QuizMode.mockExam
+                : QuizMode.practice);
         onStartQuiz(
           quizKey: 'subject_${subj.name}',
           title: '${subj.shortLabel} Focus Practice',
-          subtitle: subj.fullLabel,
-          questions: appState.questionsForSubject(subj).take(count).toList(),
+          subtitle: '${subj.fullLabel} • ${appState.studyPhase.label}',
+          questions: appState.buildAdaptiveDrill(subject: subj, count: count),
           mode: mode,
           subject: subj,
         );
@@ -76,7 +80,7 @@ class HomeDashboardScreen extends StatelessWidget {
         final mode = appState.studyStyle == 'timed'
             ? QuizMode.timedDrill
             : QuizMode.practice;
-        final qs = appState.questionsForSubject(subj).take(count).toList();
+        final qs = appState.buildAdaptiveDrill(subject: subj, count: count);
         onStartQuiz(
           quizKey: 'starter_${subj?.name ?? 'mix'}_$count',
           title: rec.title,

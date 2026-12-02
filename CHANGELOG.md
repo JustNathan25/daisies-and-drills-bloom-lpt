@@ -62,3 +62,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Combines the 3 core Stitch questions (**Course**, **Priority LPT Exam Area**, **Daily Pace**) with 2 algorithm-driving questions (**Preferred Study Style** and **Current LET Confidence**).
   - Survey answers actively drive the user's PRC track, weekly drill goal, recommended session length & mode, `What should I study today?` recommendations, adaptive question difficulty ordering, and spaced-repetition intervals.
   - Applied Supabase migration `bloom_lpt_account_survey` (`survey_completed` + 5 survey columns on `public.user_profiles`, backfilled `true` for all existing accounts) and per-account `accountUserId` state isolation so the survey **only triggers for newly created accounts and runs strictly once per account**.
+- Built the **Smart LPT Adaptive Study Algorithm** (`lib/services/lpt_study_algorithm.dart`, wired into `BloomAppState`, `HomeDashboardScreen`, and `QuizHubScreen`):
+  - **SM-2 Spaced Repetition (`QuestionMemoryState`)**: Per-question `repetitions`, `intervalDays`, `easeFactor`, and `lapses` (`1d → 2d/4d → 7d → 14d → 30d`, resetting to `1d` on missed items).
+  - **PRC Exam-Impact Priority Scoring**: Ranks subjects by `PRC Weight × Accuracy Gap × 50% Floor-Rule Boost × Recency Decay × Survey Focus`.
+  - **40 / 40 / 20 Adaptive Drill Mixer + Bloom's Taxonomy Ramp**: Dynamically builds drills from overdue/missed items, unseen high-yield items (auto-ramping to HOTS board items once mastery ≥ 75%), and mastered reinforcement items.
+  - **Exam-Countdown Phase Shifting**: Automatically shifts between `Foundation Phase` (> 45d), `Reinforcement Phase` (15–45d), and `Final Crunch` (< 15d).

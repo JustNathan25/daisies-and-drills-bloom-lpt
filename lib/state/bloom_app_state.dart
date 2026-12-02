@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/lpt_study_algorithm.dart';
 import '../services/supabase_sync_service.dart';
 
 /// Single ChangeNotifier state store for Daisies&Drills: Bloom LPT.
@@ -56,6 +57,8 @@ class BloomAppState extends ChangeNotifier {
   final Set<String> _bookmarkedIds = {};
   final Set<String> _incorrectIds = {};
   final Map<String, String> _nextReviewAtIso = {};
+  final Map<String, QuestionMemoryState> _memoryStates = {};
+  final Map<LptSubject, String> _lastSubjectPracticeIso = {};
   final List<QuizSessionRecord> _sessions = [];
   final Map<String, QuizAttemptStats> _attemptStats = {};
   final Map<LptSubject, int> _subjectCorrect = {};
@@ -127,6 +130,10 @@ class BloomAppState extends ChangeNotifier {
   String get priorityFocus => _priorityFocus;
   String get studyStyle => _studyStyle;
   String get confidenceLevel => _confidenceLevel;
+  ExamStudyPhase get studyPhase =>
+      LptStudyAlgorithm.resolveStudyPhase(daysUntilExam);
+  QuestionMemoryState? memoryStateFor(String questionId) =>
+      _memoryStates[questionId];
   InProgressQuizDraft? get inProgressDraft => _inProgressDraft;
 
   /// Recommended drill length derived from the learner's daily pace survey answer.
@@ -326,17 +333,51 @@ class BloomAppState extends ChangeNotifier {
     return false;
   }
 
+  int _daysSinceLastPracticed(LptSubject subject) {
+    final iso = _lastSubjectPracticeIso[subject];
+    if (iso == null) return 7;
+    final dt = DateTime.tryParse(iso);
+    if (dt == null) return 7;
+    return _now().difference(dt).inDays.clamp(0, 30);
+  }
+
+  /// Highest-priority PRC subject based on Exam-Impact Priority Score
+  /// (PRC Weight × Accuracy Gap × 50% Floor-Rule Boost × Recency × Survey Focus).
   LptSubject get weakestSubject {
-    LptSubject? weakest;
-    int lowestScore = 101;
-    for (final subject in activeSubjects) {
-      final score = masteryFor(subject) ?? 0;
-      if (score < lowestScore) {
-        lowestScore = score;
-        weakest = subject;
-      }
-    }
-    return weakest ?? LptSubject.profEd;
+    final ranked = LptStudyAlgorithm.rankSubjectsByPriority(
+      level: _level,
+      activeSubjects: activeSubjects,
+      masteryFor: masteryFor,
+      attemptsFor: attemptsFor,
+      surveyPreferredSubject: preferredSubject,
+      daysSinceLastPracticed: _daysSinceLastPracticed,
+    );
+    return ranked.isNotEmpty ? ranked.first : LptSubject.profEd;
+  }
+
+  /// Builds a personalized 40/40/20 adaptive drill from a subject (or full bank).
+  List<LptQuestion> buildAdaptiveDrill({LptSubject? subject, int? count}) {
+    final pool = questionsForSubject(subject);
+    return buildAdaptiveDrillFromPool(
+      pool,
+      count: count ?? recommendedDrillCount,
+    );
+  }
+
+  /// Builds a personalized 40/40/20 adaptive drill from any custom question pool.
+  List<LptQuestion> buildAdaptiveDrillFromPool(
+    List<LptQuestion> pool, {
+    required int count,
+  }) {
+    return LptStudyAlgorithm.buildAdaptiveDrill(
+      pool: pool,
+      count: count,
+      now: _now(),
+      memoryStates: _memoryStates,
+      incorrectIds: _incorrectIds,
+      masteryFor: masteryFor,
+      confidenceLevel: _confidenceLevel,
+    );
   }
 
   StudyModule? get unfinishedModule {
@@ -363,10 +404,12 @@ class BloomAppState extends ChangeNotifier {
   List<LptQuestion> get incorrectQuestions =>
       allQuestions.where((q) => _incorrectIds.contains(q.id)).toList();
 
-  /// Spaced repetition: questions whose scheduled next review time has arrived.
+  /// Spaced repetition: questions whose SM-2 scheduled review time has arrived.
   List<LptQuestion> get dueForSpacedReview {
     final now = _now();
     return allQuestions.where((q) {
+      final mem = _memoryStates[q.id];
+      if (mem != null) return mem.isDue(now);
       final iso = _nextReviewAtIso[q.id];
       if (iso == null) return false;
       final due = DateTime.tryParse(iso);
@@ -653,6 +696,32 @@ class BloomAppState extends ChangeNotifier {
             );
         }
 
+        final rawMem = map['memoryStates'] as Map<String, dynamic>?;
+        if (rawMem != null) {
+          _memoryStates
+            ..clear()
+            ..addEntries(
+              rawMem.entries.map(
+                (e) => MapEntry(
+                  e.key,
+                  QuestionMemoryState.fromJson(
+                    Map<String, dynamic>.from(e.value as Map),
+                  ),
+                ),
+              ),
+            );
+        }
+
+        final rawLastSubj =
+            map['lastSubjectPracticeIso'] as Map<String, dynamic>?;
+        if (rawLastSubj != null) {
+          _lastSubjectPracticeIso.clear();
+          for (final s in LptSubject.values) {
+            final iso = rawLastSubj[s.name] as String?;
+            if (iso != null) _lastSubjectPracticeIso[s] = iso;
+          }
+        }
+
         final rawSessions = (map['sessions'] as List?) ?? [];
         _sessions
           ..clear()
@@ -734,6 +803,8 @@ class BloomAppState extends ChangeNotifier {
     _bookmarkedIds.clear();
     _incorrectIds.clear();
     _nextReviewAtIso.clear();
+    _memoryStates.clear();
+    _lastSubjectPracticeIso.clear();
     _sessions.clear();
     _attemptStats.clear();
     _subjectCorrect.clear();
@@ -1034,6 +1105,12 @@ class BloomAppState extends ChangeNotifier {
         'bookmarkedIds': _bookmarkedIds.toList(),
         'incorrectIds': _incorrectIds.toList(),
         'nextReviewAtIso': _nextReviewAtIso,
+        'memoryStates': {
+          for (final e in _memoryStates.entries) e.key: e.value.toJson(),
+        },
+        'lastSubjectPracticeIso': {
+          for (final e in _lastSubjectPracticeIso.entries) e.key.name: e.value,
+        },
         'sessions': _sessions.take(40).map((s) => s.toJson()).toList(),
         'attemptStats': {
           for (final e in _attemptStats.entries) e.key: e.value.toJson(),
@@ -1245,13 +1322,17 @@ class BloomAppState extends ChangeNotifier {
       final isCorrect = selected == q.correctIndex;
       _subjectAttempted[q.subject] = (_subjectAttempted[q.subject] ?? 0) + 1;
 
-      // Spaced repetition interval tuned by the user's survey confidence level
-      final masteredDays = _confidenceLevel == 'starter'
-          ? 2
-          : (_confidenceLevel == 'boardReady' ? 4 : 3);
-      final nextReview = isCorrect
-          ? now.add(Duration(days: masteredDays))
-          : now.add(const Duration(days: 1));
+      // SM-2 spaced repetition update per question
+      final prevMem = _memoryStates[q.id] ?? QuestionMemoryState(questionId: q.id);
+      final updatedMem = prevMem.recordReview(
+        isCorrect: isCorrect,
+        now: now,
+        confidenceLevel: _confidenceLevel,
+      );
+      _memoryStates[q.id] = updatedMem;
+      _lastSubjectPracticeIso[q.subject] = now.toIso8601String();
+      final nextReview = DateTime.tryParse(updatedMem.nextReviewIso ?? '') ??
+          now.add(const Duration(days: 1));
       _nextReviewAtIso[q.id] = nextReview.toIso8601String();
 
       if (isCorrect) {
@@ -1334,6 +1415,8 @@ class BloomAppState extends ChangeNotifier {
     _bookmarkedIds.clear();
     _incorrectIds.clear();
     _nextReviewAtIso.clear();
+    _memoryStates.clear();
+    _lastSubjectPracticeIso.clear();
     _sessions.clear();
     _attemptStats.clear();
     _subjectCorrect.clear();

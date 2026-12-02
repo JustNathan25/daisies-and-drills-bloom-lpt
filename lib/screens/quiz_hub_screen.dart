@@ -42,14 +42,16 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
     List<LptQuestion> source, {
     bool shuffle = true,
   }) {
-    final copy = List<LptQuestion>.from(source);
-    if (shuffle && copy.length > 1) {
-      copy.shuffle(Random());
+    final targetCount = _selectedItemCount == 0 || source.length <= _selectedItemCount
+        ? source.length
+        : _selectedItemCount;
+    if (!shuffle) {
+      return source.take(targetCount).toList();
     }
-    if (_selectedItemCount == 0 || copy.length <= _selectedItemCount) {
-      return copy;
-    }
-    return copy.take(_selectedItemCount).toList();
+    return widget.appState.buildAdaptiveDrillFromPool(
+      source,
+      count: targetCount,
+    );
   }
 
   /// Builds a PRC-weighted Mock Examination pool respecting Elementary (40/60)
