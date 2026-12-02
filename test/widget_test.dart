@@ -146,12 +146,32 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Question 1 of 8'), findsOneWidget);
+      expect(find.text('Instant: ON'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.bookmark_border));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
 
-      for (var i = 0; i < 8; i++) {
+      // Select B on Question 1 -> Instant Rationale should appear!
+      await tester.tap(find.text('B'));
+      await tester.pumpAndSettle();
+      expect(find.text('Correct! Rationale'), findsOneWidget);
+
+      // Advance to Question 2, verify Previous button works
+      await tester.tap(find.text('Next Question'));
+      await tester.pumpAndSettle();
+      expect(find.text('Question 2 of 8'), findsOneWidget);
+      expect(find.text('Previous'), findsOneWidget);
+
+      // Open Question Navigator and jump to Question 2
+      await tester.tap(find.byIcon(Icons.grid_view_rounded));
+      await tester.pumpAndSettle();
+      expect(find.text('Question Navigator'), findsOneWidget);
+      await tester.tap(find.text('2'));
+      await tester.pumpAndSettle();
+
+      // Finish remaining questions 2..8
+      for (var i = 1; i < 8; i++) {
         await tester.tap(find.text('B'));
         await tester.pumpAndSettle();
         await tester.tap(find.text(i == 7 ? 'Finish Drill' : 'Next Question'));

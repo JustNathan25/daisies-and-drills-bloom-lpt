@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
@@ -5,7 +6,7 @@ import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
 /// Launcher tab for Practice Quizzes & Timed PRC Mock Examinations.
-class QuizHubScreen extends StatelessWidget {
+class QuizHubScreen extends StatefulWidget {
   const QuizHubScreen({
     super.key,
     required this.appState,
@@ -22,8 +23,27 @@ class QuizHubScreen extends StatelessWidget {
   }) onStartDrill;
 
   @override
+  State<QuizHubScreen> createState() => _QuizHubScreenState();
+}
+
+class _QuizHubScreenState extends State<QuizHubScreen> {
+  int _selectedItemCount = 10; // 5, 10, 15, or 0 (All)
+
+  List<LptQuestion> _pickQuestions(List<LptQuestion> source, {bool shuffle = true}) {
+    final copy = List<LptQuestion>.from(source);
+    if (shuffle && copy.length > 1) {
+      copy.shuffle(Random());
+    }
+    if (_selectedItemCount == 0 || copy.length <= _selectedItemCount) {
+      return copy;
+    }
+    return copy.take(_selectedItemCount).toList();
+  }
+
+  @override
   Widget build(BuildContext context) {
-    final dailyPool = appState.allQuestions.take(15).toList();
+    final appState = widget.appState;
+    final dailyPool = _pickQuestions(appState.allQuestions, shuffle: false);
 
     return SafeArea(
       bottom: false,
@@ -42,10 +62,64 @@ class QuizHubScreen extends StatelessWidget {
             Text('Practice & Mock Exams', style: BloomTypography.headlineLg()),
             const SizedBox(height: BloomSpacing.xs),
             Text(
-              'Choose a focused topic drill or simulate the timed PRC LET exam.',
+              'Pick your drill length, practice with instant rationales, or take a timed mock exam.',
               style: BloomTypography.bodyMd(),
             ),
-            const SizedBox(height: BloomSpacing.xl),
+            const SizedBox(height: BloomSpacing.lg),
+
+            // Drill length selector chips
+            Row(
+              children: [
+                Text('Drill length:', style: BloomTypography.labelMd()),
+                const SizedBox(width: BloomSpacing.sm),
+                Expanded(
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        for (final count in [5, 10, 15, 0])
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: InkWell(
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.full),
+                              onTap: () =>
+                                  setState(() => _selectedItemCount = count),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 6,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: _selectedItemCount == count
+                                      ? BloomColors.secondary
+                                      : BloomColors.surfaceContainerLowest,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.full),
+                                  border: Border.all(
+                                    color: _selectedItemCount == count
+                                        ? BloomColors.secondary
+                                        : BloomColors.outlineVariant,
+                                  ),
+                                ),
+                                child: Text(
+                                  count == 0 ? 'All' : '$count items',
+                                  style: BloomTypography.labelMd(
+                                    color: _selectedItemCount == count
+                                        ? BloomColors.onSecondary
+                                        : BloomColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: BloomSpacing.lg),
 
             BloomCard(
               radius: BloomRadius.xl,
@@ -96,11 +170,14 @@ class QuizHubScreen extends StatelessWidget {
                   BloomPrimaryButton(
                     label: 'Start Daily Drill',
                     icon: Icons.play_arrow,
-                    onPressed: () => onStartDrill(
-                      title: 'Daily ${dailyPool.length}-Item Drill',
-                      subtitle: appState.level.label,
-                      questions: dailyPool,
-                    ),
+                    onPressed: () {
+                      final picked = _pickQuestions(appState.allQuestions);
+                      widget.onStartDrill(
+                        title: 'Daily ${picked.length}-Item Drill',
+                        subtitle: appState.level.label,
+                        questions: picked,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -118,10 +195,10 @@ class QuizHubScreen extends StatelessWidget {
               return Padding(
                 padding: const EdgeInsets.only(bottom: BloomSpacing.md),
                 child: BloomCard(
-                  onTap: () => onStartDrill(
+                  onTap: () => widget.onStartDrill(
                     title: '${subject.shortLabel} Practice Quiz',
                     subtitle: subject.shortLabel,
-                    questions: qs,
+                    questions: _pickQuestions(qs, shuffle: false),
                     subject: subject,
                   ),
                   child: Row(
@@ -172,10 +249,10 @@ class QuizHubScreen extends StatelessWidget {
             const SizedBox(height: BloomSpacing.md),
 
             BloomCard(
-              onTap: () => onStartDrill(
+              onTap: () => widget.onStartDrill(
                 title: 'Mock Examination',
                 subtitle: 'Timed PRC LET Simulation',
-                questions: appState.allQuestions,
+                questions: _pickQuestions(appState.allQuestions),
                 isTimedExam: true,
               ),
               child: Row(
@@ -204,7 +281,7 @@ class QuizHubScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '${appState.allQuestions.length} items • 75% benchmark • Max 2 retakes',
+                          'Countdown timer • 75% benchmark • Max 2 retakes',
                           style: BloomTypography.bodyMd().copyWith(fontSize: 13),
                         ),
                       ],
