@@ -1,0 +1,11 @@
+# <type>(<scope>): <short, clear summary of the change>
+# Types: feat | update | fix | docs | design | chore | refactor
+#
+# What's New:
+# - Describe new features, files, or capabilities added
+#
+# Updates & Improvements:
+# - Describe modifications, refinements, or fixes made
+#
+# Notes:
+# - Any additional context or next steps (optional)
