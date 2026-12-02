@@ -84,3 +84,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Added a one-time post-install **Allow Study Reminders?** approval dialog on first dashboard entry that triggers Android's system `POST_NOTIFICATIONS` prompt and auto-enables daily reminders if approved.
   - Added a **Send Test Pop-up** pill under Daily Study Reminder in Profile to test live heads-up pop-up banners anytime.
 - Removed the redundant **LPT Specialization** dropdown from the **Sign Up** form (`lib/screens/auth_screen.dart`) since new accounts select their Education course in the post-signup **New Account Survey**.
+- Added comprehensive current status & UI functionality audit report (`docs/CURRENT_STATUS_AUDIT.md`).
