@@ -36,6 +36,7 @@ class _AuthScreenState extends State<AuthScreen> {
   String? _errorText;
   String? _infoText;
   String _pendingEmail = '';
+  String _pendingPassword = '';
 
   @override
   void dispose() {
@@ -81,10 +82,11 @@ class _AuthScreenState extends State<AuthScreen> {
         if (needsOtp) {
           setState(() {
             _pendingEmail = email;
+            _pendingPassword = password;
             _step = _AuthStep.verifyCode;
             _codeController.clear();
             _infoText =
-                'We sent a confirmation code to $email. Enter the code below to activate your account.';
+                'Confirmation email sent to $email. Click the link in your email (or enter the code if shown), then continue below.';
           });
         } else {
           widget.onAuthenticated();
@@ -103,10 +105,11 @@ class _AuthScreenState extends State<AuthScreen> {
       if (lower.contains('not confirmed') || lower.contains('confirm')) {
         setState(() {
           _pendingEmail = email;
+          _pendingPassword = password;
           _step = _AuthStep.verifyCode;
           _errorText = null;
           _infoText =
-              'Your email is not confirmed yet. Enter the confirmation code sent to $email or tap Resend Code.';
+              'Your email is not confirmed yet. Click the confirmation link sent to $email, then tap "I\'ve Confirmed — Continue" below.';
         });
       } else {
         setState(() => _errorText = e.message);
@@ -114,6 +117,49 @@ class _AuthScreenState extends State<AuthScreen> {
     } catch (e) {
       if (mounted) {
         setState(() => _errorText = 'Connection error: $e');
+      }
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
+  Future<void> _checkLinkConfirmedAndSignIn() async {
+    if (_pendingPassword.isEmpty) {
+      setState(() {
+        _step = _AuthStep.credentials;
+        _isSignUp = false;
+        _infoText = 'Please sign in with your confirmed email and password.';
+      });
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+      _infoText = null;
+    });
+
+    try {
+      await widget.appState.signInWithEmail(
+        email: _pendingEmail,
+        password: _pendingPassword,
+      );
+      if (!mounted) return;
+      widget.onAuthenticated();
+    } on AuthException catch (e) {
+      if (!mounted) return;
+      final lower = e.message.toLowerCase();
+      if (lower.contains('not confirmed') || lower.contains('confirm')) {
+        setState(() {
+          _errorText =
+              'Email not confirmed yet. Open the Supabase email in your inbox (or Spam), click the confirmation link, then tap again.';
+        });
+      } else {
+        setState(() => _errorText = e.message);
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() => _errorText = 'Could not verify status: $e');
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -338,7 +384,7 @@ class _AuthScreenState extends State<AuthScreen> {
         BloomPrimaryButton(
           label: _submitting
               ? 'Please wait...'
-              : (_isSignUp ? 'Create Account & Send Code' : 'Sign In'),
+              : (_isSignUp ? 'Create Account' : 'Sign In'),
           icon: _isSignUp ? Icons.mark_email_read_outlined : Icons.login,
           onPressed: _submitting ? null : _submitCredentials,
         ),
@@ -356,8 +402,21 @@ class _AuthScreenState extends State<AuthScreen> {
         ),
         const SizedBox(height: BloomSpacing.xs),
         Text(
-          'Enter the confirmation code sent to $_pendingEmail to activate your account.',
+          'We sent a confirmation email to $_pendingEmail. Click the confirmation link in your inbox, then tap the button below.',
           style: BloomTypography.bodyMd(),
+        ),
+        const SizedBox(height: BloomSpacing.xl),
+
+        BloomPrimaryButton(
+          label: _submitting ? 'Checking...' : "I've Confirmed — Continue",
+          icon: Icons.verified_outlined,
+          onPressed: _submitting ? null : _checkLinkConfirmedAndSignIn,
+        ),
+        const SizedBox(height: BloomSpacing.md),
+        BloomSecondaryButton(
+          label: _resending ? 'Sending email...' : 'Resend Confirmation Email',
+          icon: Icons.refresh,
+          onPressed: _resending || _submitting ? null : _resendCode,
         ),
         const SizedBox(height: BloomSpacing.xl),
 
@@ -367,10 +426,15 @@ class _AuthScreenState extends State<AuthScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Email Confirmation Code',
+                'Have a 6-digit code instead?',
                 style: BloomTypography.labelLg(),
               ),
-              const SizedBox(height: BloomSpacing.sm),
+              const SizedBox(height: BloomSpacing.xs),
+              Text(
+                'If your email includes a verification code, enter it here.',
+                style: BloomTypography.bodyMd().copyWith(fontSize: 13),
+              ),
+              const SizedBox(height: BloomSpacing.md),
               TextField(
                 controller: _codeController,
                 keyboardType: TextInputType.number,
@@ -382,6 +446,12 @@ class _AuthScreenState extends State<AuthScreen> {
                   hintText: '000000',
                   counterText: '',
                 ),
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              BloomSecondaryButton(
+                label: _submitting ? 'Verifying...' : 'Verify with Code',
+                icon: Icons.pin_outlined,
+                onPressed: _submitting ? null : _submitOtpCode,
               ),
             ],
           ),
@@ -396,19 +466,7 @@ class _AuthScreenState extends State<AuthScreen> {
           _MessageBanner(text: _infoText!, isError: false),
         ],
 
-        const SizedBox(height: BloomSpacing.xl),
-        BloomPrimaryButton(
-          label: _submitting ? 'Verifying...' : 'Verify Code & Continue',
-          icon: Icons.verified_outlined,
-          onPressed: _submitting ? null : _submitOtpCode,
-        ),
         const SizedBox(height: BloomSpacing.md),
-        BloomSecondaryButton(
-          label: _resending ? 'Sending code...' : 'Resend Confirmation Code',
-          icon: Icons.refresh,
-          onPressed: _resending || _submitting ? null : _resendCode,
-        ),
-        const SizedBox(height: BloomSpacing.sm),
         Center(
           child: TextButton(
             onPressed: _submitting

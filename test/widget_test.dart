@@ -22,7 +22,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Create your LPT account'), findsOneWidget);
-    expect(find.text('Create Account & Send Code'), findsOneWidget);
+    expect(find.text('Create Account'), findsWidgets);
     expect(find.textContaining('Guest'), findsNothing);
 
     // Toggle to Sign In tab
