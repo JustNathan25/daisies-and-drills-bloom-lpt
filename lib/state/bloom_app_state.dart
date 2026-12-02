@@ -655,6 +655,14 @@ class BloomAppState extends ChangeNotifier {
     await _sync.resendSignupOtp(email: email);
   }
 
+  Future<void> sendPasswordReset({required String email}) async {
+    await _sync.resetPasswordForEmail(email: email);
+  }
+
+  Future<bool> signInWithGoogle() async {
+    return _sync.signInWithGoogle();
+  }
+
   Future<void> signInWithEmail({
     required String email,
     required String password,

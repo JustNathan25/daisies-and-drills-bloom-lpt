@@ -109,6 +109,22 @@ class SupabaseSyncService {
     );
   }
 
+  Future<void> resetPasswordForEmail({required String email}) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    await client.auth.resetPasswordForEmail(email.trim());
+  }
+
+  Future<bool> signInWithGoogle() async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    return client.auth.signInWithOAuth(OAuthProvider.google);
+  }
+
   Future<void> signOut() async {
     final client = _client;
     if (client == null) return;

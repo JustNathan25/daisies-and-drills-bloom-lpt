@@ -94,7 +94,6 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
           home = AuthScreen(
             appState: _appState,
             onAuthenticated: () => setState(() {}),
-            onExplorePreview: () => _appState.enterPreviewMode(),
           );
         } else if (!_appState.onboardingCompleted &&
             !widget.skipOnboardingForTest) {

@@ -17,7 +17,8 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('1. AuthScreen offers Sample Preview and Streamlined Onboarding',
+  testWidgets(
+      '1. AuthScreen matches Stitch Sign In & Sign Up UI (no Sample Preview)',
       (WidgetTester tester) async {
     await tester.pumpWidget(const BloomLptApp(showSplash: true));
     await tester.pump(const Duration(milliseconds: 300));
@@ -25,19 +26,24 @@ void main() {
     await tester.tap(find.text('Enter Study Hub'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Create your LPT account'), findsOneWidget);
-    expect(find.text('Explore Sample Preview'), findsOneWidget);
+    // Exact Stitch Sign In view by default, no Sample Preview button
+    expect(find.text('Bloom LPT'), findsOneWidget);
+    expect(find.text('Sign in to continue your daily LPT drills.'), findsOneWidget);
+    expect(find.text('Forgot password?'), findsOneWidget);
+    expect(find.text('Continue with Google'), findsOneWidget);
+    expect(find.text('Explore Sample Preview'), findsNothing);
 
-    await tester.dragUntilVisible(
-      find.text('Explore Sample Preview'),
-      find.byType(SingleChildScrollView),
-      const Offset(0, -200),
-    );
-    await tester.tap(find.text('Explore Sample Preview'));
+    // Switch to Sign Up tab -> shows Full Name, Email, LPT Specialization, Create Password
+    await tester.tap(find.text('Sign Up'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Sample Preview'), findsOneWidget);
-    expect(find.text('What should I study today?'), findsOneWidget);
+    expect(
+      find.text('Create your study profile and start blooming.'),
+      findsOneWidget,
+    );
+    expect(find.text('Full Name'), findsOneWidget);
+    expect(find.text('LPT Specialization'), findsOneWidget);
+    expect(find.text('Create Account'), findsOneWidget);
+    expect(find.text('Explore Sample Preview'), findsNothing);
   });
 
   testWidgets('2. Streamlined Onboarding (skippable exam date) -> Home', (
