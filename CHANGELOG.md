@@ -67,3 +67,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **PRC Exam-Impact Priority Scoring**: Ranks subjects by `PRC Weight × Accuracy Gap × 50% Floor-Rule Boost × Recency Decay × Survey Focus`.
   - **40 / 40 / 20 Adaptive Drill Mixer + Bloom's Taxonomy Ramp**: Dynamically builds drills from overdue/missed items, unseen high-yield items (auto-ramping to HOTS board items once mastery ≥ 75%), and mastered reinforcement items.
   - **Exam-Countdown Phase Shifting**: Automatically shifts between `Foundation Phase` (> 45d), `Reinforcement Phase` (15–45d), and `Final Crunch` (< 15d).
+- Added native Android **Daily Quiz Home Screen Widget** (`Today's Mini Drill`) matching the Google Stitch design + in-app **Home Screen Widget Settings** (`lib/screens/widget_settings_screen.dart`, `lib/services/home_widget_bridge.dart`, `BloomDailyQuizWidgetProvider.kt`, `MainActivity.kt`):
+  - Interactive 2×2 answer grid right on the phone's home screen with immediate Leaf Green / Crimson feedback, streak footer, `Open App` shortcut, and two-way sync back to `BloomAppState` on app resume.
+  - One-tap **Add Widget to Home Screen** (`requestPinAppWidget`) plus live-updating settings for Question Source (`Smart Adaptive`, `GenEd`, `ProfEd`, `Specialization`), Show Daily Streak, Light/Dark Widget Theme, Auto-Refresh Schedule, and **Load Next Question Now**.

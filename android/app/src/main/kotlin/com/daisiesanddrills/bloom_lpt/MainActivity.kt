@@ -1,5 +1,106 @@
 package com.daisiesanddrills.bloom_lpt
 
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.os.Build
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    companion object {
+        private const val CHANNEL = "com.daisiesanddrills.bloom_lpt/home_widget"
+    }
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "updateWidget" -> {
+                        val args = call.arguments as? Map<*, *>
+                        if (args != null) {
+                            val prefs = getSharedPreferences(
+                                BloomDailyQuizWidgetProvider.PREFS_NAME,
+                                Context.MODE_PRIVATE
+                            )
+                            val editor = prefs.edit()
+                            (args["questionId"] as? String)?.let {
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_QUESTION_ID, it)
+                            }
+                            (args["questionText"] as? String)?.let {
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_QUESTION_TEXT, it)
+                            }
+                            val choices = args["choices"] as? List<*>
+                            if (choices != null && choices.size >= 4) {
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_CHOICE_0, choices[0]?.toString() ?: "")
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_CHOICE_1, choices[1]?.toString() ?: "")
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_CHOICE_2, choices[2]?.toString() ?: "")
+                                editor.putString(BloomDailyQuizWidgetProvider.KEY_CHOICE_3, choices[3]?.toString() ?: "")
+                            }
+                            (args["correctIndex"] as? Number)?.let {
+                                editor.putInt(BloomDailyQuizWidgetProvider.KEY_CORRECT_INDEX, it.toInt())
+                            }
+                            if (args["resetAnswer"] == true) {
+                                editor.putInt(BloomDailyQuizWidgetProvider.KEY_SELECTED_INDEX, -1)
+                            }
+                            (args["streakDays"] as? Number)?.let {
+                                editor.putInt(BloomDailyQuizWidgetProvider.KEY_STREAK_DAYS, it.toInt())
+                            }
+                            (args["showStreak"] as? Boolean)?.let {
+                                editor.putBoolean(BloomDailyQuizWidgetProvider.KEY_SHOW_STREAK, it)
+                            }
+                            (args["darkMode"] as? Boolean)?.let {
+                                editor.putBoolean(BloomDailyQuizWidgetProvider.KEY_DARK_MODE, it)
+                            }
+                            editor.apply()
+                            BloomDailyQuizWidgetProvider.updateAllWidgets(this)
+                        }
+                        result.success(true)
+                    }
+
+                    "requestPinWidget" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = AppWidgetManager.getInstance(this)
+                            val provider = ComponentName(
+                                this,
+                                BloomDailyQuizWidgetProvider::class.java
+                            )
+                            if (manager.isRequestPinAppWidgetSupported) {
+                                val requested = manager.requestPinAppWidget(provider, null, null)
+                                result.success(requested)
+                            } else {
+                                result.success(false)
+                            }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    "consumePendingAnswer" -> {
+                        val prefs = getSharedPreferences(
+                            BloomDailyQuizWidgetProvider.PREFS_NAME,
+                            Context.MODE_PRIVATE
+                        )
+                        val qId = prefs.getString(BloomDailyQuizWidgetProvider.KEY_PENDING_Q_ID, null)
+                        if (qId != null && qId.isNotEmpty()) {
+                            val isCorrect = prefs.getBoolean(
+                                BloomDailyQuizWidgetProvider.KEY_PENDING_CORRECT,
+                                false
+                            )
+                            prefs.edit()
+                                .remove(BloomDailyQuizWidgetProvider.KEY_PENDING_Q_ID)
+                                .remove(BloomDailyQuizWidgetProvider.KEY_PENDING_CORRECT)
+                                .apply()
+                            result.success(mapOf("questionId" to qId, "isCorrect" to isCorrect))
+                        } else {
+                            result.success(null)
+                        }
+                    }
+
+                    else -> result.notImplemented()
+                }
+            }
+    }
+}

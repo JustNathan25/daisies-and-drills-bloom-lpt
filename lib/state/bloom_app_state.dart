@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/home_widget_bridge.dart';
 import '../services/lpt_study_algorithm.dart';
 import '../services/supabase_sync_service.dart';
 
@@ -75,6 +76,13 @@ class BloomAppState extends ChangeNotifier {
   int _studyReminderHour = 19; // 7:00 PM default
   int _studyReminderMinute = 0;
 
+  // Home Screen Widget Preferences
+  String _widgetSubjectFilter = 'adaptive'; // adaptive, genEd, profEd, specialization
+  bool _widgetShowStreak = true;
+  bool _widgetDarkTheme = false;
+  int _widgetRefreshHours = 24; // 6, 12, or 24
+  int _widgetQuestionOffset = 0;
+
   // Getters
   bool get isLoaded => _isLoaded;
   bool get onboardingCompleted => _onboardingCompleted;
@@ -93,6 +101,26 @@ class BloomAppState extends ChangeNotifier {
   bool get studyRemindersEnabled => _studyRemindersEnabled;
   int get studyReminderHour => _studyReminderHour;
   int get studyReminderMinute => _studyReminderMinute;
+  String get widgetSubjectFilter => _widgetSubjectFilter;
+  bool get widgetShowStreak => _widgetShowStreak;
+  bool get widgetDarkTheme => _widgetDarkTheme;
+  int get widgetRefreshHours => _widgetRefreshHours;
+
+  /// Active LPT question currently displayed on the phone's Home Screen Widget.
+  LptQuestion get currentWidgetQuestion {
+    LptSubject? subj;
+    if (_widgetSubjectFilter == 'genEd') {
+      subj = LptSubject.genEd;
+    } else if (_widgetSubjectFilter == 'profEd') {
+      subj = LptSubject.profEd;
+    } else if (_widgetSubjectFilter == 'specialization' &&
+        _level == LptLevel.secondary) {
+      subj = LptSubject.specialization;
+    }
+    final adaptive = buildAdaptiveDrill(subject: subj, count: 12);
+    final pool = adaptive.isNotEmpty ? adaptive : LptContentBank.questions;
+    return pool[_widgetQuestionOffset % pool.length];
+  }
 
   String get studyReminderTimeLabel {
     final hour12 = _studyReminderHour % 12 == 0 ? 12 : _studyReminderHour % 12;
@@ -610,6 +638,95 @@ class BloomAppState extends ChangeNotifier {
     await _saveToStorage();
   }
 
+  // Home Screen Widget Setters & Native Sync
+  Future<void> setWidgetSubjectFilter(String filter) async {
+    _widgetSubjectFilter = filter;
+    _widgetQuestionOffset = 0;
+    notifyListeners();
+    await _saveToStorage();
+    await syncHomeWidget(resetAnswer: true);
+  }
+
+  Future<void> setWidgetShowStreak(bool value) async {
+    _widgetShowStreak = value;
+    notifyListeners();
+    await _saveToStorage();
+    await syncHomeWidget();
+  }
+
+  Future<void> setWidgetDarkTheme(bool value) async {
+    _widgetDarkTheme = value;
+    notifyListeners();
+    await _saveToStorage();
+    await syncHomeWidget();
+  }
+
+  Future<void> setWidgetRefreshHours(int hours) async {
+    _widgetRefreshHours = hours;
+    notifyListeners();
+    await _saveToStorage();
+    await syncHomeWidget();
+  }
+
+  Future<void> cycleNextWidgetQuestion() async {
+    _widgetQuestionOffset += 1;
+    notifyListeners();
+    await _saveToStorage();
+    await syncHomeWidget(resetAnswer: true);
+  }
+
+  Future<void> syncHomeWidget({bool resetAnswer = false}) async {
+    await HomeWidgetBridge.updateWidget(
+      question: currentWidgetQuestion,
+      streakDays: _streakDays,
+      showStreak: _widgetShowStreak,
+      darkMode: _widgetDarkTheme,
+      resetAnswer: resetAnswer,
+    );
+  }
+
+  Future<bool> pinHomeWidget() async {
+    await syncHomeWidget(resetAnswer: true);
+    return HomeWidgetBridge.requestPinWidget();
+  }
+
+  /// Records any answer tapped directly on the phone's Home Screen Widget
+  /// into the user's daily streak, SM-2 memory state, and drill count.
+  Future<void> syncPendingWidgetAnswer() async {
+    final pending = await HomeWidgetBridge.consumePendingAnswer();
+    if (pending == null) return;
+
+    final q = allQuestions.firstWhere(
+      (item) => item.id == pending.questionId,
+      orElse: () => currentWidgetQuestion,
+    );
+    final now = _now();
+    _drillsCompleted += 1;
+    _touchDailyStreak();
+    _subjectAttempted[q.subject] = (_subjectAttempted[q.subject] ?? 0) + 1;
+    if (pending.isCorrect) {
+      _subjectCorrect[q.subject] = (_subjectCorrect[q.subject] ?? 0) + 1;
+      _incorrectIds.remove(q.id);
+    } else {
+      _incorrectIds.add(q.id);
+    }
+    final prevMem = _memoryStates[q.id] ?? QuestionMemoryState(questionId: q.id);
+    final updatedMem = prevMem.recordReview(
+      isCorrect: pending.isCorrect,
+      now: now,
+      confidenceLevel: _confidenceLevel,
+    );
+    _memoryStates[q.id] = updatedMem;
+    _lastSubjectPracticeIso[q.subject] = now.toIso8601String();
+    if (updatedMem.nextReviewIso != null) {
+      _nextReviewAtIso[q.id] = updatedMem.nextReviewIso!;
+    }
+    notifyListeners();
+    await _saveToStorage();
+    _syncProfileInBackground();
+    await syncHomeWidget();
+  }
+
   // Resumable Quiz Drafts (Offline Convenience)
   void saveQuizDraft(InProgressQuizDraft draft) {
     _inProgressDraft = draft;
@@ -665,6 +782,14 @@ class BloomAppState extends ChangeNotifier {
         _studyRemindersEnabled = map['studyRemindersEnabled'] as bool? ?? false;
         _studyReminderHour = (map['studyReminderHour'] as num?)?.toInt() ?? 19;
         _studyReminderMinute = (map['studyReminderMinute'] as num?)?.toInt() ?? 0;
+        _widgetSubjectFilter =
+            map['widgetSubjectFilter'] as String? ?? 'adaptive';
+        _widgetShowStreak = map['widgetShowStreak'] as bool? ?? true;
+        _widgetDarkTheme = map['widgetDarkTheme'] as bool? ?? false;
+        _widgetRefreshHours =
+            (map['widgetRefreshHours'] as num?)?.toInt() ?? 24;
+        _widgetQuestionOffset =
+            (map['widgetQuestionOffset'] as num?)?.toInt() ?? 0;
 
         final modProg = map['moduleProgress'] as Map<String, dynamic>?;
         if (modProg != null) {
@@ -1100,6 +1225,11 @@ class BloomAppState extends ChangeNotifier {
         'studyRemindersEnabled': _studyRemindersEnabled,
         'studyReminderHour': _studyReminderHour,
         'studyReminderMinute': _studyReminderMinute,
+        'widgetSubjectFilter': _widgetSubjectFilter,
+        'widgetShowStreak': _widgetShowStreak,
+        'widgetDarkTheme': _widgetDarkTheme,
+        'widgetRefreshHours': _widgetRefreshHours,
+        'widgetQuestionOffset': _widgetQuestionOffset,
         'moduleProgress': _moduleProgress,
         'savedModuleIds': _savedModuleIds.toList(),
         'bookmarkedIds': _bookmarkedIds.toList(),

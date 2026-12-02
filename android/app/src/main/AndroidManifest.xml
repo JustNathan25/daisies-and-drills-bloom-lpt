@@ -26,6 +26,19 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <!-- Native Android Home Screen Daily Quiz Widget -->
+        <receiver
+            android:name=".BloomDailyQuizWidgetProvider"
+            android:exported="true"
+            android:label="Today's Mini Drill">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="com.daisiesanddrills.bloom_lpt.ACTION_WIDGET_ANSWER" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bloom_daily_quiz_widget_info" />
+        </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data

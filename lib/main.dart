@@ -52,13 +52,17 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _appState.loadFromStorage();
+    _appState.loadFromStorage().then((_) async {
+      await _appState.syncPendingWidgetAnswer();
+      await _appState.syncHomeWidget();
+    });
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appState.reconcileStreakForToday();
+      _appState.syncPendingWidgetAnswer();
       if (_appState.isSignedIn && _appState.hasPendingSync) {
         _appState.syncWithCloud();
       }

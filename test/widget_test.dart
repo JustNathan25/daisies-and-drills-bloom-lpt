@@ -1,6 +1,7 @@
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
 import 'package:bloom_lpt/screens/profile_screen.dart';
+import 'package:bloom_lpt/screens/widget_settings_screen.dart';
 import 'package:bloom_lpt/services/lpt_study_algorithm.dart';
 import 'package:bloom_lpt/services/supabase_sync_service.dart';
 import 'package:bloom_lpt/state/bloom_app_state.dart';
@@ -492,6 +493,65 @@ void main() {
     expect(mixed.length, 5);
     expect(mixed.map((q) => q.id).toSet().length, 5);
     expect(mixed.first.id, missedId);
+  });
+
+  testWidgets(
+      '10. Home Screen Widget Settings: live Stitch preview & working settings',
+      (WidgetTester tester) async {
+    final state = BloomAppState();
+    await state.loadFromStorage();
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBloomTheme(),
+        home: HomeWidgetSettingsScreen(appState: state),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text("Today's Mini Drill"), findsOneWidget);
+    expect(find.text('Add Widget to Home Screen'), findsOneWidget);
+
+    // Toggle Show Daily Streak off -> preview updates immediately
+    await tester.dragUntilVisible(
+      find.text('Show Daily Streak'),
+      find.byType(SingleChildScrollView),
+      const Offset(0, -150),
+    );
+    await tester.tap(find.text('Show Daily Streak'));
+    await tester.pumpAndSettle();
+    expect(state.widgetShowStreak, isFalse);
+
+    // Switch Question Source to GenEd
+    await tester.dragUntilVisible(
+      find.text('GenEd'),
+      find.byType(SingleChildScrollView),
+      const Offset(0, 150),
+    );
+    await tester.tap(find.text('GenEd'));
+    await tester.pumpAndSettle();
+    expect(state.widgetSubjectFilter, 'genEd');
+    expect(state.currentWidgetQuestion.subject, LptSubject.genEd);
+
+    // Toggle Dark Widget Theme on
+    await tester.dragUntilVisible(
+      find.text('Dark Widget Theme'),
+      find.byType(SingleChildScrollView),
+      const Offset(0, -150),
+    );
+    await tester.tap(find.text('Dark Widget Theme'));
+    await tester.pumpAndSettle();
+    expect(state.widgetDarkTheme, isTrue);
+
+    // Change Auto-Refresh to Every 6h
+    await tester.dragUntilVisible(
+      find.text('Every 6h'),
+      find.byType(SingleChildScrollView),
+      const Offset(0, -150),
+    );
+    await tester.tap(find.text('Every 6h'));
+    await tester.pumpAndSettle();
+    expect(state.widgetRefreshHours, 6);
   });
 }
 

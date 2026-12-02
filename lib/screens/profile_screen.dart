@@ -4,6 +4,7 @@ import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import 'widget_settings_screen.dart';
 
 /// Official Google Stitch "Profile Dashboard" design — fully wired & functional:
 /// - AppBar with interactive Streak Pill (opens 7-day Daily Study Streak sheet)
@@ -856,6 +857,26 @@ class ProfileScreen extends StatelessWidget {
                           value: appState.isDarkMode,
                           onChanged: (v) => appState.setDarkMode(v),
                         ),
+                      ),
+                      const Divider(height: 1),
+                      _PreferenceActionRow(
+                        title: appState.tr(
+                          'Home Screen Widget',
+                          'Home Screen Widget',
+                        ),
+                        subtitle: appState.tr(
+                          'Add Today\'s Mini Drill to your phone home screen',
+                          'Ilagay ang Today\'s Mini Drill sa home screen ng telepono',
+                        ),
+                        onTap: () {
+                          Navigator.of(context).push(
+                            MaterialPageRoute<void>(
+                              builder: (_) => HomeWidgetSettingsScreen(
+                                appState: appState,
+                              ),
+                            ),
+                          );
+                        },
                       ),
                       const Divider(height: 1),
                       _PreferenceActionRow(
