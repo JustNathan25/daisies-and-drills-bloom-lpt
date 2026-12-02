@@ -257,32 +257,63 @@ class BloomAppState extends ChangeNotifier {
     }
   }
 
-  /// Signs up with Email/Password and syncs any local guest progress to Supabase.
-  Future<String?> signUpWithEmail({
+  /// Creates a new Supabase account and triggers an email confirmation code.
+  /// Returns true if email OTP confirmation is required before entering the app.
+  Future<bool> signUpWithEmail({
     required String email,
     required String password,
   }) async {
     final res = await _sync.signUp(email: email, password: password);
-    if (res.session == null) {
-      return 'Account created! Please check your email to confirm, then sign in.';
+    if (res.session != null) {
+      await syncWithCloud(preferLocalIfCloudEmpty: false);
+      notifyListeners();
+      return false;
     }
-    await syncWithCloud(preferLocalIfCloudEmpty: true);
-    notifyListeners();
-    return null;
+    return true;
   }
 
-  /// Signs in with Email/Password and pulls existing cloud progress (or uploads guest data).
+  /// Verifies the 6-digit email confirmation code sent by Supabase.
+  Future<void> verifySignupCode({
+    required String email,
+    required String code,
+  }) async {
+    await _sync.verifySignupOtp(email: email, token: code);
+    await syncWithCloud(preferLocalIfCloudEmpty: false);
+    notifyListeners();
+  }
+
+  /// Resends the email confirmation code for a pending sign-up.
+  Future<void> resendSignupCode({required String email}) async {
+    await _sync.resendSignupOtp(email: email);
+  }
+
+  /// Signs in with Email/Password and pulls existing cloud progress.
   Future<void> signInWithEmail({
     required String email,
     required String password,
   }) async {
     await _sync.signIn(email: email, password: password);
-    await syncWithCloud(preferLocalIfCloudEmpty: true);
+    await syncWithCloud(preferLocalIfCloudEmpty: false);
     notifyListeners();
   }
 
+  /// Signs out of Supabase and clears local cached user state so the next
+  /// user starts cleanly on the Auth screen.
   Future<void> signOut() async {
     await _sync.signOut();
+    _onboardingCompleted = false;
+    _learnerName = '';
+    _streakDays = 0;
+    _lastStudyDateYmd = null;
+    _drillsCompleted = 0;
+    _moduleProgress.clear();
+    _savedModuleIds.clear();
+    _bookmarkedIds.clear();
+    _incorrectIds.clear();
+    _sessions.clear();
+    _subjectCorrect.clear();
+    _subjectAttempted.clear();
+    await _saveToStorage();
     notifyListeners();
   }
 

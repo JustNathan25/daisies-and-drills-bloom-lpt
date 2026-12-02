@@ -66,6 +66,32 @@ class SupabaseSyncService {
     );
   }
 
+  Future<AuthResponse> verifySignupOtp({
+    required String email,
+    required String token,
+  }) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    return client.auth.verifyOTP(
+      type: OtpType.signup,
+      email: email.trim(),
+      token: token.trim(),
+    );
+  }
+
+  Future<void> resendSignupOtp({required String email}) async {
+    final client = _client;
+    if (client == null) {
+      throw StateError('Supabase is not initialized.');
+    }
+    await client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+    );
+  }
+
   Future<AuthResponse> signIn({
     required String email,
     required String password,

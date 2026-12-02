@@ -4,7 +4,6 @@ import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
-import 'auth_sheet.dart';
 
 /// First-run setup screen so every LPT taker starts cleanly from scratch
 /// with their real name, PRC exam track (Elementary / Secondary), major,
@@ -296,20 +295,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 label: 'Start My LPT Journey',
                 icon: Icons.arrow_forward,
                 onPressed: _submit,
-              ),
-              const SizedBox(height: BloomSpacing.md),
-              BloomSecondaryButton(
-                label: 'Already have an account? Sign In',
-                icon: Icons.cloud_done_outlined,
-                onPressed: () async {
-                  final ok = await showBloomAuthSheet(
-                    context,
-                    appState: widget.appState,
-                  );
-                  if (ok == true && mounted) {
-                    widget.onCompleted();
-                  }
-                },
               ),
             ],
           ),

@@ -13,16 +13,31 @@ void main() {
     SharedPreferences.setMockInitialValues({});
   });
 
-  testWidgets('1. Fresh user completes Splash -> Onboarding -> Zero-State Home',
+  testWidgets('0. Unauthenticated user hits required AuthScreen (no Guest Mode)',
       (WidgetTester tester) async {
     await tester.pumpWidget(const BloomLptApp(showSplash: true));
     await tester.pump(const Duration(milliseconds: 300));
 
-    expect(find.text('Daisies & Drills'), findsOneWidget);
     await tester.tap(find.text('Enter Study Hub'));
     await tester.pumpAndSettle();
 
-    // Onboarding screen appears for first-time user
+    expect(find.text('Create your LPT account'), findsOneWidget);
+    expect(find.text('Create Account & Send Code'), findsOneWidget);
+    expect(find.textContaining('Guest'), findsNothing);
+
+    // Toggle to Sign In tab
+    await tester.tap(find.text('Sign In'));
+    await tester.pumpAndSettle();
+    expect(find.text('Welcome back, future LPT!'), findsOneWidget);
+  });
+
+  testWidgets('1. Authenticated fresh user completes Onboarding -> Zero-State Home',
+      (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const BloomLptApp(showSplash: false, bypassAuthForTest: true),
+    );
+    await tester.pumpAndSettle();
+
     expect(find.text('Set up your LPT review plan'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Maria');
     await tester.tap(find.text('Elementary (BEEd)'));
@@ -36,7 +51,6 @@ void main() {
     await tester.tap(find.text('Start My LPT Journey'));
     await tester.pumpAndSettle();
 
-    // Zero-state Home Dashboard
     expect(find.text('Welcome, Maria!'), findsOneWidget);
     expect(find.text('0-day streak'), findsWidgets);
     expect(find.text('0 / 150'), findsOneWidget);
@@ -47,7 +61,11 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const BloomLptApp(showSplash: false, skipOnboardingForTest: true),
+      const BloomLptApp(
+        showSplash: false,
+        bypassAuthForTest: true,
+        skipOnboardingForTest: true,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -64,15 +82,11 @@ void main() {
 
     await tester.tap(find.text('Progress'));
     await tester.pumpAndSettle();
-    expect(
-      find.textContaining('No drills completed yet'),
-      findsOneWidget,
-    );
+    expect(find.textContaining('No drills completed yet'), findsOneWidget);
 
     await tester.tap(find.text('Profile'));
     await tester.pumpAndSettle();
-    expect(find.text('Guest Mode (Local Only)'), findsOneWidget);
-    expect(find.text('Sign In / Create Account'), findsOneWidget);
+    expect(find.text('Verified Cloud Account'), findsOneWidget);
     expect(find.text('PRC LET Exam Track'), findsOneWidget);
     expect(find.text('Reset All Progress'), findsOneWidget);
   });
@@ -81,7 +95,11 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const BloomLptApp(showSplash: false, skipOnboardingForTest: true),
+      const BloomLptApp(
+        showSplash: false,
+        bypassAuthForTest: true,
+        skipOnboardingForTest: true,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -113,7 +131,11 @@ void main() {
     '4. Practice Quiz -> Result enforces 75% benchmark & review-locks-retakes',
     (WidgetTester tester) async {
       await tester.pumpWidget(
-        const BloomLptApp(showSplash: false, skipOnboardingForTest: true),
+        const BloomLptApp(
+          showSplash: false,
+          bypassAuthForTest: true,
+          skipOnboardingForTest: true,
+        ),
       );
       await tester.pumpAndSettle();
 
@@ -125,12 +147,10 @@ void main() {
 
       expect(find.text('Question 1 of 8'), findsOneWidget);
 
-      // Bookmark question 1
       await tester.tap(find.byIcon(Icons.bookmark_border));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
 
-      // Answer all 8 Specialization questions (all have correctIndex == 1 -> B)
       for (var i = 0; i < 8; i++) {
         await tester.tap(find.text('B'));
         await tester.pumpAndSettle();
@@ -156,7 +176,11 @@ void main() {
     WidgetTester tester,
   ) async {
     await tester.pumpWidget(
-      const BloomLptApp(showSplash: false, skipOnboardingForTest: true),
+      const BloomLptApp(
+        showSplash: false,
+        bypassAuthForTest: true,
+        skipOnboardingForTest: true,
+      ),
     );
     await tester.pumpAndSettle();
 
@@ -166,7 +190,6 @@ void main() {
     await tester.tap(find.text('Area of Specialization (Major)'));
     await tester.pumpAndSettle();
 
-    // First attempt (answer A -> 0%, below 50% PRC floor!)
     for (var i = 0; i < 8; i++) {
       await tester.tap(find.text('A'));
       await tester.pumpAndSettle();

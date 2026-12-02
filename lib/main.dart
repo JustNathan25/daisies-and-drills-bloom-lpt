@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'config/supabase_config.dart';
 import 'models/bloom_models.dart';
+import 'screens/auth_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/materials_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -31,10 +32,12 @@ class BloomLptApp extends StatefulWidget {
   const BloomLptApp({
     super.key,
     this.showSplash = true,
+    this.bypassAuthForTest = false,
     this.skipOnboardingForTest = false,
   });
 
   final bool showSplash;
+  final bool bypassAuthForTest;
   final bool skipOnboardingForTest;
 
   @override
@@ -73,6 +76,11 @@ class _BloomLptAppState extends State<BloomLptApp> {
             body: Center(
               child: CircularProgressIndicator(color: BloomColors.primary),
             ),
+          );
+        } else if (!_appState.isSignedIn && !widget.bypassAuthForTest) {
+          home = AuthScreen(
+            appState: _appState,
+            onAuthenticated: () => setState(() {}),
           );
         } else if (!_appState.onboardingCompleted &&
             !widget.skipOnboardingForTest) {
