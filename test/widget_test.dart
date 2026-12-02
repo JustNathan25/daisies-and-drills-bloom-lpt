@@ -46,28 +46,63 @@ void main() {
     expect(find.text('Explore Sample Preview'), findsNothing);
   });
 
-  testWidgets('2. Streamlined Onboarding (skippable exam date) -> Home', (
-    WidgetTester tester,
-  ) async {
+  testWidgets(
+      '2. New Account Survey (5 Stitch steps) -> Study Plan Ready -> tailored Home',
+      (WidgetTester tester) async {
     await tester.pumpWidget(
       const BloomLptApp(showSplash: false, bypassAuthForTest: true),
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Choose your LPT path'), findsOneWidget);
-    await tester.tap(find.text('Elementary (BEEd)'));
-    await tester.pumpAndSettle();
-
-    await tester.dragUntilVisible(
-      find.text('Start Studying'),
-      find.byType(SingleChildScrollView),
-      const Offset(0, -200),
+    // Step 1 of 5: Course
+    expect(find.text('Step 1 of 5'), findsOneWidget);
+    expect(
+      find.text('Which Philippine Education course did you complete?'),
+      findsOneWidget,
     );
-    await tester.tap(find.text('Start Studying'));
+    await tester.tap(find.text('BEED'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
+    // Step 2 of 5: Priority LPT Exam Area
+    expect(find.text('Step 2 of 5'), findsOneWidget);
+    await tester.tap(find.text('Professional Education (ProfEd)'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 3 of 5: Daily Pace
+    expect(find.text('Step 3 of 5'), findsOneWidget);
+    await tester.tap(find.text('30 questions / day'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 4 of 5: Study Style
+    expect(find.text('Step 4 of 5'), findsOneWidget);
+    await tester.tap(find.text('Timed Exam Simulation'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Continue'));
+    await tester.pumpAndSettle();
+
+    // Step 5 of 5: Confidence Level
+    expect(find.text('Step 5 of 5'), findsOneWidget);
+    await tester.tap(find.text('Ready for Board-Level Drills'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Finish Setup'));
+    await tester.pumpAndSettle();
+
+    // Study Plan Ready summary card
+    expect(find.text('Study Plan Ready'), findsOneWidget);
+    expect(find.text('BEED'), findsOneWidget);
+    expect(find.text('30 questions / day'), findsOneWidget);
+    await tester.tap(find.text('Go to Dashboard'));
+    await tester.pumpAndSettle();
+
+    // Algorithm applied to Home Dashboard recommendation!
     expect(find.text('What should I study today?'), findsOneWidget);
-    expect(find.text('Quick 5-Item Starter Drill'), findsOneWidget);
+    expect(find.text('ProfEd 15-Item Starter Drill'), findsOneWidget);
   });
 
   testWidgets('3. Simplified 4-tab nav + Profile & Settings (Dark Mode, Language)',

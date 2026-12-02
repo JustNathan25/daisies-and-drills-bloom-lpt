@@ -58,21 +58,32 @@ class HomeDashboardScreen extends StatelessWidget {
         onNavigateTab(1);
       case RecommendationType.neglectedSubject:
         final subj = rec.subject ?? LptSubject.profEd;
+        final count = appState.recommendedDrillCount;
+        final mode = appState.studyStyle == 'timed'
+            ? QuizMode.timedDrill
+            : QuizMode.practice;
         onStartQuiz(
           quizKey: 'subject_${subj.name}',
           title: '${subj.shortLabel} Focus Practice',
           subtitle: subj.fullLabel,
-          questions: appState.questionsForSubject(subj).take(5).toList(),
-          mode: QuizMode.practice,
+          questions: appState.questionsForSubject(subj).take(count).toList(),
+          mode: mode,
           subject: subj,
         );
       case RecommendationType.quickStarter:
+        final count = appState.recommendedDrillCount;
+        final subj = rec.subject;
+        final mode = appState.studyStyle == 'timed'
+            ? QuizMode.timedDrill
+            : QuizMode.practice;
+        final qs = appState.questionsForSubject(subj).take(count).toList();
         onStartQuiz(
-          quizKey: 'starter_5',
-          title: 'Quick 5-Item Practice',
-          subtitle: appState.level.label,
-          questions: appState.allQuestions.take(5).toList(),
-          mode: QuizMode.practice,
+          quizKey: 'starter_${subj?.name ?? 'mix'}_$count',
+          title: rec.title,
+          subtitle: subj?.fullLabel ?? appState.level.label,
+          questions: qs,
+          mode: mode,
+          subject: subj,
         );
     }
   }

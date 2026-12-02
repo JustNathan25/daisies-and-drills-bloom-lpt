@@ -35,13 +35,19 @@ class BloomAppState extends ChangeNotifier {
   String _major = 'English';
   DateTime? _targetExamDate;
 
+  // New Account Survey Preferences (drive recommendation & spaced-repetition algorithm)
+  String _educationCourse = 'BSED'; // BEED, BSED, BECED, BTLED
+  String _priorityFocus = 'balanced'; // genEd, profEd, specialization, balanced
+  int _dailyQuestionGoal = 15; // 10, 15, 30, 50
+  String _studyStyle = 'mixed'; // reviewers, drills, timed, mixed
+  String _confidenceLevel = 'refreshing'; // starter, refreshing, boardReady
+
   // Streak & Drills
   int _streakDays = 0;
   int _bestStreakDays = 0;
   String? _lastStudyDateYmd;
   final Set<String> _studyDatesYmd = {};
   int _drillsCompleted = 0;
-  final int _weeklyDrillGoal = 150;
 
   // Learning & Quiz Data
   final Map<String, double> _moduleProgress = {};
@@ -114,8 +120,37 @@ class BloomAppState extends ChangeNotifier {
   int get streakDays => _streakDays;
   int get bestStreakDays => _bestStreakDays;
   int get drillsCompleted => _drillsCompleted;
-  int get weeklyDrillGoal => _weeklyDrillGoal;
+  int get dailyQuestionGoal => _dailyQuestionGoal;
+  int get weeklyDrillGoal => _dailyQuestionGoal * 7;
+  String get educationCourse => _educationCourse;
+  String get priorityFocus => _priorityFocus;
+  String get studyStyle => _studyStyle;
+  String get confidenceLevel => _confidenceLevel;
   InProgressQuizDraft? get inProgressDraft => _inProgressDraft;
+
+  /// Recommended drill length derived from the learner's daily pace survey answer.
+  int get recommendedDrillCount {
+    if (_dailyQuestionGoal <= 10) return 5;
+    if (_dailyQuestionGoal <= 15) return 10;
+    if (_dailyQuestionGoal <= 30) return 15;
+    return 20;
+  }
+
+  /// Priority subject chosen during the New Account Survey (null if Balanced Mix).
+  LptSubject? get preferredSubject {
+    switch (_priorityFocus) {
+      case 'genEd':
+        return LptSubject.genEd;
+      case 'profEd':
+        return LptSubject.profEd;
+      case 'specialization':
+        return _level == LptLevel.secondary
+            ? LptSubject.specialization
+            : LptSubject.profEd;
+      default:
+        return null;
+    }
+  }
 
   /// Helper for English / Filipino localized UI strings.
   String tr(String en, String fil) => isFilipino ? fil : en;
@@ -208,8 +243,16 @@ class BloomAppState extends ChangeNotifier {
       allQuestions.where((q) => q.subCategory == subCategory).toList();
 
   List<LptQuestion> questionsForSubject(LptSubject? subject) {
-    if (subject == null) return List<LptQuestion>.from(allQuestions);
-    return allQuestions.where((q) => q.subject == subject).toList();
+    final pool = subject == null
+        ? List<LptQuestion>.from(allQuestions)
+        : allQuestions.where((q) => q.subject == subject).toList();
+    // Adaptive difficulty ordering driven by the New Account Survey confidence level
+    if (_confidenceLevel == 'starter') {
+      pool.sort((a, b) => a.difficulty.index.compareTo(b.difficulty.index));
+    } else if (_confidenceLevel == 'boardReady') {
+      pool.sort((a, b) => b.difficulty.index.compareTo(a.difficulty.index));
+    }
+    return pool;
   }
 
   List<LptQuestion> questionsByIds(List<String> ids) {
@@ -383,6 +426,29 @@ class BloomAppState extends ChangeNotifier {
       );
     }
 
+    if (_drillsCompleted == 0 && _studyStyle == 'reviewers') {
+      final preferred = preferredSubject;
+      final targetModule = preferred != null
+          ? modules.firstWhere(
+              (m) => m.subject == preferred && !m.isCompleted,
+              orElse: () => continueReadingModule,
+            )
+          : continueReadingModule;
+      return StudyRecommendation(
+        type: RecommendationType.unfinishedModule,
+        title: targetModule.title,
+        reason: tr(
+          'Based on your study plan (Reviewers First), start with this high-yield PRC TOS guide.',
+          'Batay sa iyong study plan (Reviewers First), simulan sa gabay na ito.',
+        ),
+        actionLabel: tr('Read Reviewer', 'Basahin Ngayon'),
+        estimatedMinutes: targetModule.readMinutes,
+        moduleId: targetModule.id,
+        subject: targetModule.subject,
+        subCategory: targetModule.subCategory,
+      );
+    }
+
     if (_drillsCompleted > 0) {
       final weak = weakestSubject;
       final score = masteryFor(weak);
@@ -394,31 +460,43 @@ class BloomAppState extends ChangeNotifier {
         ),
         reason: score == null
             ? tr(
-                'You haven’t practiced ${weak.fullLabel} yet — try a short 5-item session.',
-                'Hindi mo pa nasusubukan ang ${weak.fullLabel} — magsimula sa 5 tanong.',
+                'You haven’t practiced ${weak.fullLabel} yet — try a short $recommendedDrillCount-item session.',
+                'Hindi mo pa nasusubukan ang ${weak.fullLabel} — magsimula sa $recommendedDrillCount tanong.',
               )
             : tr(
                 '${weak.shortLabel} is currently your lowest practice area ($score%).',
                 'Pinakamababa sa ngayon ang iyong accuracy sa ${weak.shortLabel} ($score%).',
               ),
         actionLabel: tr('Practice ${weak.shortLabel}', 'Mag-practice'),
-        estimatedMinutes: 5,
+        estimatedMinutes: (recommendedDrillCount * 0.6).ceil().clamp(4, 20),
         subject: weak,
       );
     }
 
+    final preferred = preferredSubject;
+    final count = recommendedDrillCount;
+    final styleHint = _studyStyle == 'timed'
+        ? tr('timed pace', 'may timer')
+        : tr('instant explanations', 'agarang paliwanag');
+
     return StudyRecommendation(
       type: RecommendationType.quickStarter,
-      title: tr(
-        'Quick 5-Item Starter Drill',
-        'Maikling 5-Item Starter Drill',
-      ),
+      title: preferred != null
+          ? tr(
+              '${preferred.shortLabel} $count-Item Starter Drill',
+              '${preferred.shortLabel} $count-Item Starter Drill',
+            )
+          : tr(
+              'Quick $count-Item Starter Drill',
+              'Maikling $count-Item Starter Drill',
+            ),
       reason: tr(
-        'A calm 5-minute practice with instant explanations to start your LPT review.',
-        'Isang maikling 5-minutong drill na may agarang paliwanag para sa magandang simula.',
+        'Tailored to your $_dailyQuestionGoal questions/day pace with $styleHint.',
+        'Inihanda ayon sa iyong $_dailyQuestionGoal tanong/araw na target na may $styleHint.',
       ),
-      actionLabel: tr('Start 5-Item Practice', 'Simulan ang Drill'),
-      estimatedMinutes: 5,
+      actionLabel: tr('Start $count-Item Practice', 'Simulan ang Drill'),
+      estimatedMinutes: (count * 0.6).ceil().clamp(4, 20),
+      subject: preferred,
     );
   }
 
@@ -519,6 +597,11 @@ class BloomAppState extends ChangeNotifier {
         _major = map['major'] as String? ?? 'English';
         final examIso = map['targetExamDate'] as String?;
         _targetExamDate = examIso != null ? DateTime.tryParse(examIso) : null;
+        _educationCourse = map['educationCourse'] as String? ?? 'BSED';
+        _priorityFocus = map['priorityFocus'] as String? ?? 'balanced';
+        _dailyQuestionGoal = (map['dailyQuestionGoal'] as num?)?.toInt() ?? 15;
+        _studyStyle = map['studyStyle'] as String? ?? 'mixed';
+        _confidenceLevel = map['confidenceLevel'] as String? ?? 'refreshing';
 
         _streakDays = (map['streakDays'] as num?)?.toInt() ?? 0;
         _bestStreakDays = (map['bestStreakDays'] as num?)?.toInt() ?? _streakDays;
@@ -870,6 +953,11 @@ class BloomAppState extends ChangeNotifier {
         'level': _level.name,
         'major': _major,
         'targetExamDate': _targetExamDate?.toIso8601String(),
+        'educationCourse': _educationCourse,
+        'priorityFocus': _priorityFocus,
+        'dailyQuestionGoal': _dailyQuestionGoal,
+        'studyStyle': _studyStyle,
+        'confidenceLevel': _confidenceLevel,
         'streakDays': _streakDays,
         'bestStreakDays': _bestStreakDays,
         'lastStudyDateYmd': _lastStudyDateYmd,
@@ -953,15 +1041,27 @@ class BloomAppState extends ChangeNotifier {
   }
 
   Future<void> completeOnboarding({
-    String learnerName = '',
+    String? learnerName,
     required LptLevel level,
     required String major,
     DateTime? targetExamDate,
+    String? educationCourse,
+    String? priorityFocus,
+    int? dailyQuestionGoal,
+    String? studyStyle,
+    String? confidenceLevel,
   }) async {
-    _learnerName = learnerName.trim();
+    if (learnerName != null && learnerName.trim().isNotEmpty) {
+      _learnerName = learnerName.trim();
+    }
     _level = level;
     _major = major;
-    _targetExamDate = targetExamDate;
+    if (targetExamDate != null) _targetExamDate = targetExamDate;
+    if (educationCourse != null) _educationCourse = educationCourse;
+    if (priorityFocus != null) _priorityFocus = priorityFocus;
+    if (dailyQuestionGoal != null) _dailyQuestionGoal = dailyQuestionGoal;
+    if (studyStyle != null) _studyStyle = studyStyle;
+    if (confidenceLevel != null) _confidenceLevel = confidenceLevel;
     _onboardingCompleted = true;
     notifyListeners();
     await _saveToStorage();
@@ -1080,9 +1180,12 @@ class BloomAppState extends ChangeNotifier {
       final isCorrect = selected == q.correctIndex;
       _subjectAttempted[q.subject] = (_subjectAttempted[q.subject] ?? 0) + 1;
 
-      // Spaced repetition scheduling: missed items due in 1 day, mastered in 4 days
+      // Spaced repetition interval tuned by the user's survey confidence level
+      final masteredDays = _confidenceLevel == 'starter'
+          ? 2
+          : (_confidenceLevel == 'boardReady' ? 4 : 3);
       final nextReview = isCorrect
-          ? now.add(const Duration(days: 4))
+          ? now.add(Duration(days: masteredDays))
           : now.add(const Duration(days: 1));
       _nextReviewAtIso[q.id] = nextReview.toIso8601String();
 
