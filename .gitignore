@@ -38,5 +38,9 @@ build/
 *.ipr
 *.iws
 /android/local.properties
+/android/key.properties
+*.jks
+*.keystore
+*.p12
 /ios/Flutter/ephemeral/
 /coverage/

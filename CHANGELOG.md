@@ -85,3 +85,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Added a **Send Test Pop-up** pill under Daily Study Reminder in Profile to test live heads-up pop-up banners anytime.
 - Removed the redundant **LPT Specialization** dropdown from the **Sign Up** form (`lib/screens/auth_screen.dart`) since new accounts select their Education course in the post-signup **New Account Survey**.
 - Added comprehensive current status & UI functionality audit report (`docs/CURRENT_STATUS_AUDIT.md`).
+- Configured production Android release signing (`android/app/build.gradle.kts`, `.gitignore`) loading upload keystore credentials from gitignored `android/key.properties` (`alias: bloom_lpt`, RSA 2048-bit) and verified both `app-release.apk` and `app-release.aab` signatures with `apksigner` and `jarsigner`.
