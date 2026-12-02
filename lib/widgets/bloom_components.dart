@@ -18,19 +18,21 @@ class BloomTopHeader extends StatelessWidget {
         Row(
           children: [
             Container(
-              width: 38,
-              height: 38,
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: BloomColors.primary,
-                borderRadius: BorderRadius.circular(BloomRadius.md),
+                shape: BoxShape.circle,
+                color: BloomColors.surfaceContainerLowest,
                 border: Border.all(
-                  color: BloomColors.secondary.withValues(alpha: 0.12),
+                  color: BloomColors.primary,
+                  width: 1.5,
                 ),
               ),
-              child: const Icon(
-                Icons.local_florist,
-                color: BloomColors.secondary,
-                size: 22,
+              child: ClipOval(
+                child: Image.asset(
+                  'assets/images/app_logo.jpg',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             const SizedBox(width: BloomSpacing.md),
@@ -38,7 +40,7 @@ class BloomTopHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Daisies & Drills',
+                  'Daisies&Drills',
                   style: BloomTypography.titleMd(color: BloomColors.secondary),
                 ),
                 Text(

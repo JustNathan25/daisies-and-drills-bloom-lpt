@@ -37,7 +37,7 @@ class _BloomLptAppState extends State<BloomLptApp> {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Daisies & Drills: Bloom LPT',
+      title: 'Daisies&Drills',
       debugShowCheckedModeBanner: false,
       theme: buildBloomTheme(),
       home: _showingSplash

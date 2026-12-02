@@ -22,3 +22,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Locked in **Flutter** as the frontend framework in `docs/ARCHITECTURE.md` and added Flutter/Dart ignore rules to `.gitignore`.
 - Expanded `test/widget_test.dart` to 6 end-to-end widget tests covering Intro Splash, all 5 tabs, Study Materials filters/reader, Practice Quiz -> Result (75% benchmark, 2-retake decrement, review-locks-retakes), bookmarking, and Progress weak-topic drills.
 - Polished retake badge singular/plural grammar (`1 retake left` vs `2 retakes left`) in `lib/screens/quiz_result_screen.dart`.
+- Added the official **Daisies & Drills: Bloom LPT** logo (`assets/images/app_logo.jpg`), generated Android (adaptive & legacy), iOS, and Web launcher icons via `flutter_launcher_icons`, updated the in-app Splash & Top Header to display the real emblem, and set the app display name to `Daisies&Drills` across Android, iOS, and Web.

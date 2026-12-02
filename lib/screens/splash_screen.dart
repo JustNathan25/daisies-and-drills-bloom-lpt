@@ -55,124 +55,146 @@ class _IntroSplashScreenState extends State<IntroSplashScreen>
     return Scaffold(
       backgroundColor: BloomColors.surface,
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(BloomSpacing.xl),
-          child: Column(
-            children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton.icon(
-                  onPressed: _replay,
-                  icon: const Icon(
-                    Icons.replay,
-                    size: 16,
-                    color: BloomColors.onSurfaceVariant,
-                  ),
-                  label: Text(
-                    'Replay',
-                    style: BloomTypography.labelMd(
-                      color: BloomColors.onSurfaceVariant,
-                    ),
-                  ),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(BloomSpacing.xl),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - (BloomSpacing.xl * 2),
                 ),
-              ),
-              const Spacer(),
-              // Emblem container
-              Container(
-                width: 108,
-                height: 108,
-                decoration: BoxDecoration(
-                  color: BloomColors.primary,
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: BloomColors.secondary.withValues(alpha: 0.14),
-                    width: 2,
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: BloomColors.warmShadow,
-                      blurRadius: 20,
-                      offset: Offset(0, 8),
-                    ),
-                  ],
-                ),
-                child: const Icon(
-                  Icons.local_florist,
-                  size: 54,
-                  color: BloomColors.secondary,
-                ),
-              ),
-              const SizedBox(height: BloomSpacing.xl),
-              Text(
-                'Daisies & Drills',
-                style: BloomTypography.displayLg(color: BloomColors.secondary),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: BloomSpacing.sm),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: BloomSpacing.lg,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: BloomColors.primaryContainer,
-                  borderRadius: BorderRadius.circular(BloomRadius.full),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    const Icon(
-                      Icons.local_florist,
-                      size: 16,
-                      color: BloomColors.onPrimaryContainer,
-                    ),
-                    const SizedBox(width: BloomSpacing.xs),
-                    Text(
-                      'Bloom LPT',
-                      style: BloomTypography.labelLg(
-                        color: BloomColors.onPrimaryContainer,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: BloomSpacing.xl),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 300),
-                child: Text(
-                  'Grow your confidence and master every LPT drill, one question at a time.',
-                  style: BloomTypography.bodyLg(
-                    color: BloomColors.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const Spacer(),
-              AnimatedBuilder(
-                animation: _controller,
-                builder: (context, _) {
-                  return Column(
-                    children: [
-                      BloomProgressBar(value: _controller.value, height: 8),
-                      const SizedBox(height: BloomSpacing.md),
-                      Text(
-                        'Preparing your daily drills...',
-                        style: BloomTypography.bodyMd(
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: TextButton.icon(
+                        onPressed: _replay,
+                        icon: const Icon(
+                          Icons.replay,
+                          size: 16,
                           color: BloomColors.onSurfaceVariant,
                         ),
+                        label: Text(
+                          'Replay',
+                          style: BloomTypography.labelMd(
+                            color: BloomColors.onSurfaceVariant,
+                          ),
+                        ),
                       ),
-                    ],
-                  );
-                },
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        // Official Daisies & Drills: Bloom LPT Emblem
+                        Container(
+                          width: 136,
+                          height: 136,
+                          decoration: const BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: BloomColors.surfaceContainerLowest,
+                            boxShadow: [
+                              BoxShadow(
+                                color: BloomColors.warmShadow,
+                                blurRadius: 20,
+                                offset: Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: ClipOval(
+                            child: Image.asset(
+                              'assets/images/app_logo.jpg',
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(height: BloomSpacing.lg),
+                        Text(
+                          'Daisies & Drills',
+                          style: BloomTypography.displayLg(
+                            color: BloomColors.secondary,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: BloomSpacing.lg,
+                            vertical: 6,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BloomColors.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              const Icon(
+                                Icons.local_florist,
+                                size: 16,
+                                color: BloomColors.onPrimaryContainer,
+                              ),
+                              const SizedBox(width: BloomSpacing.xs),
+                              Text(
+                                'Bloom LPT',
+                                style: BloomTypography.labelLg(
+                                  color: BloomColors.onPrimaryContainer,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: BloomSpacing.lg),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 300),
+                          child: Text(
+                            'Grow your confidence and master every LPT drill, one question at a time.',
+                            style: BloomTypography.bodyLg(
+                              color: BloomColors.onSurfaceVariant,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ],
+                    ),
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: BloomSpacing.lg),
+                        AnimatedBuilder(
+                          animation: _controller,
+                          builder: (context, _) {
+                            return Column(
+                              children: [
+                                BloomProgressBar(
+                                  value: _controller.value,
+                                  height: 8,
+                                ),
+                                const SizedBox(height: BloomSpacing.md),
+                                Text(
+                                  'Preparing your daily drills...',
+                                  style: BloomTypography.bodyMd(
+                                    color: BloomColors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
+                        ),
+                        const SizedBox(height: BloomSpacing.lg),
+                        BloomPrimaryButton(
+                          label: 'Enter Study Hub',
+                          icon: Icons.arrow_forward,
+                          onPressed: widget.onContinue,
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: BloomSpacing.lg),
-              BloomPrimaryButton(
-                label: 'Enter Study Hub',
-                icon: Icons.arrow_forward,
-                onPressed: widget.onContinue,
-              ),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
