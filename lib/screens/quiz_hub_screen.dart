@@ -57,7 +57,12 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BloomTopHeader(streakDays: appState.streakDays),
+            BloomTopHeader(
+              streakDays: appState.streakDays,
+              bestStreakDays: appState.bestStreakDays,
+              studiedToday: appState.studiedToday,
+              last7Days: appState.last7DaysActivity,
+            ),
             const SizedBox(height: BloomSpacing.xl),
             Text('Practice & Mock Exams', style: BloomTypography.headlineLg()),
             const SizedBox(height: BloomSpacing.xs),

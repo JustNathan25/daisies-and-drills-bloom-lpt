@@ -1,4 +1,5 @@
 import 'package:bloom_lpt/main.dart';
+import 'package:bloom_lpt/state/bloom_app_state.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -233,5 +234,71 @@ void main() {
 
     expect(find.text('1 retake left'), findsOneWidget);
     expect(find.text('Retake Quiz (1 left)'), findsOneWidget);
+  });
+
+  test('6. Daily streak increments across consecutive days and resets on missed day',
+      () {
+    var fakeNow = DateTime(2026, 12, 1, 9, 0);
+    final state = BloomAppState(nowProvider: () => fakeNow);
+
+    expect(state.streakDays, 0);
+    expect(state.bestStreakDays, 0);
+    expect(state.studiedToday, isFalse);
+
+    // Day 1: first study activity
+    state.updateModuleProgress('mod_child_dev', 0.5);
+    expect(state.streakDays, 1);
+    expect(state.bestStreakDays, 1);
+    expect(state.studiedToday, isTrue);
+
+    // Day 1 later: should NOT double-count
+    fakeNow = DateTime(2026, 12, 1, 20, 0);
+    state.updateModuleProgress('mod_child_dev', 1.0);
+    expect(state.streakDays, 1);
+
+    // Day 2: consecutive day increments streak to 2
+    fakeNow = DateTime(2026, 12, 2, 10, 0);
+    expect(state.studiedToday, isFalse);
+    state.reconcileStreakForToday();
+    expect(state.streakDays, 1); // Still alive on Day 2 before studying
+    state.updateModuleProgress('mod_assessment', 0.5);
+    expect(state.streakDays, 2);
+    expect(state.bestStreakDays, 2);
+    expect(state.studiedToday, isTrue);
+
+    // Skip Day 3 -> Day 4: streak expires to 0, bestStreakDays remains 2
+    fakeNow = DateTime(2026, 12, 4, 8, 0);
+    state.reconcileStreakForToday();
+    expect(state.streakDays, 0);
+    expect(state.bestStreakDays, 2);
+    expect(state.studiedToday, isFalse);
+
+    // Studying on Day 4 restarts streak at 1
+    state.updateModuleProgress('mod_assessment', 1.0);
+    expect(state.streakDays, 1);
+    expect(state.bestStreakDays, 2);
+    expect(state.studiedToday, isTrue);
+  });
+
+  testWidgets('7. Tapping streak pill opens 7-Day Daily Study Streak sheet', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(
+      const BloomLptApp(
+        showSplash: false,
+        bypassAuthForTest: true,
+        skipOnboardingForTest: true,
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('0-day streak').first);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Daily Study Streak'), findsOneWidget);
+    expect(find.text('Current Streak'), findsOneWidget);
+    expect(find.text('Best Streak'), findsOneWidget);
+    expect(find.text('Last 7 Days'), findsOneWidget);
+    expect(find.text('Study today'), findsOneWidget);
   });
 }

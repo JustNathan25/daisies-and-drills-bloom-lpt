@@ -212,7 +212,12 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            BloomTopHeader(streakDays: widget.appState.streakDays),
+            BloomTopHeader(
+              streakDays: widget.appState.streakDays,
+              bestStreakDays: widget.appState.bestStreakDays,
+              studiedToday: widget.appState.studiedToday,
+              last7Days: widget.appState.last7DaysActivity,
+            ),
             const SizedBox(height: BloomSpacing.xl),
             Text('Study Materials', style: BloomTypography.headlineLg()),
             const SizedBox(height: BloomSpacing.xs),

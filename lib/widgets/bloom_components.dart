@@ -2,16 +2,204 @@ import 'package:material_ui/material_ui.dart';
 import '../theme/bloom_theme.dart';
 
 /// Top brand bar shared across Home, Review, Progress, and Profile screens.
+/// Tapping the streak pill opens the interactive 7-Day Daily Streak sheet.
 class BloomTopHeader extends StatelessWidget {
   const BloomTopHeader({
     super.key,
     required this.streakDays,
+    this.bestStreakDays = 0,
+    this.studiedToday = false,
+    this.last7Days = const [],
   });
 
   final int streakDays;
+  final int bestStreakDays;
+  final bool studiedToday;
+  final List<({String dayLetter, String ymd, bool completed, bool isToday})>
+      last7Days;
+
+  void _openStreakSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: BloomColors.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return SafeArea(
+          top: false,
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              BloomSpacing.xl,
+              BloomSpacing.md,
+              BloomSpacing.xl,
+              BloomSpacing.xl,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: BloomColors.outlineVariant,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Daily Study Streak', style: BloomTypography.headlineMd()),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: studiedToday
+                          ? BloomColors.successContainer
+                          : BloomColors.primaryContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Text(
+                      studiedToday ? 'Done today' : 'Study today',
+                      style: BloomTypography.labelMd(
+                        color: studiedToday
+                            ? BloomColors.onSuccessContainer
+                            : BloomColors.onPrimaryContainer,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: BloomCard(
+                      padding: const EdgeInsets.all(BloomSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Current Streak', style: BloomTypography.labelSm()),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
+                            style: BloomTypography.metricLg(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.md),
+                  Expanded(
+                    child: BloomCard(
+                      padding: const EdgeInsets.all(BloomSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Best Streak', style: BloomTypography.labelSm()),
+                          const SizedBox(height: 4),
+                          Text(
+                            '$bestStreakDays ${bestStreakDays == 1 ? 'day' : 'days'}',
+                            style: BloomTypography.metricLg(),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (last7Days.isNotEmpty) ...[
+                const SizedBox(height: BloomSpacing.lg),
+                Text('Last 7 Days', style: BloomTypography.titleMd()),
+                const SizedBox(height: BloomSpacing.md),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: last7Days.map((day) {
+                    return Column(
+                      children: [
+                        Container(
+                          width: 36,
+                          height: 36,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: day.completed
+                                ? BloomColors.primary
+                                : BloomColors.surfaceContainer,
+                            border: day.isToday
+                                ? Border.all(
+                                    color: BloomColors.secondary,
+                                    width: 2,
+                                  )
+                                : null,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            day.completed
+                                ? Icons.local_florist
+                                : Icons.circle_outlined,
+                            size: day.completed ? 18 : 12,
+                            color: day.completed
+                                ? BloomColors.secondary
+                                : BloomColors.outline,
+                          ),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          day.dayLetter,
+                          style: BloomTypography.labelSm(
+                            color: day.isToday
+                                ? BloomColors.secondary
+                                : BloomColors.onSurfaceVariant,
+                          ).copyWith(
+                            fontWeight:
+                                day.isToday ? FontWeight.w700 : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ],
+              const SizedBox(height: BloomSpacing.lg),
+              Text(
+                studiedToday
+                    ? 'Great consistency! Come back tomorrow to keep your streak blooming.'
+                    : 'Complete any drill or read a reviewer module today to earn today’s streak.',
+                style: BloomTypography.bodyMd(),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              BloomPrimaryButton(
+                label: 'Got it',
+                onPressed: () => Navigator.pop(sheetContext),
+              ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
+    final Color pillBg = studiedToday
+        ? BloomColors.primary
+        : (streakDays > 0
+            ? BloomColors.primaryContainer
+            : BloomColors.surfaceContainer);
+    final Color pillFg = studiedToday
+        ? BloomColors.onPrimary
+        : (streakDays > 0
+            ? BloomColors.onPrimaryContainer
+            : BloomColors.onSurfaceVariant);
+
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
@@ -53,31 +241,34 @@ class BloomTopHeader extends StatelessWidget {
             ),
           ],
         ),
-        Container(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BloomSpacing.md,
-            vertical: 6,
-          ),
-          decoration: BoxDecoration(
-            color: BloomColors.primaryContainer,
-            borderRadius: BorderRadius.circular(BloomRadius.full),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(
-                Icons.local_florist,
-                size: 14,
-                color: BloomColors.onPrimaryContainer,
-              ),
-              const SizedBox(width: BloomSpacing.xs),
-              Text(
-                '$streakDays-day streak',
-                style: BloomTypography.labelMd(
-                  color: BloomColors.onPrimaryContainer,
+        InkWell(
+          borderRadius: BorderRadius.circular(BloomRadius.full),
+          onTap: () => _openStreakSheet(context),
+          child: AnimatedContainer(
+            duration: BloomMotion.stateChange,
+            padding: const EdgeInsets.symmetric(
+              horizontal: BloomSpacing.md,
+              vertical: 6,
+            ),
+            decoration: BoxDecoration(
+              color: pillBg,
+              borderRadius: BorderRadius.circular(BloomRadius.full),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  studiedToday ? Icons.local_florist : Icons.local_florist_outlined,
+                  size: 14,
+                  color: pillFg,
                 ),
-              ),
-            ],
+                const SizedBox(width: BloomSpacing.xs),
+                Text(
+                  '$streakDays-day streak',
+                  style: BloomTypography.labelMd(color: pillFg),
+                ),
+              ],
+            ),
           ),
         ),
       ],

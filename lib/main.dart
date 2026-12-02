@@ -44,18 +44,27 @@ class BloomLptApp extends StatefulWidget {
   State<BloomLptApp> createState() => _BloomLptAppState();
 }
 
-class _BloomLptAppState extends State<BloomLptApp> {
+class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
   final BloomAppState _appState = BloomAppState();
   late bool _showingSplash = widget.showSplash;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _appState.loadFromStorage();
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _appState.reconcileStreakForToday();
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _appState.dispose();
     super.dispose();
   }

@@ -162,7 +162,9 @@ class SupabaseSyncService {
     required String major,
     required DateTime targetExamDate,
     required int streakDays,
+    required int bestStreakDays,
     required String? lastStudyDateYmd,
+    required List<String> studyDates,
     required int drillsCompleted,
   }) async {
     final client = _client;
@@ -179,7 +181,9 @@ class SupabaseSyncService {
       'major': major,
       'target_exam_date': examDateStr,
       'streak_days': streakDays,
+      'best_streak_days': bestStreakDays,
       'last_study_date': lastStudyDateYmd,
+      'study_dates': studyDates,
       'drills_completed': drillsCompleted,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });

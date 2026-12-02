@@ -10,12 +10,16 @@ import '../services/supabase_sync_service.dart';
 /// Starts at zero pre-data for every new learner, persists locally via
 /// SharedPreferences, and automatically syncs with Supabase when signed in.
 class BloomAppState extends ChangeNotifier {
-  BloomAppState({SupabaseSyncService? syncService})
-      : _sync = syncService ?? SupabaseSyncService();
+  BloomAppState({
+    SupabaseSyncService? syncService,
+    DateTime Function()? nowProvider,
+  })  : _sync = syncService ?? SupabaseSyncService(),
+        _now = nowProvider ?? DateTime.now;
 
   static const String _storageKey = 'bloom_lpt_user_state_v1';
 
   final SupabaseSyncService _sync;
+  final DateTime Function() _now;
 
   bool _isLoaded = false;
   bool _onboardingCompleted = false;
@@ -28,7 +32,9 @@ class BloomAppState extends ChangeNotifier {
   DateTime _targetExamDate = DateTime.now().add(const Duration(days: 60));
 
   int _streakDays = 0;
+  int _bestStreakDays = 0;
   String? _lastStudyDateYmd;
+  final Set<String> _studyDatesYmd = {};
   int _drillsCompleted = 0;
   final int _weeklyDrillGoal = 150;
 
@@ -58,8 +64,59 @@ class BloomAppState extends ChangeNotifier {
 
   DateTime get targetExamDate => _targetExamDate;
   int get streakDays => _streakDays;
+  int get bestStreakDays => _bestStreakDays;
   int get drillsCompleted => _drillsCompleted;
   int get weeklyDrillGoal => _weeklyDrillGoal;
+
+  String _formatYmd(DateTime dt) =>
+      '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
+
+  DateTime? _parseYmd(String? ymd) {
+    if (ymd == null) return null;
+    final parts = ymd.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
+  }
+
+  bool get studiedToday => _lastStudyDateYmd == _formatYmd(_now());
+
+  /// Returns the last 7 calendar days ending today for the streak calendar UI.
+  List<({String dayLetter, String ymd, bool completed, bool isToday})>
+      get last7DaysActivity {
+    const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    return List.generate(7, (i) {
+      final date = today.subtract(Duration(days: 6 - i));
+      final ymd = _formatYmd(date);
+      return (
+        dayLetter: letters[date.weekday - 1],
+        ymd: ymd,
+        completed: _studyDatesYmd.contains(ymd),
+        isToday: i == 6,
+      );
+    });
+  }
+
+  /// Checks whether the learner missed a calendar day and resets an expired streak to 0.
+  void reconcileStreakForToday() {
+    if (_streakDays == 0 || _lastStudyDateYmd == null) return;
+    final last = _parseYmd(_lastStudyDateYmd);
+    if (last == null) return;
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    final gapDays = today.difference(last).inDays;
+    if (gapDays > 1) {
+      _streakDays = 0;
+      notifyListeners();
+      _saveToStorage();
+      _syncProfileInBackground();
+    }
+  }
 
   int get daysUntilExam {
     final now = DateTime.now();
@@ -197,7 +254,14 @@ class BloomAppState extends ChangeNotifier {
           _targetExamDate = DateTime.tryParse(examIso) ?? _targetExamDate;
         }
         _streakDays = (map['streakDays'] as num?)?.toInt() ?? 0;
+        _bestStreakDays = (map['bestStreakDays'] as num?)?.toInt() ?? _streakDays;
         _lastStudyDateYmd = map['lastStudyDateYmd'] as String?;
+        _studyDatesYmd
+          ..clear()
+          ..addAll(((map['studyDatesYmd'] as List?) ?? []).cast<String>());
+        if (_lastStudyDateYmd != null) {
+          _studyDatesYmd.add(_lastStudyDateYmd!);
+        }
         _drillsCompleted = (map['drillsCompleted'] as num?)?.toInt() ?? 0;
 
         final modProg = map['moduleProgress'] as Map<String, dynamic>?;
@@ -249,6 +313,7 @@ class BloomAppState extends ChangeNotifier {
       // Fallback safely to fresh zero-state
     } finally {
       _isLoaded = true;
+      reconcileStreakForToday();
       notifyListeners();
     }
 
@@ -304,7 +369,9 @@ class BloomAppState extends ChangeNotifier {
     _onboardingCompleted = false;
     _learnerName = '';
     _streakDays = 0;
+    _bestStreakDays = 0;
     _lastStudyDateYmd = null;
+    _studyDatesYmd.clear();
     _drillsCompleted = 0;
     _moduleProgress.clear();
     _savedModuleIds.clear();
@@ -341,10 +408,22 @@ class BloomAppState extends ChangeNotifier {
             _targetExamDate = DateTime.tryParse(examStr) ?? _targetExamDate;
           }
           _streakDays = (profile['streak_days'] as num?)?.toInt() ?? _streakDays;
+          _bestStreakDays =
+              (profile['best_streak_days'] as num?)?.toInt() ?? _bestStreakDays;
           _lastStudyDateYmd = profile['last_study_date'] as String?;
+          final cloudDates = (profile['study_dates'] as List?)?.cast<String>();
+          if (cloudDates != null) {
+            _studyDatesYmd
+              ..clear()
+              ..addAll(cloudDates);
+          }
+          if (_lastStudyDateYmd != null) {
+            _studyDatesYmd.add(_lastStudyDateYmd!);
+          }
           _drillsCompleted =
               (profile['drills_completed'] as num?)?.toInt() ?? _drillsCompleted;
           _onboardingCompleted = true;
+          reconcileStreakForToday();
         }
 
         if (snapshot.sessions.isNotEmpty) {
@@ -406,7 +485,9 @@ class BloomAppState extends ChangeNotifier {
       major: _major,
       targetExamDate: _targetExamDate,
       streakDays: _streakDays,
+      bestStreakDays: _bestStreakDays,
       lastStudyDateYmd: _lastStudyDateYmd,
+      studyDates: _studyDatesYmd.toList()..sort(),
       drillsCompleted: _drillsCompleted,
     );
     for (final s in _sessions.take(20)) {
@@ -431,7 +512,9 @@ class BloomAppState extends ChangeNotifier {
         'major': _major,
         'targetExamDate': _targetExamDate.toIso8601String(),
         'streakDays': _streakDays,
+        'bestStreakDays': _bestStreakDays,
         'lastStudyDateYmd': _lastStudyDateYmd,
+        'studyDatesYmd': _studyDatesYmd.toList()..sort(),
         'drillsCompleted': _drillsCompleted,
         'moduleProgress': _moduleProgress,
         'savedModuleIds': _savedModuleIds.toList(),
@@ -452,30 +535,25 @@ class BloomAppState extends ChangeNotifier {
   }
 
   void _touchDailyStreak() {
-    final now = DateTime.now();
-    final todayYmd =
-        '${now.year}-${now.month.toString().padLeft(2, '0')}-${now.day.toString().padLeft(2, '0')}';
-    if (_lastStudyDateYmd == todayYmd) return;
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    final todayYmd = _formatYmd(today);
+    _studyDatesYmd.add(todayYmd);
 
-    if (_lastStudyDateYmd != null) {
-      final parts = _lastStudyDateYmd!.split('-');
-      if (parts.length == 3) {
-        final last = DateTime(
-          int.parse(parts[0]),
-          int.parse(parts[1]),
-          int.parse(parts[2]),
-        );
-        final today = DateTime(now.year, now.month, now.day);
-        if (today.difference(last).inDays == 1) {
-          _streakDays++;
-        } else {
-          _streakDays = 1;
-        }
-      } else {
-        _streakDays = 1;
-      }
+    if (_lastStudyDateYmd == todayYmd) {
+      if (_streakDays == 0) _streakDays = 1;
+      if (_streakDays > _bestStreakDays) _bestStreakDays = _streakDays;
+      return;
+    }
+
+    final last = _parseYmd(_lastStudyDateYmd);
+    if (last != null && today.difference(last).inDays == 1) {
+      _streakDays++;
     } else {
       _streakDays = 1;
+    }
+    if (_streakDays > _bestStreakDays) {
+      _bestStreakDays = _streakDays;
     }
     _lastStudyDateYmd = todayYmd;
   }
@@ -490,7 +568,9 @@ class BloomAppState extends ChangeNotifier {
             major: _major,
             targetExamDate: _targetExamDate,
             streakDays: _streakDays,
+            bestStreakDays: _bestStreakDays,
             lastStudyDateYmd: _lastStudyDateYmd,
+            studyDates: _studyDatesYmd.toList()..sort(),
             drillsCompleted: _drillsCompleted,
           )
           .catchError((_) {}),
@@ -649,7 +729,9 @@ class BloomAppState extends ChangeNotifier {
 
   Future<void> resetAllProgress({bool resetOnboarding = false}) async {
     _streakDays = 0;
+    _bestStreakDays = 0;
     _lastStudyDateYmd = null;
+    _studyDatesYmd.clear();
     _drillsCompleted = 0;
     _moduleProgress.clear();
     _savedModuleIds.clear();
