@@ -11,9 +11,11 @@ class HomeWidgetSettingsScreen extends StatefulWidget {
   const HomeWidgetSettingsScreen({
     super.key,
     required this.appState,
+    this.onOpenApp,
   });
 
   final BloomAppState appState;
+  final VoidCallback? onOpenApp;
 
   @override
   State<HomeWidgetSettingsScreen> createState() =>
@@ -89,6 +91,13 @@ class _HomeWidgetSettingsScreenState extends State<HomeWidgetSettingsScreen> {
                   onSelectOption: (idx) {
                     if (_previewSelectedIndex != null) return;
                     setState(() => _previewSelectedIndex = idx);
+                  },
+                  onOpenApp: () {
+                    if (widget.onOpenApp != null) {
+                      widget.onOpenApp!();
+                    } else {
+                      Navigator.of(context).popUntil((route) => route.isFirst);
+                    }
                   },
                 ),
 
@@ -301,6 +310,7 @@ class _StitchWidgetLivePreview extends StatelessWidget {
     required this.darkMode,
     required this.selectedIndex,
     required this.onSelectOption,
+    required this.onOpenApp,
   });
 
   final LptQuestion question;
@@ -309,6 +319,7 @@ class _StitchWidgetLivePreview extends StatelessWidget {
   final bool darkMode;
   final int? selectedIndex;
   final ValueChanged<int> onSelectOption;
+  final VoidCallback onOpenApp;
 
   @override
   Widget build(BuildContext context) {
@@ -506,9 +517,22 @@ class _StitchWidgetLivePreview extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: BloomSpacing.sm),
-              Text(
-                'Open App',
-                style: BloomTypography.labelMd(color: titleColor),
+              Material(
+                type: MaterialType.transparency,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(BloomRadius.sm),
+                  onTap: onOpenApp,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4,
+                      vertical: 2,
+                    ),
+                    child: Text(
+                      'Open App',
+                      style: BloomTypography.labelMd(color: titleColor),
+                    ),
+                  ),
+                ),
               ),
             ],
           ),

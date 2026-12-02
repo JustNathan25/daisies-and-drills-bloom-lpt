@@ -15,6 +15,7 @@ class HomeDashboardScreen extends StatelessWidget {
     required this.appState,
     required this.onNavigateTab,
     required this.onOpenProfile,
+    required this.onOpenModule,
     required this.onStartQuiz,
     required this.onResumeDraft,
     required this.onCreateAccountFromPreview,
@@ -23,6 +24,7 @@ class HomeDashboardScreen extends StatelessWidget {
   final BloomAppState appState;
   final ValueChanged<int> onNavigateTab;
   final VoidCallback onOpenProfile;
+  final ValueChanged<StudyModule> onOpenModule;
   final void Function({
     required String quizKey,
     required String title,
@@ -56,7 +58,13 @@ class HomeDashboardScreen extends StatelessWidget {
           mode: QuizMode.practice,
         );
       case RecommendationType.unfinishedModule:
-        onNavigateTab(1);
+        final targetMod =
+            appState.moduleById(rec.moduleId) ?? appState.unfinishedModule;
+        if (targetMod != null) {
+          onOpenModule(targetMod);
+        } else {
+          onNavigateTab(1);
+        }
       case RecommendationType.neglectedSubject:
         final subj = rec.subject ?? LptSubject.profEd;
         final count = appState.recommendedDrillCount;
@@ -285,7 +293,7 @@ class HomeDashboardScreen extends StatelessWidget {
             ] else if (unfinishedMod != null) ...[
               const SizedBox(height: BloomSpacing.lg),
               BloomCard(
-                onTap: () => onNavigateTab(1),
+                onTap: () => onOpenModule(unfinishedMod),
                 child: Row(
                   children: [
                     Container(

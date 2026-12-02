@@ -154,8 +154,19 @@ class BloomMainShell extends StatefulWidget {
 
 class _BloomMainShellState extends State<BloomMainShell> {
   int _tabIndex = 0;
+  DateTime? _lastRoutePushAt;
   // Lazy-instantiate tabs only once visited to minimize startup work on low-end phones.
   final Set<int> _visitedTabs = {0};
+
+  bool _canPushRoute() {
+    final now = DateTime.now();
+    if (_lastRoutePushAt != null &&
+        now.difference(_lastRoutePushAt!).inMilliseconds < 300) {
+      return false;
+    }
+    _lastRoutePushAt = now;
+    return true;
+  }
 
   @override
   void initState() {
@@ -247,16 +258,19 @@ class _BloomMainShellState extends State<BloomMainShell> {
   }
 
   void _openProfile() {
+    if (!_canPushRoute()) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ProfileScreen(
           appState: widget.appState,
           onReplaySplash: widget.onReplaySplash,
           onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
+          onOpenHome: () => _selectTab(0),
           onOpenProgress: () => _selectTab(3),
           onOpenSavedQuestions: () {
             final saved = widget.appState.bookmarkedQuestions;
             if (saved.isNotEmpty) {
+              _lastRoutePushAt = null;
               _launchQuiz(
                 quizKey: 'bookmarked_items',
                 title: 'Saved Questions',
@@ -271,6 +285,15 @@ class _BloomMainShellState extends State<BloomMainShell> {
     );
   }
 
+  void _openModule(StudyModule module) {
+    showStudyModuleReader(
+      context: context,
+      appState: widget.appState,
+      module: module,
+      onStartQuiz: _launchQuiz,
+    );
+  }
+
   void _launchQuiz({
     required String quizKey,
     required String title,
@@ -281,6 +304,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
     int? customDurationSeconds,
     InProgressQuizDraft? draft,
   }) {
+    if (!_canPushRoute()) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => PracticeQuizScreen(
@@ -329,6 +353,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
               appState: widget.appState,
               onNavigateTab: _selectTab,
               onOpenProfile: _openProfile,
+              onOpenModule: _openModule,
               onStartQuiz: _launchQuiz,
               onResumeDraft: _resumeDraft,
               onCreateAccountFromPreview: () =>

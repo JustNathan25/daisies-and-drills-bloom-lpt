@@ -24,6 +24,7 @@ class ProfileScreen extends StatelessWidget {
     required this.onExitPreviewToAuth,
     this.onOpenSavedQuestions,
     this.onOpenProgress,
+    this.onOpenHome,
   });
 
   final BloomAppState appState;
@@ -31,6 +32,7 @@ class ProfileScreen extends StatelessWidget {
   final VoidCallback onExitPreviewToAuth;
   final VoidCallback? onOpenSavedQuestions;
   final VoidCallback? onOpenProgress;
+  final VoidCallback? onOpenHome;
 
   String _initialsFor(String name) {
     final parts = name
@@ -916,6 +918,11 @@ class ProfileScreen extends StatelessWidget {
                             MaterialPageRoute<void>(
                               builder: (_) => HomeWidgetSettingsScreen(
                                 appState: appState,
+                                onOpenApp: () {
+                                  Navigator.of(context)
+                                      .popUntil((route) => route.isFirst);
+                                  onOpenHome?.call();
+                                },
                               ),
                             ),
                           );

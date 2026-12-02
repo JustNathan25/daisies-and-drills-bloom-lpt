@@ -1,5 +1,7 @@
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
+import 'package:bloom_lpt/screens/home_screen.dart';
+import 'package:bloom_lpt/screens/materials_screen.dart';
 import 'package:bloom_lpt/screens/profile_screen.dart';
 import 'package:bloom_lpt/screens/widget_settings_screen.dart';
 import 'package:bloom_lpt/services/lpt_study_algorithm.dart';
@@ -552,6 +554,111 @@ void main() {
     await tester.tap(find.text('Every 6h'));
     await tester.pumpAndSettle();
     expect(state.widgetRefreshHours, 6);
+  });
+
+  testWidgets(
+      '11. Navigation fixes: Home Continue Reviewing, Unfinished Rec reader, Widget Preview Open App',
+      (WidgetTester tester) async {
+    final state = BloomAppState();
+    await state.loadFromStorage();
+    await state.completeOnboarding(
+      learnerName: 'Nathaniel',
+      level: LptLevel.secondary,
+      major: 'English',
+    );
+    // Start a specific reviewer module so it becomes the most recently opened unfinished module
+    state.updateModuleProgress('mod_child_dev', 0.4);
+    expect(state.unfinishedModule?.id, 'mod_child_dev');
+
+    StudyModule? openedModule;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBloomTheme(),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) => HomeDashboardScreen(
+              appState: state,
+              onNavigateTab: (_) {},
+              onOpenProfile: () {},
+              onOpenModule: (mod) {
+                openedModule = mod;
+                showStudyModuleReader(
+                  context: context,
+                  appState: state,
+                  module: mod,
+                );
+              },
+              onStartQuiz: ({
+                required quizKey,
+                required title,
+                required subtitle,
+                required questions,
+                required mode,
+                subject,
+              }) {},
+              onResumeDraft: () {},
+              onCreateAccountFromPreview: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    // 1. Tap Unfinished Module Recommendation button ("Continue Reviewing") -> opens exact reader
+    await tester.tap(find.text('Continue Reviewing').first);
+    await tester.pumpAndSettle();
+    expect(openedModule?.id, 'mod_child_dev');
+    expect(find.text('Key Concepts & Definitions'), findsOneWidget);
+
+    // Dismiss sheet & test the Continue Reviewing card directly
+    Navigator.of(tester.element(find.text('Key Concepts & Definitions'))).pop();
+    await tester.pumpAndSettle();
+    openedModule = null;
+
+    await tester.dragUntilVisible(
+      find.text('Continue Reviewing').last,
+      find.byType(SingleChildScrollView),
+      const Offset(0, -150),
+    );
+    await tester.tap(find.text('Continue Reviewing').last);
+    await tester.pumpAndSettle();
+
+    expect(openedModule?.id, 'mod_child_dev');
+    expect(find.text('Key Concepts & Definitions'), findsOneWidget);
+
+    // Bookmark inside reader stays open and updates state live
+    await tester.tap(find.byTooltip('Save for later'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Remove from saved'), findsOneWidget);
+    expect(find.text('Key Concepts & Definitions'), findsOneWidget);
+
+    // Close reader via Mark Lesson Completed
+    await tester.dragUntilVisible(
+      find.text('Mark Lesson Completed'),
+      find.byType(ListView),
+      const Offset(0, -250),
+    );
+    await tester.tap(find.text('Mark Lesson Completed'));
+    await tester.pumpAndSettle();
+    expect(state.moduleById('mod_child_dev')?.isCompleted, isTrue);
+
+    // 2. Widget Settings Live Preview "Open App" is clickable
+    var openedAppFromPreview = false;
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildBloomTheme(),
+        home: HomeWidgetSettingsScreen(
+          appState: state,
+          onOpenApp: () => openedAppFromPreview = true,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Open App'));
+    await tester.pumpAndSettle();
+    expect(openedAppFromPreview, isTrue);
   });
 }
 

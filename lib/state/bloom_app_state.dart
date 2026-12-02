@@ -54,6 +54,8 @@ class BloomAppState extends ChangeNotifier {
 
   // Learning & Quiz Data
   final Map<String, double> _moduleProgress = {};
+  final Map<String, double> _moduleScrollOffsets = {};
+  String? _lastOpenedModuleId;
   final Set<String> _savedModuleIds = {};
   final Set<String> _bookmarkedIds = {};
   final Set<String> _incorrectIds = {};
@@ -427,7 +429,37 @@ class BloomAppState extends ChangeNotifier {
     );
   }
 
+  StudyModule? moduleById(String? moduleId) {
+    if (moduleId == null || moduleId.isEmpty) return null;
+    for (final m in modules) {
+      if (m.id == moduleId) return m;
+    }
+    return null;
+  }
+
+  double moduleScrollOffsetFor(String moduleId) =>
+      _moduleScrollOffsets[moduleId] ?? 0.0;
+
+  void saveModuleScrollOffset(String moduleId, double offset) {
+    _moduleScrollOffsets[moduleId] = offset < 0 ? 0.0 : offset;
+  }
+
+  void markModuleOpened(String moduleId) {
+    _lastOpenedModuleId = moduleId;
+    if ((_moduleProgress[moduleId] ?? 0.0) == 0.0) {
+      updateModuleProgress(moduleId, 0.35);
+    } else {
+      notifyListeners();
+      _saveToStorage();
+    }
+  }
+
   StudyModule? get unfinishedModule {
+    // Prefer the most recently opened unfinished module first
+    final recent = moduleById(_lastOpenedModuleId);
+    if (recent != null && recent.progress > 0 && !recent.isCompleted) {
+      return recent;
+    }
     for (final m in modules) {
       if (m.progress > 0 && !m.isCompleted) return m;
     }
@@ -855,6 +887,7 @@ class BloomAppState extends ChangeNotifier {
         _widgetQuestionOffset =
             (map['widgetQuestionOffset'] as num?)?.toInt() ?? 0;
 
+        _lastOpenedModuleId = map['lastOpenedModuleId'] as String?;
         final modProg = map['moduleProgress'] as Map<String, dynamic>?;
         if (modProg != null) {
           _moduleProgress
@@ -988,6 +1021,8 @@ class BloomAppState extends ChangeNotifier {
     _drillsCompleted = 0;
     _hasPendingSync = false;
     _moduleProgress.clear();
+    _moduleScrollOffsets.clear();
+    _lastOpenedModuleId = null;
     _savedModuleIds.clear();
     _bookmarkedIds.clear();
     _incorrectIds.clear();
@@ -1346,6 +1381,7 @@ class BloomAppState extends ChangeNotifier {
         'widgetDarkTheme': _widgetDarkTheme,
         'widgetRefreshHours': _widgetRefreshHours,
         'widgetQuestionOffset': _widgetQuestionOffset,
+        'lastOpenedModuleId': _lastOpenedModuleId,
         'moduleProgress': _moduleProgress,
         'savedModuleIds': _savedModuleIds.toList(),
         'bookmarkedIds': _bookmarkedIds.toList(),
@@ -1508,6 +1544,7 @@ class BloomAppState extends ChangeNotifier {
 
   void updateModuleProgress(String moduleId, double progress) {
     final clamped = progress.clamp(0.0, 1.0);
+    _lastOpenedModuleId = moduleId;
     _moduleProgress[moduleId] = clamped;
     if (clamped > 0) _touchDailyStreak();
     notifyListeners();
@@ -1657,6 +1694,8 @@ class BloomAppState extends ChangeNotifier {
     _studyDatesYmd.clear();
     _drillsCompleted = 0;
     _moduleProgress.clear();
+    _moduleScrollOffsets.clear();
+    _lastOpenedModuleId = null;
     _savedModuleIds.clear();
     _bookmarkedIds.clear();
     _incorrectIds.clear();
