@@ -1,8 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
-import '../data/lpt_content_bank.dart';
-import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 
@@ -26,34 +24,7 @@ class AuthScreen extends StatefulWidget {
 
 enum _AuthStep { credentials, verifyCode }
 
-class _SpecializationOption {
-  const _SpecializationOption({
-    required this.label,
-    required this.level,
-    required this.major,
-  });
-
-  final String label;
-  final LptLevel level;
-  final String major;
-}
-
 class _AuthScreenState extends State<AuthScreen> {
-  static final List<_SpecializationOption> _specializations = [
-    const _SpecializationOption(
-      label: 'BEED — Generalist',
-      level: LptLevel.elementary,
-      major: 'Generalist',
-    ),
-    ...LptContentBank.secondaryMajors.map(
-      (m) => _SpecializationOption(
-        label: 'BSED — $m',
-        level: LptLevel.secondary,
-        major: m,
-      ),
-    ),
-  ];
-
   // Sign In controllers
   final _signInEmailController = TextEditingController();
   final _signInPasswordController = TextEditingController();
@@ -62,7 +33,6 @@ class _AuthScreenState extends State<AuthScreen> {
   final _signUpNameController = TextEditingController();
   final _signUpEmailController = TextEditingController();
   final _signUpPasswordController = TextEditingController();
-  int _selectedSpecIndex = 1; // Default: BSED — English (matches Stitch)
 
   // 6-digit OTP controllers & focus nodes
   late final List<TextEditingController> _otpControllers =
@@ -82,7 +52,6 @@ class _AuthScreenState extends State<AuthScreen> {
   String _pendingEmail = '';
   String _pendingPassword = '';
   String _pendingFullName = '';
-  _SpecializationOption? _pendingSpec;
 
   @override
   void dispose() {
@@ -109,12 +78,9 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   Future<void> _saveSignUpProfileIfProvided() async {
-    final spec = _pendingSpec;
-    if (_pendingFullName.isEmpty && spec == null) return;
+    if (_pendingFullName.isEmpty) return;
     await widget.appState.updateProfile(
-      learnerName: _pendingFullName.isNotEmpty ? _pendingFullName : null,
-      level: spec?.level,
-      major: spec?.major,
+      learnerName: _pendingFullName,
     );
   }
 
@@ -172,7 +138,6 @@ class _AuthScreenState extends State<AuthScreen> {
     final fullName = _signUpNameController.text.trim();
     final email = _signUpEmailController.text.trim();
     final password = _signUpPasswordController.text;
-    final spec = _specializations[_selectedSpecIndex];
 
     if (fullName.isEmpty) {
       setState(() => _errorText = 'Please enter your full name.');
@@ -197,7 +162,6 @@ class _AuthScreenState extends State<AuthScreen> {
 
     try {
       _pendingFullName = fullName;
-      _pendingSpec = spec;
       final needsOtp = await widget.appState.signUpWithEmail(
         email: email,
         password: password,
@@ -766,30 +730,6 @@ class _AuthScreenState extends State<AuthScreen> {
             context,
             hint: 'mariaclara@example.com',
           ),
-        ),
-        const SizedBox(height: BloomSpacing.md),
-        Text(
-          'LPT Specialization',
-          style: BloomTypography.labelMd(color: cs.secondary),
-        ),
-        const SizedBox(height: BloomSpacing.xs),
-        DropdownButtonFormField<int>(
-          initialValue: _selectedSpecIndex,
-          isExpanded: true,
-          decoration: _stitchInputDecoration(context, hint: ''),
-          items: List.generate(
-            _specializations.length,
-            (i) => DropdownMenuItem(
-              value: i,
-              child: Text(
-                _specializations[i].label,
-                style: BloomTypography.bodyMd(color: cs.onSurface),
-              ),
-            ),
-          ),
-          onChanged: (v) {
-            if (v != null) setState(() => _selectedSpecIndex = v);
-          },
         ),
         const SizedBox(height: BloomSpacing.md),
         Text(

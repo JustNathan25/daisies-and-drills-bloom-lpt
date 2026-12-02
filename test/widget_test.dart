@@ -37,7 +37,7 @@ void main() {
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Explore Sample Preview'), findsNothing);
 
-    // Switch to Sign Up tab -> shows Full Name, Email, LPT Specialization, Create Password
+    // Switch to Sign Up tab -> shows Full Name, Email, Create Password (no LPT Specialization)
     await tester.tap(find.text('Sign Up'));
     await tester.pumpAndSettle();
     expect(
@@ -45,7 +45,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Full Name'), findsOneWidget);
-    expect(find.text('LPT Specialization'), findsOneWidget);
+    expect(find.text('LPT Specialization'), findsNothing);
     expect(find.text('Create Account'), findsOneWidget);
     expect(find.text('Explore Sample Preview'), findsNothing);
   });
