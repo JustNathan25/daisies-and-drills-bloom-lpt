@@ -10,6 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - Initial project structure and planning documentation (`README.md`, `docs/PRD.md`, `docs/ARCHITECTURE.md`, `docs/DESIGN_SYSTEM.md`, `docs/ROADMAP.md`).
 - Environment template (`.env.example`), base `.gitignore`, and structured commit template (`.gitmessage`).
 - Scaffolded Flutter 3.50.1 / Dart 3.14.0 project (`bloom_lpt`, org `com.daisiesanddrills`) with Android, iOS, and Web targets.
+- Implemented the full Google Stitch–aligned **Daisies & Drills: Bloom LPT** Flutter MVP:
+  - Stitch design tokens theme (`lib/theme/bloom_theme.dart`) with Sunflower Yellow (`#FFC815`), Logo Espresso (`#3A1D0C`), Warm Paper-White (`#FEFCF7`), Leaf Green (`#2B5000`), Crimson (`#BA1A1A`), and Google Fonts (`Instrument Sans`, `Alata`, `Source Code Pro`).
+  - LPT data models, sample ProfEd/GenEd/Specialization question bank & study modules, and reactive app state (`lib/models/bloom_models.dart`, `lib/data/sample_lpt_data.dart`, `lib/state/bloom_app_state.dart`).
+  - Shared UI primitives and 5-tab mobile bottom navigation (`lib/widgets/bloom_components.dart`).
+  - All 6 Stitch screens plus Quiz Hub and Profile (`IntroSplashScreen`, `HomeDashboardScreen`, `StudyMaterialsScreen`, `PracticeQuizScreen`, `QuizResultScreen` with 75% benchmark and 2-retake / review-lock rule, `MyProgressScreen`, `QuizHubScreen`, and `ProfileScreen`).
+  - Widget test suite (`test/widget_test.dart`).
 
 ### Updated
 - Synced `docs/DESIGN_SYSTEM.md`, `docs/PRD.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` with the official Google Stitch design (**Bloom LPT Review App**), including exact color/typography/spacing tokens, 5-tab navigation, 6 designed screens, 75% LPT passing benchmark, and the 2-retake / review-lock quiz rule.

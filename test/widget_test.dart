@@ -1,30 +1,33 @@
-// This is a basic Flutter widget test.
-//
-// To perform an interaction with a widget in your test, use the WidgetTester
-// utility in the flutter_test package. For example, you can send tap and scroll
-// gestures. You can also use WidgetTester to find child widgets in the widget
-// tree, read text, and verify that the values of widget properties are correct.
-
-import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
-
 import 'package:bloom_lpt/main.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 void main() {
-  testWidgets('Counter increments smoke test', (WidgetTester tester) async {
-    // Build our app and trigger a frame.
-    await tester.pumpWidget(const MyApp());
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  });
 
-    // Verify that our counter starts at 0.
-    expect(find.text('0'), findsOneWidget);
-    expect(find.text('1'), findsNothing);
+  testWidgets('Bloom LPT Dashboard and 5-tab navigation render properly', (
+    WidgetTester tester,
+  ) async {
+    await tester.pumpWidget(const BloomLptApp(showSplash: false));
+    await tester.pumpAndSettle();
 
-    // Tap the '+' icon and trigger a frame.
-    await tester.tap(find.byIcon(Icons.add));
-    await tester.pump();
+    // Home Dashboard greeting & primary CTA
+    expect(find.text('Welcome back, future teacher!'), findsOneWidget);
+    expect(find.text('Start Daily 15-Item Drill'), findsOneWidget);
+    expect(find.text('6-day streak'), findsWidgets);
 
-    // Verify that our counter has incremented.
-    expect(find.text('0'), findsNothing);
-    expect(find.text('1'), findsOneWidget);
+    // Switch to Review tab (Study Materials Library)
+    await tester.tap(find.text('Review'));
+    await tester.pumpAndSettle();
+    expect(find.text('Resume Reviewer'), findsOneWidget);
+    expect(find.text('Facilitating Learner-Centered Teaching'), findsWidgets);
+
+    // Switch to Progress tab (My Progress)
+    await tester.tap(find.text('Progress'));
+    await tester.pumpAndSettle();
+    expect(find.text('Overall Readiness'), findsOneWidget);
+    expect(find.text('Professional Education (ProfEd)'), findsOneWidget);
   });
 }

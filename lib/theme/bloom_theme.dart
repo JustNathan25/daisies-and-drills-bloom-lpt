@@ -1,0 +1,236 @@
+import 'package:material_ui/material_ui.dart';
+import 'package:google_fonts/google_fonts.dart';
+
+/// Official design tokens from Google Stitch:
+/// "Daisies & Drills: Bloom LPT - Design System"
+abstract final class BloomColors {
+  // Primary (Sunflower Yellow)
+  static const Color primary = Color(0xFFFFC815);
+  static const Color onPrimary = Color(0xFF251A00);
+  static const Color primaryContainer = Color(0xFFFFEFD0);
+  static const Color onPrimaryContainer = Color(0xFF3E2E00);
+
+  // Secondary (Logo Espresso)
+  static const Color secondary = Color(0xFF3A1D0C);
+  static const Color onSecondary = Color(0xFFFFFFFF);
+  static const Color secondaryContainer = Color(0xFFFFEDE6);
+  static const Color onSecondaryContainer = Color(0xFF2F1405);
+
+  // Warm Paper-White Surfaces
+  static const Color surface = Color(0xFFFEFCF7);
+  static const Color surfaceContainerLowest = Color(0xFFFFFFFF);
+  static const Color surfaceContainerLow = Color(0xFFF9F7F2);
+  static const Color surfaceContainer = Color(0xFFF2F1EC);
+  static const Color surfaceContainerHigh = Color(0xFFE4E2DD);
+
+  // Ink & Outlines
+  static const Color onSurface = Color(0xFF1B1C19);
+  static const Color onSurfaceVariant = Color(0xFF474744);
+  static const Color outline = Color(0xFF777773);
+  static const Color outlineVariant = Color(0xFFE4E2DD);
+
+  // Semantic Status
+  static const Color success = Color(0xFF2B5000);
+  static const Color onSuccess = Color(0xFFFFFFFF);
+  static const Color successContainer = Color(0xFFD1FFA2);
+  static const Color onSuccessContainer = Color(0xFF0E2000);
+
+  static const Color error = Color(0xFFBA1A1A);
+  static const Color onError = Color(0xFFFFFFFF);
+  static const Color errorContainer = Color(0xFFFFDAD6);
+  static const Color onErrorContainer = Color(0xFF410002);
+
+  // Ambient shadow (warm espresso tint at 4% opacity)
+  static const Color warmShadow = Color(0x0A3A1D0C);
+}
+
+abstract final class BloomSpacing {
+  static const double xs = 4;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 24;
+  static const double section = 32;
+  static const double pageMargin = 16;
+}
+
+abstract final class BloomRadius {
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
+  static const double xl = 20;
+  static const double full = 9999;
+}
+
+abstract final class BloomMotion {
+  static const Duration stateChange = Duration(milliseconds: 120);
+  static const Duration surfaceEnter = Duration(milliseconds: 250);
+  static const Curve surfaceCurve = Cubic(0.2, 0.0, 0.0, 1.0);
+}
+
+abstract final class BloomTypography {
+  static TextStyle displayLg({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 36,
+        fontWeight: FontWeight.w700,
+        height: 42 / 36,
+        letterSpacing: -0.5,
+        color: color ?? BloomColors.secondary,
+      );
+
+  static TextStyle displayLgMobile({Color? color}) =>
+      GoogleFonts.instrumentSans(
+        fontSize: 28,
+        fontWeight: FontWeight.w700,
+        height: 34 / 28,
+        letterSpacing: -0.25,
+        color: color ?? BloomColors.secondary,
+      );
+
+  static TextStyle headlineLg({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        height: 30 / 24,
+        letterSpacing: -0.25,
+        color: color ?? BloomColors.secondary,
+      );
+
+  static TextStyle headlineMd({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 20,
+        fontWeight: FontWeight.w600,
+        height: 26 / 20,
+        letterSpacing: -0.15,
+        color: color ?? BloomColors.onSurface,
+      );
+
+  static TextStyle titleLg({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 17,
+        fontWeight: FontWeight.w600,
+        height: 22 / 17,
+        color: color ?? BloomColors.onSurface,
+      );
+
+  static TextStyle titleMd({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: 20 / 15,
+        color: color ?? BloomColors.onSurface,
+      );
+
+  static TextStyle bodyLg({Color? color}) => GoogleFonts.alata(
+        fontSize: 16,
+        fontWeight: FontWeight.w400,
+        height: 24 / 16,
+        color: color ?? BloomColors.onSurface,
+      );
+
+  static TextStyle bodyMd({Color? color}) => GoogleFonts.alata(
+        fontSize: 14,
+        fontWeight: FontWeight.w400,
+        height: 20 / 14,
+        color: color ?? BloomColors.onSurfaceVariant,
+      );
+
+  static TextStyle labelLg({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        height: 18 / 14,
+        letterSpacing: 0.1,
+        color: color ?? BloomColors.onSurface,
+      );
+
+  static TextStyle labelMd({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 12,
+        fontWeight: FontWeight.w600,
+        height: 16 / 12,
+        letterSpacing: 0.2,
+        color: color ?? BloomColors.onSurfaceVariant,
+      );
+
+  static TextStyle labelSm({Color? color}) => GoogleFonts.instrumentSans(
+        fontSize: 11,
+        fontWeight: FontWeight.w500,
+        height: 14 / 11,
+        letterSpacing: 0.2,
+        color: color ?? BloomColors.onSurfaceVariant,
+      );
+
+  static TextStyle metricLg({Color? color}) => GoogleFonts.sourceCodePro(
+        fontSize: 24,
+        fontWeight: FontWeight.w700,
+        height: 28 / 24,
+        letterSpacing: -0.5,
+        color: color ?? BloomColors.secondary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+
+  static TextStyle metricMd({Color? color}) => GoogleFonts.sourceCodePro(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: 20 / 15,
+        color: color ?? BloomColors.secondary,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      );
+}
+
+ThemeData buildBloomTheme() {
+  const colorScheme = ColorScheme(
+    brightness: Brightness.light,
+    primary: BloomColors.primary,
+    onPrimary: BloomColors.onPrimary,
+    primaryContainer: BloomColors.primaryContainer,
+    onPrimaryContainer: BloomColors.onPrimaryContainer,
+    secondary: BloomColors.secondary,
+    onSecondary: BloomColors.onSecondary,
+    secondaryContainer: BloomColors.secondaryContainer,
+    onSecondaryContainer: BloomColors.onSecondaryContainer,
+    error: BloomColors.error,
+    onError: BloomColors.onError,
+    errorContainer: BloomColors.errorContainer,
+    onErrorContainer: BloomColors.onErrorContainer,
+    surface: BloomColors.surface,
+    onSurface: BloomColors.onSurface,
+    onSurfaceVariant: BloomColors.onSurfaceVariant,
+    outline: BloomColors.outline,
+    outlineVariant: BloomColors.outlineVariant,
+    surfaceContainerLowest: BloomColors.surfaceContainerLowest,
+    surfaceContainerLow: BloomColors.surfaceContainerLow,
+    surfaceContainer: BloomColors.surfaceContainer,
+    surfaceContainerHigh: BloomColors.surfaceContainerHigh,
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: BloomColors.surface,
+    cardColor: BloomColors.surfaceContainerLowest,
+    dividerColor: BloomColors.outlineVariant,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: BloomColors.surface,
+      foregroundColor: BloomColors.secondary,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: BloomColors.surfaceContainerLowest,
+      hintStyle: BloomTypography.bodyMd(color: BloomColors.outline),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: BloomSpacing.lg,
+        vertical: BloomSpacing.md,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+        borderSide: const BorderSide(color: BloomColors.outlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+        borderSide: const BorderSide(color: BloomColors.outlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+        borderSide: const BorderSide(color: BloomColors.secondary, width: 1.5),
+      ),
+    ),
+  );
+}
