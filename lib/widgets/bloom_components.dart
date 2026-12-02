@@ -261,6 +261,8 @@ class BloomTopHeader extends StatelessWidget {
                 child: Image.asset(
                   'assets/images/app_logo.jpg',
                   fit: BoxFit.cover,
+                  cacheWidth: 96,
+                  cacheHeight: 96,
                 ),
               ),
             ),

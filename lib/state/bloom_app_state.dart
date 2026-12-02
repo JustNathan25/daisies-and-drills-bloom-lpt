@@ -67,6 +67,17 @@ class BloomAppState extends ChangeNotifier {
   final List<LptQuestion> _remoteCmsQuestions = [];
   InProgressQuizDraft? _inProgressDraft;
 
+  // Memoized content lists (invalidated whenever notifyListeners() runs)
+  List<StudyModule>? _cachedModules;
+  List<LptQuestion>? _cachedAllQuestions;
+
+  @override
+  void notifyListeners() {
+    _cachedModules = null;
+    _cachedAllQuestions = null;
+    super.notifyListeners();
+  }
+
   // Accessibility & Comfort Preferences
   bool _isDarkMode = false;
   double _textScale = 1.0; // 0.9 = Small, 1.0 = Normal, 1.15 = Large
@@ -227,6 +238,8 @@ class BloomAppState extends ChangeNotifier {
   List<LptSubject> get activeSubjects => _level.activeSubjects;
 
   List<StudyModule> get modules {
+    final cached = _cachedModules;
+    if (cached != null) return cached;
     final active = activeSubjects.toSet();
     final filtered = LptContentBank.modules
         .where(
@@ -240,12 +253,15 @@ class BloomAppState extends ChangeNotifier {
             isSaved: _savedModuleIds.contains(m.id),
           ),
         )
-        .toList();
+        .toList(growable: false);
     // In limited preview mode, expose 3 sample modules so users can explore freely
-    return _isPreviewMode ? filtered.take(3).toList() : filtered;
+    return _cachedModules =
+        _isPreviewMode ? filtered.take(3).toList(growable: false) : filtered;
   }
 
   List<LptQuestion> get allQuestions {
+    final cached = _cachedAllQuestions;
+    if (cached != null) return cached;
     final active = activeSubjects.toSet();
     // Merge bundled offline bank with any published remote CMS questions (deduped by id)
     final merged = <String, LptQuestion>{
@@ -259,8 +275,9 @@ class BloomAppState extends ChangeNotifier {
               active.contains(q.subject) &&
               (q.majorTag == null || q.majorTag == _major),
         )
-        .toList();
-    return _isPreviewMode ? filtered.take(5).toList() : filtered;
+        .toList(growable: false);
+    return _cachedAllQuestions =
+        _isPreviewMode ? filtered.take(5).toList(growable: false) : filtered;
   }
 
   List<String> subCategoriesFor(LptSubject? subject) {

@@ -153,6 +153,15 @@ class BloomMainShell extends StatefulWidget {
 
 class _BloomMainShellState extends State<BloomMainShell> {
   int _tabIndex = 0;
+  // Lazy-instantiate tabs only once visited to minimize startup work on low-end phones.
+  final Set<int> _visitedTabs = {0};
+
+  void _selectTab(int index) {
+    setState(() {
+      _tabIndex = index;
+      _visitedTabs.add(index);
+    });
+  }
 
   void _openProfile() {
     Navigator.of(context).push(
@@ -161,7 +170,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
           appState: widget.appState,
           onReplaySplash: widget.onReplaySplash,
           onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
-          onOpenProgress: () => setState(() => _tabIndex = 3),
+          onOpenProgress: () => _selectTab(3),
           onOpenSavedQuestions: () {
             final saved = widget.appState.bookmarkedQuestions;
             if (saved.isNotEmpty) {
@@ -232,38 +241,55 @@ class _BloomMainShellState extends State<BloomMainShell> {
       listenable: widget.appState,
       builder: (context, _) {
         final screens = [
-          HomeDashboardScreen(
-            appState: widget.appState,
-            onNavigateTab: (index) => setState(() => _tabIndex = index),
-            onOpenProfile: _openProfile,
-            onStartQuiz: _launchQuiz,
-            onResumeDraft: _resumeDraft,
-            onCreateAccountFromPreview: () => widget.appState.exitPreviewMode(),
+          RepaintBoundary(
+            child: HomeDashboardScreen(
+              appState: widget.appState,
+              onNavigateTab: _selectTab,
+              onOpenProfile: _openProfile,
+              onStartQuiz: _launchQuiz,
+              onResumeDraft: _resumeDraft,
+              onCreateAccountFromPreview: () =>
+                  widget.appState.exitPreviewMode(),
+            ),
           ),
-          StudyMaterialsScreen(
-            appState: widget.appState,
-            onOpenProfile: _openProfile,
-            onStartQuiz: _launchQuiz,
-          ),
-          QuizHubScreen(
-            appState: widget.appState,
-            onOpenProfile: _openProfile,
-            onStartQuiz: _launchQuiz,
-          ),
-          MyProgressScreen(
-            appState: widget.appState,
-            onOpenProfile: _openProfile,
-            onDrillWeakestTopic: (subject) {
-              _launchQuiz(
-                quizKey: 'weak_${subject.name}',
-                title: '${subject.shortLabel} Focus Practice',
-                subtitle: subject.fullLabel,
-                questions: widget.appState.questionsForSubject(subject),
-                mode: QuizMode.practice,
-                subject: subject,
-              );
-            },
-          ),
+          _visitedTabs.contains(1)
+              ? RepaintBoundary(
+                  child: StudyMaterialsScreen(
+                    appState: widget.appState,
+                    onOpenProfile: _openProfile,
+                    onStartQuiz: _launchQuiz,
+                  ),
+                )
+              : const SizedBox.shrink(),
+          _visitedTabs.contains(2)
+              ? RepaintBoundary(
+                  child: QuizHubScreen(
+                    appState: widget.appState,
+                    onOpenProfile: _openProfile,
+                    onStartQuiz: _launchQuiz,
+                  ),
+                )
+              : const SizedBox.shrink(),
+          _visitedTabs.contains(3)
+              ? RepaintBoundary(
+                  child: MyProgressScreen(
+                    appState: widget.appState,
+                    onOpenProfile: _openProfile,
+                    onDrillWeakestTopic: (subject) {
+                      _launchQuiz(
+                        quizKey: 'weak_${subject.name}',
+                        title: '${subject.shortLabel} Focus Practice',
+                        subtitle: subject.fullLabel,
+                        questions: widget.appState.buildAdaptiveDrill(
+                          subject: subject,
+                        ),
+                        mode: QuizMode.practice,
+                        subject: subject,
+                      );
+                    },
+                  ),
+                )
+              : const SizedBox.shrink(),
         ];
 
         return Scaffold(
@@ -275,7 +301,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
           bottomNavigationBar: BloomBottomNavBar(
             currentIndex: _tabIndex,
             isFilipino: widget.appState.isFilipino,
-            onTap: (index) => setState(() => _tabIndex = index),
+            onTap: _selectTab,
           ),
         );
       },

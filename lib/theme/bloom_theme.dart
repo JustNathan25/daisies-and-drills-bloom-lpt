@@ -78,110 +78,130 @@ abstract final class BloomMotion {
 }
 
 abstract final class BloomTypography {
-  static TextStyle displayLg({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 36,
-        fontWeight: FontWeight.w700,
-        height: 42 / 36,
-        letterSpacing: -0.5,
-        color: color,
-      );
+  // Cached base GoogleFonts styles avoid repeated font-map allocations per frame
+  // on low-end devices.
+  static final TextStyle _displayLgBase = GoogleFonts.instrumentSans(
+    fontSize: 36,
+    fontWeight: FontWeight.w700,
+    height: 42 / 36,
+    letterSpacing: -0.5,
+  );
+  static final TextStyle _displayLgMobileBase = GoogleFonts.instrumentSans(
+    fontSize: 28,
+    fontWeight: FontWeight.w700,
+    height: 34 / 28,
+    letterSpacing: -0.25,
+  );
+  static final TextStyle _headlineLgBase = GoogleFonts.instrumentSans(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    height: 30 / 24,
+    letterSpacing: -0.25,
+  );
+  static final TextStyle _headlineMdBase = GoogleFonts.instrumentSans(
+    fontSize: 20,
+    fontWeight: FontWeight.w600,
+    height: 26 / 20,
+    letterSpacing: -0.15,
+  );
+  static final TextStyle _titleLgBase = GoogleFonts.instrumentSans(
+    fontSize: 17,
+    fontWeight: FontWeight.w600,
+    height: 22 / 17,
+  );
+  static final TextStyle _titleMdBase = GoogleFonts.instrumentSans(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 20 / 15,
+  );
+  static final TextStyle _bodyLgBase = GoogleFonts.alata(
+    fontSize: 16,
+    fontWeight: FontWeight.w400,
+    height: 24 / 16,
+  );
+  static final TextStyle _bodyMdBase = GoogleFonts.alata(
+    fontSize: 14,
+    fontWeight: FontWeight.w400,
+    height: 20 / 14,
+  );
+  static final TextStyle _labelLgBase = GoogleFonts.instrumentSans(
+    fontSize: 14,
+    fontWeight: FontWeight.w600,
+    height: 18 / 14,
+    letterSpacing: 0.1,
+  );
+  static final TextStyle _labelMdBase = GoogleFonts.instrumentSans(
+    fontSize: 12,
+    fontWeight: FontWeight.w600,
+    height: 16 / 12,
+    letterSpacing: 0.2,
+  );
+  static final TextStyle _labelSmBase = GoogleFonts.instrumentSans(
+    fontSize: 11,
+    fontWeight: FontWeight.w500,
+    height: 14 / 11,
+    letterSpacing: 0.2,
+  );
+  static final TextStyle _metricLgBase = GoogleFonts.sourceCodePro(
+    fontSize: 24,
+    fontWeight: FontWeight.w700,
+    height: 28 / 24,
+    letterSpacing: -0.5,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
+  static final TextStyle _metricMdBase = GoogleFonts.sourceCodePro(
+    fontSize: 15,
+    fontWeight: FontWeight.w600,
+    height: 20 / 15,
+    fontFeatures: const [FontFeature.tabularFigures()],
+  );
 
-  static TextStyle displayLgMobile({Color? color}) =>
-      GoogleFonts.instrumentSans(
-        fontSize: 28,
-        fontWeight: FontWeight.w700,
-        height: 34 / 28,
-        letterSpacing: -0.25,
-        color: color,
-      );
+  static TextStyle displayLg({Color? color}) =>
+      color == null ? _displayLgBase : _displayLgBase.copyWith(color: color);
 
-  static TextStyle headlineLg({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        height: 30 / 24,
-        letterSpacing: -0.25,
-        color: color,
-      );
+  static TextStyle displayLgMobile({Color? color}) => color == null
+      ? _displayLgMobileBase
+      : _displayLgMobileBase.copyWith(color: color);
 
-  static TextStyle headlineMd({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 20,
-        fontWeight: FontWeight.w600,
-        height: 26 / 20,
-        letterSpacing: -0.15,
-        color: color,
-      );
+  static TextStyle headlineLg({Color? color}) =>
+      color == null ? _headlineLgBase : _headlineLgBase.copyWith(color: color);
 
-  static TextStyle titleLg({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 17,
-        fontWeight: FontWeight.w600,
-        height: 22 / 17,
-        color: color,
-      );
+  static TextStyle headlineMd({Color? color}) =>
+      color == null ? _headlineMdBase : _headlineMdBase.copyWith(color: color);
 
-  static TextStyle titleMd({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        height: 20 / 15,
-        color: color,
-      );
+  static TextStyle titleLg({Color? color}) =>
+      color == null ? _titleLgBase : _titleLgBase.copyWith(color: color);
 
-  static TextStyle bodyLg({Color? color}) => GoogleFonts.alata(
-        fontSize: 16,
-        fontWeight: FontWeight.w400,
-        height: 24 / 16,
-        color: color,
-      );
+  static TextStyle titleMd({Color? color}) =>
+      color == null ? _titleMdBase : _titleMdBase.copyWith(color: color);
 
-  static TextStyle bodyMd({Color? color}) => GoogleFonts.alata(
-        fontSize: 14,
-        fontWeight: FontWeight.w400,
-        height: 20 / 14,
-        color: color,
-      );
+  static TextStyle bodyLg({Color? color}) =>
+      color == null ? _bodyLgBase : _bodyLgBase.copyWith(color: color);
 
-  static TextStyle labelLg({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 14,
-        fontWeight: FontWeight.w600,
-        height: 18 / 14,
-        letterSpacing: 0.1,
-        color: color,
-      );
+  static TextStyle bodyMd({Color? color}) =>
+      color == null ? _bodyMdBase : _bodyMdBase.copyWith(color: color);
 
-  static TextStyle labelMd({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 12,
-        fontWeight: FontWeight.w600,
-        height: 16 / 12,
-        letterSpacing: 0.2,
-        color: color,
-      );
+  static TextStyle labelLg({Color? color}) =>
+      color == null ? _labelLgBase : _labelLgBase.copyWith(color: color);
 
-  static TextStyle labelSm({Color? color}) => GoogleFonts.instrumentSans(
-        fontSize: 11,
-        fontWeight: FontWeight.w500,
-        height: 14 / 11,
-        letterSpacing: 0.2,
-        color: color,
-      );
+  static TextStyle labelMd({Color? color}) =>
+      color == null ? _labelMdBase : _labelMdBase.copyWith(color: color);
 
-  static TextStyle metricLg({Color? color}) => GoogleFonts.sourceCodePro(
-        fontSize: 24,
-        fontWeight: FontWeight.w700,
-        height: 28 / 24,
-        letterSpacing: -0.5,
-        color: color,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+  static TextStyle labelSm({Color? color}) =>
+      color == null ? _labelSmBase : _labelSmBase.copyWith(color: color);
 
-  static TextStyle metricMd({Color? color}) => GoogleFonts.sourceCodePro(
-        fontSize: 15,
-        fontWeight: FontWeight.w600,
-        height: 20 / 15,
-        color: color,
-        fontFeatures: const [FontFeature.tabularFigures()],
-      );
+  static TextStyle metricLg({Color? color}) =>
+      color == null ? _metricLgBase : _metricLgBase.copyWith(color: color);
+
+  static TextStyle metricMd({Color? color}) =>
+      color == null ? _metricMdBase : _metricMdBase.copyWith(color: color);
 }
 
+ThemeData? _cachedLightTheme;
+ThemeData? _cachedDarkTheme;
+
 ThemeData buildBloomTheme() {
+  if (_cachedLightTheme != null) return _cachedLightTheme!;
   const colorScheme = ColorScheme(
     brightness: Brightness.light,
     primary: BloomColors.primary,
@@ -207,7 +227,7 @@ ThemeData buildBloomTheme() {
     surfaceContainerHigh: BloomColors.surfaceContainerHigh,
   );
 
-  return ThemeData(
+  return _cachedLightTheme = ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: BloomColors.surface,
@@ -245,6 +265,7 @@ ThemeData buildBloomTheme() {
 }
 
 ThemeData buildBloomDarkTheme() {
+  if (_cachedDarkTheme != null) return _cachedDarkTheme!;
   const colorScheme = ColorScheme(
     brightness: Brightness.dark,
     primary: BloomColors.primary,
@@ -270,7 +291,7 @@ ThemeData buildBloomDarkTheme() {
     surfaceContainerHigh: Color(0xFF3E362E),
   );
 
-  return ThemeData(
+  return _cachedDarkTheme = ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: BloomColors.darkSurface,

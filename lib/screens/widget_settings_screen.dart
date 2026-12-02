@@ -376,6 +376,8 @@ class _StitchWidgetLivePreview extends StatelessWidget {
                   child: Image.asset(
                     'assets/images/app_logo.jpg',
                     fit: BoxFit.cover,
+                    cacheWidth: 84,
+                    cacheHeight: 84,
                   ),
                 ),
               ),
