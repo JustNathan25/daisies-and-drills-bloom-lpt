@@ -38,3 +38,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **GenEd (5 Subject Areas):** *English*, *Filipino*, *Mathematics*, *Science*, and *Social Sciences & Ethics*.
   - **Secondary Area of Specialization (All 9 Majors):** Dedicated reviewers and board quizzes for *English*, *Filipino*, *Mathematics*, *Biological Science*, *Physical Science*, *Social Studies*, *Values Education*, *MAPEH*, and *TLE / TVTEd* — automatically filtered to the user's chosen major.
   - Added **Drill by PRC Subject Area (TOS)** chips in `QuizHubScreen` and **Drill This Subject Area** button inside every reviewer reader in `StudyMaterialsScreen`.
+- Added comprehensive app summary documentation (`docs/APP_SUMMARY.md`) linked from `README.md`.

@@ -29,6 +29,7 @@ Daisies&Drills/
 
 ## Documentation
 
+- [Complete App Summary](docs/APP_SUMMARY.md)
 - [Product Requirements (PRD)](docs/PRD.md)
 - [Architecture & Tech Stack](docs/ARCHITECTURE.md)
 - [Design System & Branding](docs/DESIGN_SYSTEM.md)
