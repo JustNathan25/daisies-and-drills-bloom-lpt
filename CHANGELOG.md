@@ -61,3 +61,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Exact Stitch 5-step survey UI with thin progress bar, Skip/Back navigation, selectable cards, and **Study Plan Ready** summary card before entering Home Dashboard.
   - Combines the 3 core Stitch questions (**Course**, **Priority LPT Exam Area**, **Daily Pace**) with 2 algorithm-driving questions (**Preferred Study Style** and **Current LET Confidence**).
   - Survey answers actively drive the user's PRC track, weekly drill goal, recommended session length & mode, `What should I study today?` recommendations, adaptive question difficulty ordering, and spaced-repetition intervals.
+  - Applied Supabase migration `bloom_lpt_account_survey` (`survey_completed` + 5 survey columns on `public.user_profiles`, backfilled `true` for all existing accounts) and per-account `accountUserId` state isolation so the survey **only triggers for newly created accounts and runs strictly once per account**.

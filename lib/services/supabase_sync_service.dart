@@ -51,6 +51,8 @@ class SupabaseSyncService {
 
   bool get isSignedIn => currentUser != null;
 
+  String? get userId => currentUser?.id;
+
   String? get userEmail => currentUser?.email;
 
   Stream<AuthState>? get authStateChanges => _client?.auth.onAuthStateChange;
@@ -207,6 +209,12 @@ class SupabaseSyncService {
     required String? lastStudyDateYmd,
     required List<String> studyDates,
     required int drillsCompleted,
+    required bool surveyCompleted,
+    required String educationCourse,
+    required String priorityFocus,
+    required int dailyQuestionGoal,
+    required String studyStyle,
+    required String confidenceLevel,
   }) async {
     final client = _client;
     final user = currentUser;
@@ -228,6 +236,12 @@ class SupabaseSyncService {
       'last_study_date': lastStudyDateYmd,
       'study_dates': studyDates,
       'drills_completed': drillsCompleted,
+      'survey_completed': surveyCompleted,
+      'education_course': educationCourse,
+      'priority_focus': priorityFocus,
+      'daily_question_goal': dailyQuestionGoal,
+      'study_style': studyStyle,
+      'confidence_level': confidenceLevel,
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
   }

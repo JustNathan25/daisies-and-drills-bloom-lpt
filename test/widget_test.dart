@@ -1,8 +1,10 @@
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
 import 'package:bloom_lpt/screens/profile_screen.dart';
+import 'package:bloom_lpt/services/supabase_sync_service.dart';
 import 'package:bloom_lpt/state/bloom_app_state.dart';
 import 'package:bloom_lpt/theme/bloom_theme.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:material_ui/material_ui.dart';
@@ -352,4 +354,181 @@ void main() {
     expect(openedProgress, isTrue);
     expect(openedSaved, isFalse);
   });
+
+  test('8. Survey triggers ONLY for new accounts and runs once per account',
+      () async {
+    final fakeSync = _FakeSupabaseSyncService();
+    final state = BloomAppState(syncService: fakeSync);
+    await state.loadFromStorage();
+
+    // Case A: Existing account (survey_completed: true in Supabase) signs in
+    fakeSync.seedExistingAccount(
+      userId: 'user_existing',
+      email: 'existing@lpt.ph',
+      surveyCompleted: true,
+    );
+    await state.signInWithEmail(
+      email: 'existing@lpt.ph',
+      password: 'password123',
+    );
+    expect(state.onboardingCompleted, isTrue);
+
+    // Log out
+    await state.signOut();
+    expect(state.onboardingCompleted, isFalse);
+
+    // Case B: Brand-new account #1 signs up -> MUST see survey
+    await state.signUpWithEmail(
+      email: 'new1@lpt.ph',
+      password: 'password123',
+    );
+    expect(state.onboardingCompleted, isFalse);
+
+    // Complete survey -> persisted locally & synced with survey_completed = true
+    await state.completeOnboarding(
+      level: LptLevel.elementary,
+      major: 'Generalist',
+      educationCourse: 'BEED',
+      priorityFocus: 'profEd',
+      dailyQuestionGoal: 30,
+      studyStyle: 'timed',
+      confidenceLevel: 'boardReady',
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(state.onboardingCompleted, isTrue);
+
+    // Log out & sign back in as account #1 -> MUST NOT see survey again
+    await state.signOut();
+    await state.signInWithEmail(
+      email: 'new1@lpt.ph',
+      password: 'password123',
+    );
+    expect(state.onboardingCompleted, isTrue);
+    expect(state.educationCourse, 'BEED');
+    expect(state.dailyQuestionGoal, 30);
+
+    // Case C: Brand-new account #2 signs up on same device -> MUST see survey once
+    await state.signOut();
+    await state.signUpWithEmail(
+      email: 'new2@lpt.ph',
+      password: 'password123',
+    );
+    expect(state.onboardingCompleted, isFalse);
+  });
+}
+
+class _FakeSupabaseSyncService extends SupabaseSyncService {
+  String? _uid;
+  String? _email;
+  final Map<String, Map<String, dynamic>> _profilesByUid = {};
+  final Map<String, String> _uidByEmail = {};
+
+  void seedExistingAccount({
+    required String userId,
+    required String email,
+    required bool surveyCompleted,
+  }) {
+    _uidByEmail[email] = userId;
+    _profilesByUid[userId] = {
+      'user_id': userId,
+      'learner_name': 'Existing Guro',
+      'lpt_level': 'secondary',
+      'major': 'English',
+      'survey_completed': surveyCompleted,
+      'education_course': 'BSED',
+      'priority_focus': 'balanced',
+      'daily_question_goal': 15,
+      'study_style': 'mixed',
+      'confidence_level': 'refreshing',
+    };
+  }
+
+  @override
+  bool get isSignedIn => _uid != null;
+
+  @override
+  String? get userId => _uid;
+
+  @override
+  String? get userEmail => _email;
+
+  @override
+  Future<AuthResponse> signUp({
+    required String email,
+    required String password,
+  }) async {
+    final uid = _uidByEmail.putIfAbsent(email, () => 'uid_${_uidByEmail.length + 1}');
+    _uid = uid;
+    _email = email;
+    return AuthResponse(
+      session: Session(
+        accessToken: 'fake_token',
+        tokenType: 'bearer',
+        user: User(
+          id: uid,
+          appMetadata: const {},
+          userMetadata: const {},
+          aud: 'authenticated',
+          createdAt: DateTime.now().toIso8601String(),
+          email: email,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Future<AuthResponse> signIn({
+    required String email,
+    required String password,
+  }) async {
+    final uid = _uidByEmail[email] ?? 'uid_unknown';
+    _uid = uid;
+    _email = email;
+    return AuthResponse();
+  }
+
+  @override
+  Future<void> signOut() async {
+    _uid = null;
+    _email = null;
+  }
+
+  @override
+  Future<CloudUserSnapshot?> pullCloudState() async {
+    if (_uid == null) return null;
+    return CloudUserSnapshot(profile: _profilesByUid[_uid]);
+  }
+
+  @override
+  Future<void> upsertProfile({
+    required String learnerName,
+    required LptLevel level,
+    required String major,
+    required DateTime? targetExamDate,
+    required int streakDays,
+    required int bestStreakDays,
+    required String? lastStudyDateYmd,
+    required List<String> studyDates,
+    required int drillsCompleted,
+    required bool surveyCompleted,
+    required String educationCourse,
+    required String priorityFocus,
+    required int dailyQuestionGoal,
+    required String studyStyle,
+    required String confidenceLevel,
+  }) async {
+    if (_uid == null) return;
+    _profilesByUid[_uid!] = {
+      'user_id': _uid,
+      'learner_name': learnerName,
+      'lpt_level': level.name,
+      'major': major,
+      'survey_completed': surveyCompleted,
+      'education_course': educationCourse,
+      'priority_focus': priorityFocus,
+      'daily_question_goal': dailyQuestionGoal,
+      'study_style': studyStyle,
+      'confidence_level': confidenceLevel,
+    };
+  }
 }

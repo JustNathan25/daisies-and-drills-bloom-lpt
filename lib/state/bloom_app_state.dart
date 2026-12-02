@@ -24,6 +24,7 @@ class BloomAppState extends ChangeNotifier {
 
   bool _isLoaded = false;
   bool _onboardingCompleted = false;
+  String? _accountUserId;
   bool _isPreviewMode = false;
   bool _isSyncing = false;
   bool _hasPendingSync = false;
@@ -588,6 +589,7 @@ class BloomAppState extends ChangeNotifier {
       if (raw != null && raw.isNotEmpty) {
         final map = jsonDecode(raw) as Map<String, dynamic>;
         _onboardingCompleted = map['onboardingCompleted'] as bool? ?? false;
+        _accountUserId = map['accountUserId'] as String?;
         _learnerName = map['learnerName'] as String? ?? '';
         final levelName = map['level'] as String?;
         _level = LptLevel.values.firstWhere(
@@ -710,6 +712,35 @@ class BloomAppState extends ChangeNotifier {
     }
   }
 
+  void _clearAccountLocalState() {
+    _onboardingCompleted = false;
+    _learnerName = '';
+    _level = LptLevel.secondary;
+    _major = 'English';
+    _targetExamDate = null;
+    _educationCourse = 'BSED';
+    _priorityFocus = 'balanced';
+    _dailyQuestionGoal = 15;
+    _studyStyle = 'mixed';
+    _confidenceLevel = 'refreshing';
+    _streakDays = 0;
+    _bestStreakDays = 0;
+    _lastStudyDateYmd = null;
+    _studyDatesYmd.clear();
+    _drillsCompleted = 0;
+    _hasPendingSync = false;
+    _moduleProgress.clear();
+    _savedModuleIds.clear();
+    _bookmarkedIds.clear();
+    _incorrectIds.clear();
+    _nextReviewAtIso.clear();
+    _sessions.clear();
+    _attemptStats.clear();
+    _subjectCorrect.clear();
+    _subjectAttempted.clear();
+    _inProgressDraft = null;
+  }
+
   Future<bool> signUpWithEmail({
     required String email,
     required String password,
@@ -717,6 +748,9 @@ class BloomAppState extends ChangeNotifier {
     final res = await _sync.signUp(email: email, password: password);
     if (res.session != null) {
       _isPreviewMode = false;
+      _clearAccountLocalState();
+      _accountUserId = _sync.userId;
+      await _saveToStorage();
       await syncWithCloud();
       notifyListeners();
       return false;
@@ -730,6 +764,9 @@ class BloomAppState extends ChangeNotifier {
   }) async {
     await _sync.verifySignupOtp(email: email, token: code);
     _isPreviewMode = false;
+    _clearAccountLocalState();
+    _accountUserId = _sync.userId;
+    await _saveToStorage();
     await syncWithCloud();
     notifyListeners();
   }
@@ -752,6 +789,11 @@ class BloomAppState extends ChangeNotifier {
   }) async {
     await _sync.signIn(email: email, password: password);
     _isPreviewMode = false;
+    final uid = _sync.userId;
+    if (uid != null && uid != _accountUserId) {
+      _clearAccountLocalState();
+      _accountUserId = uid;
+    }
     await syncWithCloud();
     notifyListeners();
   }
@@ -759,25 +801,8 @@ class BloomAppState extends ChangeNotifier {
   Future<void> signOut() async {
     await _sync.signOut();
     _isPreviewMode = false;
-    _onboardingCompleted = false;
-    _learnerName = '';
-    _targetExamDate = null;
-    _streakDays = 0;
-    _bestStreakDays = 0;
-    _lastStudyDateYmd = null;
-    _studyDatesYmd.clear();
-    _drillsCompleted = 0;
-    _hasPendingSync = false;
-    _moduleProgress.clear();
-    _savedModuleIds.clear();
-    _bookmarkedIds.clear();
-    _incorrectIds.clear();
-    _nextReviewAtIso.clear();
-    _sessions.clear();
-    _attemptStats.clear();
-    _subjectCorrect.clear();
-    _subjectAttempted.clear();
-    _inProgressDraft = null;
+    _accountUserId = null;
+    _clearAccountLocalState();
     await _saveToStorage();
     notifyListeners();
   }
@@ -791,6 +816,12 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
 
     try {
+      final uid = _sync.userId;
+      if (uid != null && _accountUserId != null && uid != _accountUserId) {
+        _clearAccountLocalState();
+      }
+      if (uid != null) _accountUserId = uid;
+
       // First push any pending offline local changes so nothing is lost
       if (_hasPendingSync && _onboardingCompleted) {
         await _pushFullStateToCloud();
@@ -831,8 +862,28 @@ class BloomAppState extends ChangeNotifier {
             final cloudDrills =
                 (profile['drills_completed'] as num?)?.toInt() ?? 0;
             if (cloudDrills > _drillsCompleted) _drillsCompleted = cloudDrills;
-            _onboardingCompleted = true;
+            _educationCourse =
+                profile['education_course'] as String? ?? _educationCourse;
+            _priorityFocus =
+                profile['priority_focus'] as String? ?? _priorityFocus;
+            _dailyQuestionGoal =
+                (profile['daily_question_goal'] as num?)?.toInt() ??
+                    _dailyQuestionGoal;
+            _studyStyle = profile['study_style'] as String? ?? _studyStyle;
+            _confidenceLevel =
+                profile['confidence_level'] as String? ?? _confidenceLevel;
+            // Only mark survey done if this account has survey_completed = true in Supabase
+            // (all legacy pre-survey accounts were backfilled to true).
+            final cloudSurveyDone = profile['survey_completed'] as bool?;
+            if (cloudSurveyDone != null) {
+              _onboardingCompleted = cloudSurveyDone || _onboardingCompleted;
+            } else {
+              _onboardingCompleted = true;
+            }
             reconcileStreakForToday();
+          } else {
+            // Returning account with existing sessions/progress but no profile row yet
+            _onboardingCompleted = true;
           }
 
           // Deduplicate sessions by client_session_id
@@ -928,6 +979,12 @@ class BloomAppState extends ChangeNotifier {
       lastStudyDateYmd: _lastStudyDateYmd,
       studyDates: _studyDatesYmd.toList()..sort(),
       drillsCompleted: _drillsCompleted,
+      surveyCompleted: _onboardingCompleted,
+      educationCourse: _educationCourse,
+      priorityFocus: _priorityFocus,
+      dailyQuestionGoal: _dailyQuestionGoal,
+      studyStyle: _studyStyle,
+      confidenceLevel: _confidenceLevel,
     );
     for (final s in _sessions.take(25)) {
       await _sync.upsertSession(s);
@@ -949,6 +1006,7 @@ class BloomAppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final payload = {
         'onboardingCompleted': _onboardingCompleted,
+        'accountUserId': _accountUserId,
         'learnerName': _learnerName,
         'level': _level.name,
         'major': _major,
@@ -1032,6 +1090,12 @@ class BloomAppState extends ChangeNotifier {
             lastStudyDateYmd: _lastStudyDateYmd,
             studyDates: _studyDatesYmd.toList()..sort(),
             drillsCompleted: _drillsCompleted,
+            surveyCompleted: _onboardingCompleted,
+            educationCourse: _educationCourse,
+            priorityFocus: _priorityFocus,
+            dailyQuestionGoal: _dailyQuestionGoal,
+            studyStyle: _studyStyle,
+            confidenceLevel: _confidenceLevel,
           )
           .catchError((_) {
         _hasPendingSync = true;
@@ -1063,6 +1127,7 @@ class BloomAppState extends ChangeNotifier {
     if (studyStyle != null) _studyStyle = studyStyle;
     if (confidenceLevel != null) _confidenceLevel = confidenceLevel;
     _onboardingCompleted = true;
+    _accountUserId = _sync.userId ?? _accountUserId;
     notifyListeners();
     await _saveToStorage();
     _syncProfileInBackground();
