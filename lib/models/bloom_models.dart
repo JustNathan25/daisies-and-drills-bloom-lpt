@@ -59,22 +59,28 @@ class LptQuestion {
   const LptQuestion({
     required this.id,
     required this.subject,
+    required this.subCategory,
     required this.topic,
     required this.bloomLevel,
     required this.prompt,
     required this.choices,
     required this.correctIndex,
     required this.rationale,
+    this.majorTag,
   });
 
   final String id;
   final LptSubject subject;
+  /// PRC TOS subject area or cluster (e.g. "Assessment of Learning", "Filipino", "English Major").
+  final String subCategory;
   final String topic;
   final BloomLevel bloomLevel;
   final String prompt;
   final List<String> choices; // 4 choices: A, B, C, D
   final int correctIndex;
   final String rationale;
+  /// Non-null when this question belongs to a specific Secondary Area of Specialization.
+  final String? majorTag;
 
   String get correctChoiceText => choices[correctIndex];
 }
@@ -83,6 +89,7 @@ class StudyModule {
   const StudyModule({
     required this.id,
     required this.subject,
+    required this.subCategory,
     required this.moduleLabel,
     required this.title,
     required this.summary,
@@ -90,12 +97,14 @@ class StudyModule {
     required this.readMinutes,
     required this.iconName,
     required this.keyPoints,
+    this.majorTag,
     this.progress = 0.0,
     this.isSaved = false,
   });
 
   final String id;
   final LptSubject subject;
+  final String subCategory;
   final String moduleLabel;
   final String title;
   final String summary;
@@ -103,6 +112,7 @@ class StudyModule {
   final int readMinutes;
   final String iconName;
   final List<String> keyPoints;
+  final String? majorTag;
   final double progress; // 0.0 to 1.0
   final bool isSaved;
 
@@ -122,6 +132,7 @@ class StudyModule {
     return StudyModule(
       id: id,
       subject: subject,
+      subCategory: subCategory,
       moduleLabel: moduleLabel,
       title: title,
       summary: summary,
@@ -129,6 +140,7 @@ class StudyModule {
       readMinutes: readMinutes,
       iconName: iconName,
       keyPoints: keyPoints,
+      majorTag: majorTag,
       progress: progress ?? this.progress,
       isSaved: isSaved ?? this.isSaved,
     );

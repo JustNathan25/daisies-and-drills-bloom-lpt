@@ -135,7 +135,11 @@ class BloomAppState extends ChangeNotifier {
   List<StudyModule> get modules {
     final active = activeSubjects.toSet();
     return LptContentBank.modules
-        .where((m) => active.contains(m.subject))
+        .where(
+          (m) =>
+              active.contains(m.subject) &&
+              (m.majorTag == null || m.majorTag == _major),
+        )
         .map(
           (m) => m.copyWith(
             progress: _moduleProgress[m.id] ?? 0.0,
@@ -148,8 +152,29 @@ class BloomAppState extends ChangeNotifier {
   List<LptQuestion> get allQuestions {
     final active = activeSubjects.toSet();
     return LptContentBank.questions
-        .where((q) => active.contains(q.subject))
+        .where(
+          (q) =>
+              active.contains(q.subject) &&
+              (q.majorTag == null || q.majorTag == _major),
+        )
         .toList();
+  }
+
+  /// Distinct PRC TOS subject areas / clusters for a given exam component.
+  List<String> subCategoriesFor(LptSubject? subject) {
+    final pool = subject == null ? allQuestions : questionsForSubject(subject);
+    final seen = <String>{};
+    final result = <String>[];
+    for (final q in pool) {
+      if (seen.add(q.subCategory)) {
+        result.add(q.subCategory);
+      }
+    }
+    return result;
+  }
+
+  List<LptQuestion> questionsForSubCategory(String subCategory) {
+    return allQuestions.where((q) => q.subCategory == subCategory).toList();
   }
 
   List<QuizSessionRecord> get recentSessions => List.unmodifiable(_sessions);

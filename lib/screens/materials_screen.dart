@@ -9,9 +9,17 @@ class StudyMaterialsScreen extends StatefulWidget {
   const StudyMaterialsScreen({
     super.key,
     required this.appState,
+    this.onStartDrill,
   });
 
   final BloomAppState appState;
+  final void Function({
+    required String title,
+    required String subtitle,
+    required List<LptQuestion> questions,
+    LptSubject? subject,
+    bool isTimedExam,
+  })? onStartDrill;
 
   @override
   State<StudyMaterialsScreen> createState() => _StudyMaterialsScreenState();
@@ -169,6 +177,26 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                       Navigator.pop(sheetContext);
                     },
                   ),
+                  if (widget.onStartDrill != null) ...[
+                    const SizedBox(height: BloomSpacing.md),
+                    BloomSecondaryButton(
+                      label: 'Drill ${module.subCategory}',
+                      icon: Icons.quiz_outlined,
+                      onPressed: () {
+                        final topicQs = widget.appState
+                            .questionsForSubCategory(module.subCategory);
+                        Navigator.pop(sheetContext);
+                        if (topicQs.isNotEmpty) {
+                          widget.onStartDrill!(
+                            title: '${module.subCategory} Drill',
+                            subtitle: module.moduleLabel,
+                            questions: topicQs,
+                            subject: module.subject,
+                          );
+                        }
+                      },
+                    ),
+                  ],
                 ],
               ),
             );
@@ -373,7 +401,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${module.subject.shortLabel} • ${module.pages} pages • ${module.statusLabel}',
+                              '${module.moduleLabel} • ${module.pages} pages • ${module.statusLabel}',
                               style: BloomTypography.bodyMd()
                                   .copyWith(fontSize: 13),
                             ),

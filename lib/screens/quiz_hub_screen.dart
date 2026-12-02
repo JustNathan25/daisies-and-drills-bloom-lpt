@@ -197,11 +197,14 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
               final mastery = appState.masteryFor(subject);
               final weightPct =
                   (appState.level.weightFor(subject) * 100).round();
+              final displayTitle = subject == LptSubject.specialization
+                  ? 'Major: ${appState.major}'
+                  : subject.fullLabel;
               return Padding(
                 padding: const EdgeInsets.only(bottom: BloomSpacing.md),
                 child: BloomCard(
                   onTap: () => widget.onStartDrill(
-                    title: '${subject.shortLabel} Practice Quiz',
+                    title: '$displayTitle Quiz',
                     subtitle: subject.shortLabel,
                     questions: _pickQuestions(qs, shuffle: false),
                     subject: subject,
@@ -227,7 +230,7 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              subject.fullLabel,
+                              displayTitle,
                               style: BloomTypography.titleMd(),
                             ),
                             const SizedBox(height: 2),
@@ -248,6 +251,75 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                 ),
               );
             }),
+
+            const SizedBox(height: BloomSpacing.lg),
+            Text(
+              'Drill by PRC Subject Area (TOS)',
+              style: BloomTypography.headlineMd(),
+            ),
+            const SizedBox(height: BloomSpacing.xs),
+            Text(
+              'Focus on specific ProfEd clusters, GenEd subjects, or your Secondary major.',
+              style: BloomTypography.bodyMd(),
+            ),
+            const SizedBox(height: BloomSpacing.md),
+
+            Wrap(
+              spacing: BloomSpacing.sm,
+              runSpacing: BloomSpacing.sm,
+              children: appState.subCategoriesFor(null).map((subCat) {
+                final topicQs = appState.questionsForSubCategory(subCat);
+                return InkWell(
+                  borderRadius: BorderRadius.circular(BloomRadius.md),
+                  onTap: () => widget.onStartDrill(
+                    title: '$subCat Drill',
+                    subtitle: 'PRC TOS Competency Focus',
+                    questions: topicQs,
+                    subject: topicQs.first.subject,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: BloomColors.surfaceContainerLowest,
+                      borderRadius: BorderRadius.circular(BloomRadius.md),
+                      border: Border.all(color: BloomColors.outlineVariant),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          subCat,
+                          style: BloomTypography.labelMd(
+                            color: BloomColors.secondary,
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: BloomColors.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Text(
+                            '${topicQs.length}',
+                            style: BloomTypography.metricMd(
+                              color: BloomColors.onPrimaryContainer,
+                            ).copyWith(fontSize: 11),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
 
             const SizedBox(height: BloomSpacing.lg),
             Text('Full Simulation', style: BloomTypography.headlineMd()),

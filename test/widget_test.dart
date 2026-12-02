@@ -109,7 +109,7 @@ void main() {
 
     await tester.tap(find.text('GenEd'));
     await tester.pumpAndSettle();
-    expect(find.text('4 shown'), findsOneWidget);
+    expect(find.text('5 shown'), findsOneWidget);
 
     await tester.ensureVisible(find.text('Purposive Communication & Literature'));
     await tester.tap(find.text('Purposive Communication & Literature'));
@@ -142,42 +142,45 @@ void main() {
 
       await tester.tap(find.text('Quiz'));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(find.text('Area of Specialization (Major)'));
-      await tester.tap(find.text('Area of Specialization (Major)'));
+      expect(find.text('Drill by PRC Subject Area (TOS)'), findsOneWidget);
+      await tester.ensureVisible(find.text('Major: English'));
+      await tester.tap(find.text('Major: English'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Question 1 of 8'), findsOneWidget);
+      expect(find.text('Question 1 of 3'), findsOneWidget);
       expect(find.text('Instant: ON'), findsOneWidget);
 
       await tester.tap(find.byIcon(Icons.bookmark_border));
       await tester.pumpAndSettle();
       expect(find.byIcon(Icons.bookmark), findsOneWidget);
 
-      // Select B on Question 1 -> Instant Rationale should appear!
+      // Q1 correct is B -> Instant Rationale appears
       await tester.tap(find.text('B'));
       await tester.pumpAndSettle();
       expect(find.text('Correct! Rationale'), findsOneWidget);
 
-      // Advance to Question 2, verify Previous button works
+      // Advance to Q2, verify Previous button & Question Navigator
       await tester.tap(find.text('Next Question'));
       await tester.pumpAndSettle();
-      expect(find.text('Question 2 of 8'), findsOneWidget);
+      expect(find.text('Question 2 of 3'), findsOneWidget);
       expect(find.text('Previous'), findsOneWidget);
 
-      // Open Question Navigator and jump to Question 2
       await tester.tap(find.byIcon(Icons.grid_view_rounded));
       await tester.pumpAndSettle();
       expect(find.text('Question Navigator'), findsOneWidget);
       await tester.tap(find.text('2'));
       await tester.pumpAndSettle();
 
-      // Finish remaining questions 2..8
-      for (var i = 1; i < 8; i++) {
-        await tester.tap(find.text('B'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text(i == 7 ? 'Finish Drill' : 'Next Question'));
-        await tester.pumpAndSettle();
-      }
+      // Q2 correct is A, Q3 correct is C
+      await tester.tap(find.text('A'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Next Question'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('C'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Finish Drill'));
+      await tester.pumpAndSettle();
 
       expect(find.text('Quiz Result'), findsOneWidget);
       expect(find.text('Great Job, Future Teacher!'), findsOneWidget);
@@ -207,14 +210,16 @@ void main() {
 
     await tester.tap(find.text('Quiz'));
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.text('Area of Specialization (Major)'));
-    await tester.tap(find.text('Area of Specialization (Major)'));
+    await tester.ensureVisible(find.text('Major: English'));
+    await tester.tap(find.text('Major: English'));
     await tester.pumpAndSettle();
 
-    for (var i = 0; i < 8; i++) {
-      await tester.tap(find.text('A'));
+    // Answer D on all 3 -> 0% (below 50% PRC floor)
+    for (var i = 0; i < 3; i++) {
+      await tester.ensureVisible(find.text('D'));
+      await tester.tap(find.text('D'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(i == 7 ? 'Finish Drill' : 'Next Question'));
+      await tester.tap(find.text(i == 2 ? 'Finish Drill' : 'Next Question'));
       await tester.pumpAndSettle();
     }
 
@@ -225,10 +230,11 @@ void main() {
     await tester.tap(find.text('Retake Quiz (2 left)'));
     await tester.pumpAndSettle();
 
-    for (var i = 0; i < 8; i++) {
-      await tester.tap(find.text('B'));
+    const correctLetters = ['B', 'A', 'C'];
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text(correctLetters[i]));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(i == 7 ? 'Finish Drill' : 'Next Question'));
+      await tester.tap(find.text(i == 2 ? 'Finish Drill' : 'Next Question'));
       await tester.pumpAndSettle();
     }
 

@@ -164,7 +164,10 @@ class _BloomMainShellState extends State<BloomMainShell> {
             onNavigateTab: (index) => setState(() => _tabIndex = index),
             onStartDrill: _launchDrill,
           ),
-          StudyMaterialsScreen(appState: widget.appState),
+          StudyMaterialsScreen(
+            appState: widget.appState,
+            onStartDrill: _launchDrill,
+          ),
           QuizHubScreen(
             appState: widget.appState,
             onStartDrill: _launchDrill,
