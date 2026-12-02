@@ -33,9 +33,9 @@ enum LptLevel {
 }
 
 enum LptSubject {
-  profEd('ProfEd', 'Professional Education (ProfEd)'),
-  genEd('GenEd', 'General Education (GenEd)'),
-  specialization('Specialization', 'Area of Specialization (Major)');
+  profEd('ProfEd', 'Professional Education'),
+  genEd('GenEd', 'General Education'),
+  specialization('Specialization', 'Area of Specialization');
 
   const LptSubject(this.shortLabel, this.fullLabel);
   final String shortLabel;
@@ -53,6 +53,45 @@ enum BloomLevel {
 
   const BloomLevel(this.label);
   final String label;
+
+  QuestionDifficulty get defaultDifficulty => switch (this) {
+        BloomLevel.remember || BloomLevel.understand => QuestionDifficulty.easy,
+        BloomLevel.apply => QuestionDifficulty.moderate,
+        BloomLevel.analyze ||
+        BloomLevel.evaluate ||
+        BloomLevel.create =>
+          QuestionDifficulty.difficult,
+      };
+}
+
+enum QuestionDifficulty {
+  easy('Easy'),
+  moderate('Moderate'),
+  difficult('Difficult');
+
+  const QuestionDifficulty(this.label);
+  final String label;
+}
+
+enum QuestionReviewStatus {
+  draft('Draft'),
+  inReview('In Review'),
+  published('Published'),
+  archived('Archived');
+
+  const QuestionReviewStatus(this.label);
+  final String label;
+}
+
+enum QuizMode {
+  practice('Practice Mode'),
+  timedDrill('Timed Drill'),
+  mockExam('Mock Examination');
+
+  const QuizMode(this.label);
+  final String label;
+
+  bool get isTimed => this == QuizMode.timedDrill || this == QuizMode.mockExam;
 }
 
 class LptQuestion {
@@ -67,11 +106,14 @@ class LptQuestion {
     required this.correctIndex,
     required this.rationale,
     this.majorTag,
+    this.difficultyOverride,
+    this.tosCompetencyOverride,
+    this.source = 'Daisies&Drills Editorial Bank (PRC Enhanced TOS)',
+    this.reviewStatus = QuestionReviewStatus.published,
   });
 
   final String id;
   final LptSubject subject;
-  /// PRC TOS subject area or cluster (e.g. "Assessment of Learning", "Filipino", "English Major").
   final String subCategory;
   final String topic;
   final BloomLevel bloomLevel;
@@ -79,10 +121,63 @@ class LptQuestion {
   final List<String> choices; // 4 choices: A, B, C, D
   final int correctIndex;
   final String rationale;
-  /// Non-null when this question belongs to a specific Secondary Area of Specialization.
   final String? majorTag;
+  final QuestionDifficulty? difficultyOverride;
+  final String? tosCompetencyOverride;
+  final String source;
+  final QuestionReviewStatus reviewStatus;
+
+  QuestionDifficulty get difficulty =>
+      difficultyOverride ?? bloomLevel.defaultDifficulty;
+
+  String get tosCompetency =>
+      tosCompetencyOverride ?? 'PRC TOS • $subCategory — $topic';
 
   String get correctChoiceText => choices[correctIndex];
+
+  factory LptQuestion.fromCmsJson(Map<String, dynamic> json) {
+    final subject = LptSubject.values.firstWhere(
+      (s) => s.name == json['subject_name'],
+      orElse: () => LptSubject.profEd,
+    );
+    final bloom = BloomLevel.values.firstWhere(
+      (b) => b.name == json['bloom_level'],
+      orElse: () => BloomLevel.apply,
+    );
+    final diff = QuestionDifficulty.values.firstWhere(
+      (d) => d.name == json['difficulty'],
+      orElse: () => bloom.defaultDifficulty,
+    );
+    final statusStr = json['review_status'] as String? ?? 'published';
+    final status = switch (statusStr) {
+      'draft' => QuestionReviewStatus.draft,
+      'in_review' => QuestionReviewStatus.inReview,
+      'archived' => QuestionReviewStatus.archived,
+      _ => QuestionReviewStatus.published,
+    };
+    final rawChoices = (json['choices'] as List?)?.cast<String>() ?? const [];
+    return LptQuestion(
+      id: json['id'] as String,
+      subject: subject,
+      subCategory: json['sub_category'] as String? ?? subject.shortLabel,
+      majorTag: json['major_tag'] as String?,
+      topic: json['topic'] as String? ?? 'General',
+      bloomLevel: bloom,
+      difficultyOverride: diff,
+      tosCompetencyOverride:
+          (json['tos_competency'] as String?)?.isNotEmpty == true
+              ? json['tos_competency'] as String
+              : null,
+      source: json['source_author'] as String? ?? 'Daisies&Drills CMS',
+      reviewStatus: status,
+      prompt: json['prompt'] as String? ?? '',
+      choices: rawChoices.length == 4
+          ? rawChoices
+          : const ['Option A', 'Option B', 'Option C', 'Option D'],
+      correctIndex: ((json['correct_index'] as num?)?.toInt() ?? 0).clamp(0, 3),
+      rationale: json['rationale'] as String? ?? '',
+    );
+  }
 }
 
 class StudyModule {
@@ -97,6 +192,7 @@ class StudyModule {
     required this.readMinutes,
     required this.iconName,
     required this.keyPoints,
+    this.examples = const [],
     this.majorTag,
     this.progress = 0.0,
     this.isSaved = false,
@@ -112,6 +208,7 @@ class StudyModule {
   final int readMinutes;
   final String iconName;
   final List<String> keyPoints;
+  final List<String> examples;
   final String? majorTag;
   final double progress; // 0.0 to 1.0
   final bool isSaved;
@@ -140,6 +237,7 @@ class StudyModule {
       readMinutes: readMinutes,
       iconName: iconName,
       keyPoints: keyPoints,
+      examples: examples,
       majorTag: majorTag,
       progress: progress ?? this.progress,
       isSaved: isSaved ?? this.isSaved,
@@ -147,26 +245,174 @@ class StudyModule {
   }
 }
 
+class QuizAttemptStats {
+  const QuizAttemptStats({
+    required this.quizKey,
+    required this.firstScore,
+    required this.latestScore,
+    required this.bestScore,
+    required this.attemptCount,
+  });
+
+  final String quizKey;
+  final int firstScore;
+  final int latestScore;
+  final int bestScore;
+  final int attemptCount;
+
+  QuizAttemptStats recordNext(int scorePercent) {
+    return QuizAttemptStats(
+      quizKey: quizKey,
+      firstScore: firstScore,
+      latestScore: scorePercent,
+      bestScore: scorePercent > bestScore ? scorePercent : bestScore,
+      attemptCount: attemptCount + 1,
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+        'quizKey': quizKey,
+        'firstScore': firstScore,
+        'latestScore': latestScore,
+        'bestScore': bestScore,
+        'attemptCount': attemptCount,
+      };
+
+  factory QuizAttemptStats.fromJson(Map<String, dynamic> json) {
+    return QuizAttemptStats(
+      quizKey: json['quizKey'] as String? ?? '',
+      firstScore: (json['firstScore'] as num?)?.toInt() ?? 0,
+      latestScore: (json['latestScore'] as num?)?.toInt() ?? 0,
+      bestScore: (json['bestScore'] as num?)?.toInt() ?? 0,
+      attemptCount: (json['attemptCount'] as num?)?.toInt() ?? 1,
+    );
+  }
+}
+
+class InProgressQuizDraft {
+  const InProgressQuizDraft({
+    required this.quizKey,
+    required this.title,
+    required this.subtitle,
+    required this.mode,
+    required this.questionIds,
+    required this.selectedAnswers,
+    required this.currentIndex,
+    required this.remainingSeconds,
+    this.subjectName,
+  });
+
+  final String quizKey;
+  final String title;
+  final String subtitle;
+  final QuizMode mode;
+  final List<String> questionIds;
+  final Map<String, int> selectedAnswers;
+  final int currentIndex;
+  final int remainingSeconds;
+  final String? subjectName;
+
+  int get answeredCount => selectedAnswers.length;
+  int get totalItems => questionIds.length;
+
+  LptSubject? get subject {
+    if (subjectName == null) return null;
+    for (final s in LptSubject.values) {
+      if (s.name == subjectName) return s;
+    }
+    return null;
+  }
+
+  Map<String, dynamic> toJson() => {
+        'quizKey': quizKey,
+        'title': title,
+        'subtitle': subtitle,
+        'mode': mode.name,
+        'questionIds': questionIds,
+        'selectedAnswers': selectedAnswers,
+        'currentIndex': currentIndex,
+        'remainingSeconds': remainingSeconds,
+        'subjectName': subjectName,
+      };
+
+  factory InProgressQuizDraft.fromJson(Map<String, dynamic> json) {
+    final modeName = json['mode'] as String?;
+    final mode = QuizMode.values.firstWhere(
+      (m) => m.name == modeName,
+      orElse: () => QuizMode.practice,
+    );
+    final rawAnswers = (json['selectedAnswers'] as Map?) ?? {};
+    return InProgressQuizDraft(
+      quizKey: json['quizKey'] as String? ?? 'draft',
+      title: json['title'] as String? ?? 'Unfinished Drill',
+      subtitle: json['subtitle'] as String? ?? '',
+      mode: mode,
+      questionIds: ((json['questionIds'] as List?) ?? []).cast<String>(),
+      selectedAnswers: {
+        for (final e in rawAnswers.entries)
+          e.key.toString(): (e.value as num).toInt(),
+      },
+      currentIndex: (json['currentIndex'] as num?)?.toInt() ?? 0,
+      remainingSeconds: (json['remainingSeconds'] as num?)?.toInt() ?? 0,
+      subjectName: json['subjectName'] as String?,
+    );
+  }
+}
+
+enum RecommendationType {
+  reviewMistakes,
+  spacedRepetition,
+  unfinishedModule,
+  neglectedSubject,
+  quickStarter,
+}
+
+class StudyRecommendation {
+  const StudyRecommendation({
+    required this.type,
+    required this.title,
+    required this.reason,
+    required this.actionLabel,
+    required this.estimatedMinutes,
+    this.moduleId,
+    this.subject,
+    this.subCategory,
+  });
+
+  final RecommendationType type;
+  final String title;
+  final String reason;
+  final String actionLabel;
+  final int estimatedMinutes;
+  final String? moduleId;
+  final LptSubject? subject;
+  final String? subCategory;
+}
+
 class QuizSessionRecord {
   const QuizSessionRecord({
     required this.id,
+    required this.quizKey,
     required this.title,
     required this.timestampIso,
     required this.totalItems,
     required this.correctCount,
     required this.scorePercent,
-    required this.isTimedExam,
+    required this.mode,
     this.subjectName,
   });
 
   final String id;
+  final String quizKey;
   final String title;
   final String timestampIso;
   final int totalItems;
   final int correctCount;
   final int scorePercent;
-  final bool isTimedExam;
+  final QuizMode mode;
   final String? subjectName;
+
+  bool get isTimedExam => mode.isTimed;
 
   LptSubject? get subject {
     if (subjectName == null) return null;
@@ -200,25 +446,41 @@ class QuizSessionRecord {
 
   Map<String, dynamic> toJson() => {
         'id': id,
+        'quizKey': quizKey,
         'title': title,
         'timestampIso': timestampIso,
         'totalItems': totalItems,
         'correctCount': correctCount,
         'scorePercent': scorePercent,
-        'isTimedExam': isTimedExam,
+        'mode': mode.name,
+        'isTimedExam': mode.isTimed,
         'subjectName': subjectName,
       };
 
   factory QuizSessionRecord.fromJson(Map<String, dynamic> json) {
+    final modeStr = json['mode'] as String?;
+    final QuizMode mode;
+    if (modeStr != null) {
+      mode = QuizMode.values.firstWhere(
+        (m) => m.name == modeStr,
+        orElse: () => QuizMode.practice,
+      );
+    } else {
+      mode = (json['isTimedExam'] as bool? ?? false)
+          ? QuizMode.mockExam
+          : QuizMode.practice;
+    }
+
     return QuizSessionRecord(
       id: json['id'] as String? ?? '',
+      quizKey: json['quizKey'] as String? ?? (json['title'] as String? ?? 'drill'),
       title: json['title'] as String? ?? 'Drill Session',
       timestampIso:
           json['timestampIso'] as String? ?? DateTime.now().toIso8601String(),
       totalItems: (json['totalItems'] as num?)?.toInt() ?? 0,
       correctCount: (json['correctCount'] as num?)?.toInt() ?? 0,
       scorePercent: (json['scorePercent'] as num?)?.toInt() ?? 0,
-      isTimedExam: json['isTimedExam'] as bool? ?? false,
+      mode: mode,
       subjectName: json['subjectName'] as String?,
     );
   }
@@ -226,27 +488,28 @@ class QuizSessionRecord {
 
 class QuizAttemptResult {
   const QuizAttemptResult({
+    required this.quizKey,
     required this.title,
     required this.subtitle,
+    required this.mode,
     required this.questions,
     required this.selectedAnswers,
     required this.duration,
-    required this.retakesRemaining,
-    required this.isReviewLocked,
-    required this.isTimedExam,
     this.subject,
+    this.attemptStats,
   });
 
+  final String quizKey;
   final String title;
   final String subtitle;
+  final QuizMode mode;
   final List<LptQuestion> questions;
   final Map<String, int> selectedAnswers;
   final Duration duration;
-  final int retakesRemaining;
-  final bool isReviewLocked;
-  final bool isTimedExam;
   final LptSubject? subject;
+  final QuizAttemptStats? attemptStats;
 
+  bool get isTimedExam => mode.isTimed;
   int get totalItems => questions.length;
 
   int get correctCount {
@@ -264,31 +527,13 @@ class QuizAttemptResult {
   int get scorePercent =>
       totalItems == 0 ? 0 : ((correctCount / totalItems) * 100).round();
 
-  /// Official PRC LET passing average is 75%, with no subject below 50%.
-  bool get passedBenchmark => scorePercent >= 75;
-  bool get belowFloor => scorePercent < 50;
+  bool get meetsPracticeTarget => scorePercent >= 75;
+  bool get belowFiftyPercent => scorePercent < 50;
 
   String get formattedDuration {
     final mins = duration.inMinutes;
     final secs = duration.inSeconds % 60;
     if (mins == 0) return '${secs}s';
     return '${mins}m ${secs.toString().padLeft(2, '0')}s';
-  }
-
-  QuizAttemptResult copyWith({
-    int? retakesRemaining,
-    bool? isReviewLocked,
-  }) {
-    return QuizAttemptResult(
-      title: title,
-      subtitle: subtitle,
-      questions: questions,
-      selectedAnswers: selectedAnswers,
-      duration: duration,
-      retakesRemaining: retakesRemaining ?? this.retakesRemaining,
-      isReviewLocked: isReviewLocked ?? this.isReviewLocked,
-      isTimedExam: isTimedExam,
-      subject: subject,
-    );
   }
 }

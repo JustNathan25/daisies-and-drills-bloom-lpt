@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Official design tokens from Google Stitch:
 /// "Daisies & Drills: Bloom LPT - Design System"
@@ -16,18 +16,27 @@ abstract final class BloomColors {
   static const Color secondaryContainer = Color(0xFFFFEDE6);
   static const Color onSecondaryContainer = Color(0xFF2F1405);
 
-  // Warm Paper-White Surfaces
+  // Warm Paper-White Surfaces (Light)
   static const Color surface = Color(0xFFFEFCF7);
   static const Color surfaceContainerLowest = Color(0xFFFFFFFF);
   static const Color surfaceContainerLow = Color(0xFFF9F7F2);
   static const Color surfaceContainer = Color(0xFFF2F1EC);
   static const Color surfaceContainerHigh = Color(0xFFE4E2DD);
 
-  // Ink & Outlines
+  // Ink & Outlines (Light)
   static const Color onSurface = Color(0xFF1B1C19);
   static const Color onSurfaceVariant = Color(0xFF474744);
   static const Color outline = Color(0xFF777773);
   static const Color outlineVariant = Color(0xFFE4E2DD);
+
+  // Warm Espresso Surfaces (Dark Mode)
+  static const Color darkSurface = Color(0xFF171411);
+  static const Color darkSurfaceCard = Color(0xFF211D18);
+  static const Color darkSurfaceLow = Color(0xFF2A241E);
+  static const Color darkSurfaceContainer = Color(0xFF322B24);
+  static const Color darkOnSurface = Color(0xFFF5F1EA);
+  static const Color darkOnSurfaceVariant = Color(0xFFC5BDB2);
+  static const Color darkOutlineVariant = Color(0xFF3D352D);
 
   // Semantic Status
   static const Color success = Color(0xFF2B5000);
@@ -74,7 +83,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w700,
         height: 42 / 36,
         letterSpacing: -0.5,
-        color: color ?? BloomColors.secondary,
+        color: color,
       );
 
   static TextStyle displayLgMobile({Color? color}) =>
@@ -83,7 +92,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w700,
         height: 34 / 28,
         letterSpacing: -0.25,
-        color: color ?? BloomColors.secondary,
+        color: color,
       );
 
   static TextStyle headlineLg({Color? color}) => GoogleFonts.instrumentSans(
@@ -91,7 +100,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w700,
         height: 30 / 24,
         letterSpacing: -0.25,
-        color: color ?? BloomColors.secondary,
+        color: color,
       );
 
   static TextStyle headlineMd({Color? color}) => GoogleFonts.instrumentSans(
@@ -99,35 +108,35 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w600,
         height: 26 / 20,
         letterSpacing: -0.15,
-        color: color ?? BloomColors.onSurface,
+        color: color,
       );
 
   static TextStyle titleLg({Color? color}) => GoogleFonts.instrumentSans(
         fontSize: 17,
         fontWeight: FontWeight.w600,
         height: 22 / 17,
-        color: color ?? BloomColors.onSurface,
+        color: color,
       );
 
   static TextStyle titleMd({Color? color}) => GoogleFonts.instrumentSans(
         fontSize: 15,
         fontWeight: FontWeight.w600,
         height: 20 / 15,
-        color: color ?? BloomColors.onSurface,
+        color: color,
       );
 
   static TextStyle bodyLg({Color? color}) => GoogleFonts.alata(
         fontSize: 16,
         fontWeight: FontWeight.w400,
         height: 24 / 16,
-        color: color ?? BloomColors.onSurface,
+        color: color,
       );
 
   static TextStyle bodyMd({Color? color}) => GoogleFonts.alata(
         fontSize: 14,
         fontWeight: FontWeight.w400,
         height: 20 / 14,
-        color: color ?? BloomColors.onSurfaceVariant,
+        color: color,
       );
 
   static TextStyle labelLg({Color? color}) => GoogleFonts.instrumentSans(
@@ -135,7 +144,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w600,
         height: 18 / 14,
         letterSpacing: 0.1,
-        color: color ?? BloomColors.onSurface,
+        color: color,
       );
 
   static TextStyle labelMd({Color? color}) => GoogleFonts.instrumentSans(
@@ -143,7 +152,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w600,
         height: 16 / 12,
         letterSpacing: 0.2,
-        color: color ?? BloomColors.onSurfaceVariant,
+        color: color,
       );
 
   static TextStyle labelSm({Color? color}) => GoogleFonts.instrumentSans(
@@ -151,7 +160,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w500,
         height: 14 / 11,
         letterSpacing: 0.2,
-        color: color ?? BloomColors.onSurfaceVariant,
+        color: color,
       );
 
   static TextStyle metricLg({Color? color}) => GoogleFonts.sourceCodePro(
@@ -159,7 +168,7 @@ abstract final class BloomTypography {
         fontWeight: FontWeight.w700,
         height: 28 / 24,
         letterSpacing: -0.5,
-        color: color ?? BloomColors.secondary,
+        color: color,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
 
@@ -167,7 +176,7 @@ abstract final class BloomTypography {
         fontSize: 15,
         fontWeight: FontWeight.w600,
         height: 20 / 15,
-        color: color ?? BloomColors.secondary,
+        color: color,
         fontFeatures: const [FontFeature.tabularFigures()],
       );
 }
@@ -230,6 +239,69 @@ ThemeData buildBloomTheme() {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(BloomRadius.md),
         borderSide: const BorderSide(color: BloomColors.secondary, width: 1.5),
+      ),
+    ),
+  );
+}
+
+ThemeData buildBloomDarkTheme() {
+  const colorScheme = ColorScheme(
+    brightness: Brightness.dark,
+    primary: BloomColors.primary,
+    onPrimary: BloomColors.onPrimary,
+    primaryContainer: Color(0xFF473706),
+    onPrimaryContainer: Color(0xFFFFE594),
+    secondary: Color(0xFFFFD873),
+    onSecondary: Color(0xFF2B1800),
+    secondaryContainer: Color(0xFF3E2918),
+    onSecondaryContainer: Color(0xFFFFE2CC),
+    error: Color(0xFFFFB4AB),
+    onError: Color(0xFF690005),
+    errorContainer: Color(0xFF5D1313),
+    onErrorContainer: Color(0xFFFFDAD6),
+    surface: BloomColors.darkSurface,
+    onSurface: BloomColors.darkOnSurface,
+    onSurfaceVariant: BloomColors.darkOnSurfaceVariant,
+    outline: Color(0xFF8C8276),
+    outlineVariant: BloomColors.darkOutlineVariant,
+    surfaceContainerLowest: BloomColors.darkSurfaceCard,
+    surfaceContainerLow: BloomColors.darkSurfaceLow,
+    surfaceContainer: BloomColors.darkSurfaceContainer,
+    surfaceContainerHigh: Color(0xFF3E362E),
+  );
+
+  return ThemeData(
+    useMaterial3: true,
+    colorScheme: colorScheme,
+    scaffoldBackgroundColor: BloomColors.darkSurface,
+    cardColor: BloomColors.darkSurfaceCard,
+    dividerColor: BloomColors.darkOutlineVariant,
+    appBarTheme: const AppBarTheme(
+      backgroundColor: BloomColors.darkSurface,
+      foregroundColor: BloomColors.darkOnSurface,
+      elevation: 0,
+      scrolledUnderElevation: 0,
+      centerTitle: false,
+    ),
+    inputDecorationTheme: InputDecorationTheme(
+      filled: true,
+      fillColor: BloomColors.darkSurfaceCard,
+      hintStyle: BloomTypography.bodyMd(color: BloomColors.darkOnSurfaceVariant),
+      contentPadding: const EdgeInsets.symmetric(
+        horizontal: BloomSpacing.lg,
+        vertical: BloomSpacing.md,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+        borderSide: const BorderSide(color: BloomColors.darkOutlineVariant),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+        borderSide: const BorderSide(color: BloomColors.darkOutlineVariant),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+        borderSide: const BorderSide(color: BloomColors.primary, width: 1.5),
       ),
     ),
   );

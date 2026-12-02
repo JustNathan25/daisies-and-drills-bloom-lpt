@@ -6,32 +6,35 @@ import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 import 'quiz_result_screen.dart';
 
-/// Screen 4 from Google Stitch: Fully functional Practice Quiz & Timed Mock Exam
-/// Features:
-/// - Practice Mode: optional Instant Feedback with Green/Red states & PRC Rationale
-/// - Timed Exam Mode: real countdown timer (60s/item) with auto-submit at 00:00
-/// - Previous / Next navigation + interactive Question Navigator Grid (jump to any item)
-/// - Live Bookmark toggling + Exit Confirmation Dialog
+/// Unified Quiz & Examination Screen supporting:
+/// - Practice Mode (untimed, immediate feedback & PRC rationale)
+/// - Timed Drill (configurable timer, no immediate reveal by default)
+/// - Mock Examination (configurable exam timer, navigator, submit confirmation)
+/// Also supports saving/resuming unfinished sessions offline!
 class PracticeQuizScreen extends StatefulWidget {
   const PracticeQuizScreen({
     super.key,
     required this.appState,
+    required this.quizKey,
     required this.title,
     required this.subtitle,
     required this.questions,
+    this.mode = QuizMode.practice,
     this.subject,
-    this.isTimedExam = false,
-    this.retakesRemaining = 2,
+    this.customDurationSeconds,
+    this.initialDraft,
     this.showBackButton = true,
   });
 
   final BloomAppState appState;
+  final String quizKey;
   final String title;
   final String subtitle;
   final List<LptQuestion> questions;
+  final QuizMode mode;
   final LptSubject? subject;
-  final bool isTimedExam;
-  final int retakesRemaining;
+  final int? customDurationSeconds;
+  final InProgressQuizDraft? initialDraft;
   final bool showBackButton;
 
   @override
@@ -39,22 +42,39 @@ class PracticeQuizScreen extends StatefulWidget {
 }
 
 class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
-  int _currentIndex = 0;
-  final Map<String, int> _selectedAnswers = {};
+  late int _currentIndex;
+  late final Map<String, int> _selectedAnswers;
   final Set<String> _checkedQuestionIds = {};
-  late bool _instantFeedback = !widget.isTimedExam;
+  late bool _instantFeedback;
 
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _timer;
   late int _remainingSeconds;
   bool _hasSubmitted = false;
 
+  bool get _isTimed => widget.mode.isTimed;
+
   @override
   void initState() {
     super.initState();
-    _remainingSeconds = widget.questions.length * 60;
+    final draft = widget.initialDraft;
+    _currentIndex = draft != null
+        ? draft.currentIndex.clamp(0, widget.questions.length - 1)
+        : 0;
+    _selectedAnswers = draft != null
+        ? Map<String, int>.from(draft.selectedAnswers)
+        : <String, int>{};
+    _instantFeedback = widget.mode == QuizMode.practice;
+    if (_instantFeedback) {
+      _checkedQuestionIds.addAll(_selectedAnswers.keys);
+    }
+
+    _remainingSeconds = draft != null && draft.remainingSeconds > 0
+        ? draft.remainingSeconds
+        : (widget.customDurationSeconds ?? widget.questions.length * 60);
+
     _stopwatch.start();
-    if (widget.isTimedExam) {
+    if (_isTimed) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _hasSubmitted) return;
         if (_remainingSeconds <= 1) {
@@ -80,51 +100,84 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
     return '$mins:$secs';
   }
 
-  Future<void> _confirmExit() async {
+  Future<void> _handleExit() async {
     if (_selectedAnswers.isEmpty) {
       if (mounted) Navigator.of(context).maybePop();
       return;
     }
-    final leave = await showDialog<bool>(
+    final cs = Theme.of(context).colorScheme;
+    final action = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: BloomColors.surface,
-        title: Text('Leave this drill?', style: BloomTypography.titleLg()),
+        backgroundColor: cs.surface,
+        title: Text(
+          'Pause or Leave?',
+          style: BloomTypography.titleLg(color: cs.onSurface),
+        ),
         content: Text(
-          'You have answered ${_selectedAnswers.length} of ${widget.questions.length} items. Your current attempt will not be saved.',
-          style: BloomTypography.bodyMd(),
+          'You answered ${_selectedAnswers.length} of ${widget.questions.length} items. You can save and resume later from Home.',
+          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
         ),
         actions: [
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
+            onPressed: () => Navigator.pop(dialogContext, 'stay'),
             child: const Text('Stay'),
           ),
           TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
+            onPressed: () => Navigator.pop(dialogContext, 'discard'),
             child: Text(
-              'Leave',
-              style: BloomTypography.labelLg(color: BloomColors.error),
+              'Discard',
+              style: BloomTypography.labelLg(color: cs.error),
             ),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, 'save'),
+            child: const Text('Save & Exit'),
           ),
         ],
       ),
     );
-    if (leave == true && mounted) {
+
+    if (action == 'save' && mounted) {
+      widget.appState.saveQuizDraft(
+        InProgressQuizDraft(
+          quizKey: widget.quizKey,
+          title: widget.title,
+          subtitle: widget.subtitle,
+          mode: widget.mode,
+          questionIds: widget.questions.map((q) => q.id).toList(),
+          selectedAnswers: Map<String, int>.from(_selectedAnswers),
+          currentIndex: _currentIndex,
+          remainingSeconds: _remainingSeconds,
+          subjectName: widget.subject?.name,
+        ),
+      );
+      Navigator.of(context).pop();
+    } else if (action == 'discard' && mounted) {
+      widget.appState.clearQuizDraft();
       Navigator.of(context).pop();
     }
   }
 
   Future<void> _confirmAndFinish() async {
+    final cs = Theme.of(context).colorScheme;
     final unanswered = widget.questions.length - _selectedAnswers.length;
-    if (unanswered > 0) {
+    if (unanswered > 0 || widget.mode == QuizMode.mockExam) {
       final proceed = await showDialog<bool>(
         context: context,
         builder: (dialogContext) => AlertDialog(
-          backgroundColor: BloomColors.surface,
-          title: Text('Submit Drill?', style: BloomTypography.titleLg()),
+          backgroundColor: cs.surface,
+          title: Text(
+            widget.mode == QuizMode.mockExam
+                ? 'Submit Mock Examination?'
+                : 'Submit Session?',
+            style: BloomTypography.titleLg(color: cs.onSurface),
+          ),
           content: Text(
-            'You still have $unanswered unanswered ${unanswered == 1 ? 'question' : 'questions'}. Unanswered items will be marked incorrect.',
-            style: BloomTypography.bodyMd(),
+            unanswered > 0
+                ? 'You have $unanswered unanswered ${unanswered == 1 ? 'question' : 'questions'}. Ready to see your results and explanations?'
+                : 'All ${widget.questions.length} questions answered. Ready to submit?',
+            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
           ),
           actions: [
             TextButton(
@@ -149,37 +202,48 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
     _stopwatch.stop();
     _timer?.cancel();
 
-    final result = QuizAttemptResult(
+    final baseResult = QuizAttemptResult(
+      quizKey: widget.quizKey,
       title: widget.title,
-      subtitle: autoSubmitted
-          ? '${widget.subtitle} • Time Up'
-          : widget.subtitle,
+      subtitle:
+          autoSubmitted ? '${widget.subtitle} • Time Up' : widget.subtitle,
+      mode: widget.mode,
       questions: widget.questions,
       selectedAnswers: Map<String, int>.from(_selectedAnswers),
       duration: _stopwatch.elapsed,
-      retakesRemaining: widget.retakesRemaining,
-      isReviewLocked: false,
-      isTimedExam: widget.isTimedExam,
       subject: widget.subject,
     );
 
-    widget.appState.recordQuizResult(result);
+    final stats = widget.appState.recordQuizResult(baseResult);
+    final resultWithStats = QuizAttemptResult(
+      quizKey: baseResult.quizKey,
+      title: baseResult.title,
+      subtitle: baseResult.subtitle,
+      mode: baseResult.mode,
+      questions: baseResult.questions,
+      selectedAnswers: baseResult.selectedAnswers,
+      duration: baseResult.duration,
+      subject: baseResult.subject,
+      attemptStats: stats,
+    );
 
     if (!mounted) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => QuizResultScreen(
           appState: widget.appState,
-          initialResult: result,
+          result: resultWithStats,
+          customDurationSeconds: widget.customDurationSeconds,
         ),
       ),
     );
   }
 
   void _openQuestionNavigator() {
+    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -193,12 +257,14 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Question Navigator', style: BloomTypography.headlineMd()),
+                  Text(
+                    'Question Navigator',
+                    style: BloomTypography.headlineMd(color: cs.onSurface),
+                  ),
                   Text(
                     '${_selectedAnswers.length}/${widget.questions.length} answered',
-                    style: BloomTypography.metricMd(
-                      color: BloomColors.onSurfaceVariant,
-                    ).copyWith(fontSize: 13),
+                    style: BloomTypography.metricMd(color: cs.onSurfaceVariant)
+                        .copyWith(fontSize: 13),
                   ),
                 ],
               ),
@@ -221,14 +287,14 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                     final Color bg;
                     final Color fg;
                     if (isCurrent) {
-                      bg = BloomColors.secondary;
-                      fg = BloomColors.onSecondary;
+                      bg = cs.secondary;
+                      fg = cs.onSecondary;
                     } else if (isAnswered) {
                       bg = BloomColors.primary;
                       fg = BloomColors.onPrimary;
                     } else {
-                      bg = BloomColors.surfaceContainer;
-                      fg = BloomColors.onSurfaceVariant;
+                      bg = cs.surfaceContainer;
+                      fg = cs.onSurfaceVariant;
                     }
 
                     return InkWell(
@@ -271,7 +337,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
               ),
               const SizedBox(height: BloomSpacing.lg),
               BloomPrimaryButton(
-                label: 'Submit Drill',
+                label: 'Submit',
                 icon: Icons.check,
                 onPressed: () {
                   Navigator.pop(sheetContext);
@@ -286,12 +352,10 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   }
 
   void _selectOption(LptQuestion question, int optionIndex) {
-    final alreadyChecked = _checkedQuestionIds.contains(question.id);
-    if (alreadyChecked) return; // Locked once instant feedback is revealed
-
+    if (_checkedQuestionIds.contains(question.id)) return;
     setState(() {
       _selectedAnswers[question.id] = optionIndex;
-      if (_instantFeedback && !widget.isTimedExam) {
+      if (_instantFeedback && !_isTimed) {
         _checkedQuestionIds.add(question.id);
       }
     });
@@ -299,17 +363,18 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final question = widget.questions[_currentIndex];
     final selected = _selectedAnswers[question.id];
     final isChecked = _checkedQuestionIds.contains(question.id);
     final isLast = _currentIndex == widget.questions.length - 1;
     final progress = (_currentIndex + 1) / widget.questions.length;
     final bookmarked = widget.appState.isBookmarked(question.id);
-    final lowTime = widget.isTimedExam && _remainingSeconds <= 60;
+    final lowTime = _isTimed && _remainingSeconds <= 60;
     const optionLetters = ['A', 'B', 'C', 'D'];
 
     return Scaffold(
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(
@@ -326,11 +391,8 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                 children: [
                   if (widget.showBackButton)
                     IconButton(
-                      onPressed: _confirmExit,
-                      icon: const Icon(
-                        Icons.arrow_back,
-                        color: BloomColors.secondary,
-                      ),
+                      onPressed: _handleExit,
+                      icon: Icon(Icons.arrow_back, color: cs.secondary),
                     ),
                   Expanded(
                     child: Column(
@@ -338,21 +400,22 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                       children: [
                         Text(
                           widget.title,
-                          style: BloomTypography.titleLg(),
+                          style: BloomTypography.titleLg(color: cs.onSurface),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                         Text(
-                          '${question.subject.shortLabel} • ${question.topic}',
-                          style:
-                              BloomTypography.bodyMd().copyWith(fontSize: 13),
+                          '${question.subCategory} • ${question.difficulty.label}',
+                          style: BloomTypography.bodyMd(
+                            color: cs.onSurfaceVariant,
+                          ).copyWith(fontSize: 13),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ],
                     ),
                   ),
-                  if (widget.isTimedExam) ...[
+                  if (_isTimed) ...[
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 10,
@@ -360,8 +423,8 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                       ),
                       decoration: BoxDecoration(
                         color: lowTime
-                            ? BloomColors.errorContainer
-                            : BloomColors.surfaceContainer,
+                            ? cs.errorContainer
+                            : cs.surfaceContainer,
                         borderRadius: BorderRadius.circular(BloomRadius.full),
                       ),
                       child: Row(
@@ -370,17 +433,13 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                           Icon(
                             Icons.timer_outlined,
                             size: 14,
-                            color: lowTime
-                                ? BloomColors.error
-                                : BloomColors.secondary,
+                            color: lowTime ? cs.error : cs.secondary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             _formatTimer(_remainingSeconds),
                             style: BloomTypography.metricMd(
-                              color: lowTime
-                                  ? BloomColors.error
-                                  : BloomColors.secondary,
+                              color: lowTime ? cs.error : cs.secondary,
                             ).copyWith(fontSize: 13),
                           ),
                         ],
@@ -392,12 +451,12 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                     tooltip: 'Question navigator',
                     onPressed: _openQuestionNavigator,
                     style: IconButton.styleFrom(
-                      backgroundColor: BloomColors.surfaceContainerLowest,
-                      side: const BorderSide(color: BloomColors.outlineVariant),
+                      backgroundColor: cs.surfaceContainerLowest,
+                      side: BorderSide(color: cs.outlineVariant),
                     ),
-                    icon: const Icon(
+                    icon: Icon(
                       Icons.grid_view_rounded,
-                      color: BloomColors.secondary,
+                      color: cs.secondary,
                       size: 19,
                     ),
                   ),
@@ -410,12 +469,12 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                       });
                     },
                     style: IconButton.styleFrom(
-                      backgroundColor: BloomColors.surfaceContainerLowest,
-                      side: const BorderSide(color: BloomColors.outlineVariant),
+                      backgroundColor: cs.surfaceContainerLowest,
+                      side: BorderSide(color: cs.outlineVariant),
                     ),
                     icon: Icon(
                       bookmarked ? Icons.bookmark : Icons.bookmark_border,
-                      color: BloomColors.secondary,
+                      color: cs.secondary,
                       size: 20,
                     ),
                   ),
@@ -423,19 +482,19 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
               ),
               const SizedBox(height: BloomSpacing.md),
 
-              // Question progress + Bloom level + Instant feedback toggle
+              // Question progress + Bloom cognitive level
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
                     'Question ${_currentIndex + 1} of ${widget.questions.length}',
                     style: BloomTypography.metricMd(
-                      color: BloomColors.onSurfaceVariant,
+                      color: cs.onSurfaceVariant,
                     ).copyWith(fontSize: 13),
                   ),
                   Row(
                     children: [
-                      if (!widget.isTimedExam) ...[
+                      if (!_isTimed) ...[
                         InkWell(
                           borderRadius: BorderRadius.circular(BloomRadius.full),
                           onTap: () => setState(
@@ -449,7 +508,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                             decoration: BoxDecoration(
                               color: _instantFeedback
                                   ? BloomColors.successContainer
-                                  : BloomColors.surfaceContainer,
+                                  : cs.surfaceContainer,
                               borderRadius:
                                   BorderRadius.circular(BloomRadius.full),
                             ),
@@ -458,7 +517,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                               style: BloomTypography.labelSm(
                                 color: _instantFeedback
                                     ? BloomColors.onSuccessContainer
-                                    : BloomColors.onSurfaceVariant,
+                                    : cs.onSurfaceVariant,
                               ).copyWith(fontWeight: FontWeight.w600),
                             ),
                           ),
@@ -471,25 +530,14 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: BloomColors.primaryContainer,
+                          color: cs.primaryContainer,
                           borderRadius: BorderRadius.circular(BloomRadius.full),
                         ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(
-                              Icons.local_florist,
-                              size: 13,
-                              color: BloomColors.onPrimaryContainer,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              'Bloom • ${question.bloomLevel.label}',
-                              style: BloomTypography.labelSm(
-                                color: BloomColors.onPrimaryContainer,
-                              ).copyWith(fontWeight: FontWeight.w600),
-                            ),
-                          ],
+                        child: Text(
+                          'Bloom • ${question.bloomLevel.label}',
+                          style: BloomTypography.labelSm(
+                            color: cs.onPrimaryContainer,
+                          ).copyWith(fontWeight: FontWeight.w600),
                         ),
                       ),
                     ],
@@ -500,7 +548,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
               BloomProgressBar(value: progress, height: 8),
               const SizedBox(height: BloomSpacing.lg),
 
-              // Question prompt + choices + instant rationale
+              // Prompt + choices + rationale
               Expanded(
                 child: SingleChildScrollView(
                   child: Column(
@@ -511,9 +559,8 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                         padding: const EdgeInsets.all(20),
                         child: Text(
                           question.prompt,
-                          style: BloomTypography.titleLg().copyWith(
-                            height: 1.4,
-                          ),
+                          style: BloomTypography.titleLg(color: cs.onSurface)
+                              .copyWith(height: 1.4),
                         ),
                       ),
                       const SizedBox(height: BloomSpacing.lg),
@@ -521,10 +568,10 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                         final isSelected = selected == i;
                         final isCorrectChoice = i == question.correctIndex;
 
-                        Color bgColor = BloomColors.surfaceContainerLowest;
-                        Color borderColor = BloomColors.outlineVariant;
-                        Color badgeBg = BloomColors.surfaceContainer;
-                        Color badgeFg = BloomColors.secondary;
+                        Color bgColor = cs.surfaceContainerLowest;
+                        Color borderColor = cs.outlineVariant;
+                        Color badgeBg = cs.surfaceContainer;
+                        Color badgeFg = cs.secondary;
                         double borderWidth = 1;
                         IconData? trailingIcon;
                         Color? trailingColor;
@@ -539,16 +586,16 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                             trailingIcon = Icons.check_circle;
                             trailingColor = BloomColors.success;
                           } else if (isSelected) {
-                            bgColor = BloomColors.errorContainer;
-                            borderColor = BloomColors.error;
-                            badgeBg = BloomColors.error;
-                            badgeFg = Colors.white;
+                            bgColor = cs.errorContainer;
+                            borderColor = cs.error;
+                            badgeBg = cs.error;
+                            badgeFg = cs.onError;
                             borderWidth = 2;
                             trailingIcon = Icons.cancel;
-                            trailingColor = BloomColors.error;
+                            trailingColor = cs.error;
                           }
                         } else if (isSelected) {
-                          bgColor = BloomColors.primaryContainer;
+                          bgColor = cs.primaryContainer;
                           borderColor = BloomColors.primary;
                           badgeBg = BloomColors.primary;
                           badgeFg = BloomColors.onPrimary;
@@ -561,8 +608,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(BloomRadius.md),
                             onTap: () => _selectOption(question, i),
-                            child: AnimatedContainer(
-                              duration: BloomMotion.stateChange,
+                            child: Container(
                               padding: const EdgeInsets.all(BloomSpacing.md),
                               decoration: BoxDecoration(
                                 color: bgColor,
@@ -596,7 +642,9 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                                     child: Text(
                                       question.choices[i],
                                       style: BloomTypography.bodyLg(
-                                        color: BloomColors.onSurface,
+                                        color: isChecked && isCorrectChoice
+                                            ? BloomColors.onSuccessContainer
+                                            : cs.onSurface,
                                       ).copyWith(fontSize: 15),
                                     ),
                                   ),
@@ -619,14 +667,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                       if (isChecked) ...[
                         const SizedBox(height: BloomSpacing.sm),
                         BloomCard(
-                          backgroundColor: selected == question.correctIndex
-                              ? BloomColors.successContainer
-                                  .withValues(alpha: 0.45)
-                              : BloomColors.errorContainer
-                                  .withValues(alpha: 0.45),
-                          borderColor: selected == question.correctIndex
-                              ? BloomColors.success.withValues(alpha: 0.35)
-                              : BloomColors.error.withValues(alpha: 0.35),
+                          backgroundColor: cs.surfaceContainerLow,
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -639,17 +680,15 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                                     size: 18,
                                     color: selected == question.correctIndex
                                         ? BloomColors.success
-                                        : BloomColors.error,
+                                        : cs.error,
                                   ),
                                   const SizedBox(width: 6),
                                   Text(
                                     selected == question.correctIndex
                                         ? 'Correct! Rationale'
-                                        : 'Not quite — Rationale',
+                                        : 'Explanation',
                                     style: BloomTypography.titleMd(
-                                      color: selected == question.correctIndex
-                                          ? BloomColors.onSuccessContainer
-                                          : BloomColors.onErrorContainer,
+                                      color: cs.onSurface,
                                     ),
                                   ),
                                 ],
@@ -658,7 +697,14 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                               Text(
                                 question.rationale,
                                 style: BloomTypography.bodyMd(
-                                  color: BloomColors.onSurface,
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                              const SizedBox(height: BloomSpacing.xs),
+                              Text(
+                                question.tosCompetency,
+                                style: BloomTypography.labelSm(
+                                  color: cs.onSurfaceVariant,
                                 ),
                               ),
                             ],
@@ -691,7 +737,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                     child: BloomPrimaryButton(
                       label: isLast ? 'Finish Drill' : 'Next Question',
                       icon: isLast ? Icons.check : Icons.arrow_forward,
-                      onPressed: selected == null && !widget.isTimedExam
+                      onPressed: selected == null && !_isTimed
                           ? null
                           : () {
                               if (isLast) {

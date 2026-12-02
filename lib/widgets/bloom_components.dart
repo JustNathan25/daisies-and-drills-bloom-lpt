@@ -1,8 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import '../theme/bloom_theme.dart';
 
-/// Top brand bar shared across Home, Review, Progress, and Profile screens.
-/// Tapping the streak pill opens the interactive 7-Day Daily Streak sheet.
+/// Top brand bar shared across Home, Learn, Practice, and Progress screens.
+/// Includes the official logo, optional offline/preview status badge,
+/// tappable 7-Day Daily Streak pill, and Profile/Settings menu button.
 class BloomTopHeader extends StatelessWidget {
   const BloomTopHeader({
     super.key,
@@ -10,6 +11,9 @@ class BloomTopHeader extends StatelessWidget {
     this.bestStreakDays = 0,
     this.studiedToday = false,
     this.last7Days = const [],
+    this.hasPendingSync = false,
+    this.isPreviewMode = false,
+    this.onOpenProfile,
   });
 
   final int streakDays;
@@ -17,12 +21,16 @@ class BloomTopHeader extends StatelessWidget {
   final bool studiedToday;
   final List<({String dayLetter, String ymd, bool completed, bool isToday})>
       last7Days;
+  final bool hasPendingSync;
+  final bool isPreviewMode;
+  final VoidCallback? onOpenProfile;
 
   void _openStreakSheet(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -40,145 +48,166 @@ class BloomTopHeader extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: BloomColors.outlineVariant,
-                    borderRadius: BorderRadius.circular(BloomRadius.full),
-                  ),
-                ),
-              ),
-              const SizedBox(height: BloomSpacing.lg),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text('Daily Study Streak', style: BloomTypography.headlineMd()),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
+                Center(
+                  child: Container(
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: studiedToday
-                          ? BloomColors.successContainer
-                          : BloomColors.primaryContainer,
+                      color: cs.outlineVariant,
                       borderRadius: BorderRadius.circular(BloomRadius.full),
                     ),
-                    child: Text(
-                      studiedToday ? 'Done today' : 'Study today',
-                      style: BloomTypography.labelMd(
-                        color: studiedToday
-                            ? BloomColors.onSuccessContainer
-                            : BloomColors.onPrimaryContainer,
-                      ),
-                    ),
                   ),
-                ],
-              ),
-              const SizedBox(height: BloomSpacing.md),
-              Row(
-                children: [
-                  Expanded(
-                    child: BloomCard(
-                      padding: const EdgeInsets.all(BloomSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Current Streak', style: BloomTypography.labelSm()),
-                          const SizedBox(height: 4),
-                          Text(
-                            '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
-                            style: BloomTypography.metricLg(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: BloomSpacing.md),
-                  Expanded(
-                    child: BloomCard(
-                      padding: const EdgeInsets.all(BloomSpacing.md),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Best Streak', style: BloomTypography.labelSm()),
-                          const SizedBox(height: 4),
-                          Text(
-                            '$bestStreakDays ${bestStreakDays == 1 ? 'day' : 'days'}',
-                            style: BloomTypography.metricLg(),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (last7Days.isNotEmpty) ...[
+                ),
                 const SizedBox(height: BloomSpacing.lg),
-                Text('Last 7 Days', style: BloomTypography.titleMd()),
-                const SizedBox(height: BloomSpacing.md),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: last7Days.map((day) {
-                    return Column(
-                      children: [
-                        Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: day.completed
-                                ? BloomColors.primary
-                                : BloomColors.surfaceContainer,
-                            border: day.isToday
-                                ? Border.all(
-                                    color: BloomColors.secondary,
-                                    width: 2,
-                                  )
-                                : null,
-                          ),
-                          alignment: Alignment.center,
-                          child: Icon(
-                            day.completed
-                                ? Icons.local_florist
-                                : Icons.circle_outlined,
-                            size: day.completed ? 18 : 12,
-                            color: day.completed
-                                ? BloomColors.secondary
-                                : BloomColors.outline,
-                          ),
+                  children: [
+                    Text(
+                      'Daily Study Streak',
+                      style: BloomTypography.headlineMd(color: cs.onSurface),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: studiedToday
+                            ? BloomColors.successContainer
+                            : cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                      ),
+                      child: Text(
+                        studiedToday ? 'Done today' : 'Study today',
+                        style: BloomTypography.labelMd(
+                          color: studiedToday
+                              ? BloomColors.onSuccessContainer
+                              : cs.onPrimaryContainer,
                         ),
-                        const SizedBox(height: 6),
-                        Text(
-                          day.dayLetter,
-                          style: BloomTypography.labelSm(
-                            color: day.isToday
-                                ? BloomColors.secondary
-                                : BloomColors.onSurfaceVariant,
-                          ).copyWith(
-                            fontWeight:
-                                day.isToday ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                      ],
-                    );
-                  }).toList(),
+                      ),
+                    ),
+                  ],
                 ),
-              ],
-              const SizedBox(height: BloomSpacing.lg),
-              Text(
-                studiedToday
-                    ? 'Great consistency! Come back tomorrow to keep your streak blooming.'
-                    : 'Complete any drill or read a reviewer module today to earn today’s streak.',
-                style: BloomTypography.bodyMd(),
-              ),
-              const SizedBox(height: BloomSpacing.lg),
-              BloomPrimaryButton(
-                label: 'Got it',
-                onPressed: () => Navigator.pop(sheetContext),
-              ),
+                const SizedBox(height: BloomSpacing.md),
+                Row(
+                  children: [
+                    Expanded(
+                      child: BloomCard(
+                        padding: const EdgeInsets.all(BloomSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Current Streak',
+                              style: BloomTypography.labelSm(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '$streakDays ${streakDays == 1 ? 'day' : 'days'}',
+                              style: BloomTypography.metricLg(
+                                color: cs.secondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: BloomSpacing.md),
+                    Expanded(
+                      child: BloomCard(
+                        padding: const EdgeInsets.all(BloomSpacing.md),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Best Streak',
+                              style: BloomTypography.labelSm(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              '$bestStreakDays ${bestStreakDays == 1 ? 'day' : 'days'}',
+                              style: BloomTypography.metricLg(
+                                color: cs.secondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (last7Days.isNotEmpty) ...[
+                  const SizedBox(height: BloomSpacing.lg),
+                  Text(
+                    'Last 7 Days',
+                    style: BloomTypography.titleMd(color: cs.onSurface),
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: last7Days.map((day) {
+                      return Column(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: day.completed
+                                  ? BloomColors.primary
+                                  : cs.surfaceContainer,
+                              border: day.isToday
+                                  ? Border.all(
+                                      color: cs.secondary,
+                                      width: 2,
+                                    )
+                                  : null,
+                            ),
+                            alignment: Alignment.center,
+                            child: Icon(
+                              day.completed
+                                  ? Icons.local_florist
+                                  : Icons.circle_outlined,
+                              size: day.completed ? 18 : 12,
+                              color: day.completed
+                                  ? BloomColors.onPrimary
+                                  : cs.outline,
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            day.dayLetter,
+                            style: BloomTypography.labelSm(
+                              color: day.isToday
+                                  ? cs.secondary
+                                  : cs.onSurfaceVariant,
+                            ).copyWith(
+                              fontWeight: day.isToday
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      );
+                    }).toList(),
+                  ),
+                ],
+                const SizedBox(height: BloomSpacing.lg),
+                Text(
+                  studiedToday
+                      ? 'Great consistency! Come back tomorrow to keep your streak blooming.'
+                      : 'Complete any drill or read a reviewer module today to earn today’s streak.',
+                  style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                ),
+                const SizedBox(height: BloomSpacing.lg),
+                BloomPrimaryButton(
+                  label: 'Got it',
+                  onPressed: () => Navigator.pop(sheetContext),
+                ),
               ],
             ),
           ),
@@ -189,16 +218,13 @@ class BloomTopHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final Color pillBg = studiedToday
         ? BloomColors.primary
-        : (streakDays > 0
-            ? BloomColors.primaryContainer
-            : BloomColors.surfaceContainer);
+        : (streakDays > 0 ? cs.primaryContainer : cs.surfaceContainer);
     final Color pillFg = studiedToday
         ? BloomColors.onPrimary
-        : (streakDays > 0
-            ? BloomColors.onPrimaryContainer
-            : BloomColors.onSurfaceVariant);
+        : (streakDays > 0 ? cs.onPrimaryContainer : cs.onSurfaceVariant);
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -206,15 +232,12 @@ class BloomTopHeader extends StatelessWidget {
         Row(
           children: [
             Container(
-              width: 40,
-              height: 40,
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: BloomColors.surfaceContainerLowest,
-                border: Border.all(
-                  color: BloomColors.primary,
-                  width: 1.5,
-                ),
+                color: cs.surfaceContainerLowest,
+                border: Border.all(color: BloomColors.primary, width: 1.5),
               ),
               child: ClipOval(
                 child: Image.asset(
@@ -223,98 +246,132 @@ class BloomTopHeader extends StatelessWidget {
                 ),
               ),
             ),
-            const SizedBox(width: BloomSpacing.md),
+            const SizedBox(width: BloomSpacing.sm),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   'Daisies&Drills',
-                  style: BloomTypography.titleMd(color: BloomColors.secondary),
+                  style: BloomTypography.titleMd(color: cs.secondary),
                 ),
                 Text(
-                  'Bloom LPT',
+                  isPreviewMode
+                      ? 'Sample Preview'
+                      : (hasPendingSync ? 'Offline • Sync pending' : 'Bloom LPT'),
                   style: BloomTypography.labelSm(
-                    color: BloomColors.onSurfaceVariant,
+                    color: hasPendingSync
+                        ? cs.error
+                        : cs.onSurfaceVariant,
                   ),
                 ),
               ],
             ),
           ],
         ),
-        InkWell(
-          borderRadius: BorderRadius.circular(BloomRadius.full),
-          onTap: () => _openStreakSheet(context),
-          child: AnimatedContainer(
-            duration: BloomMotion.stateChange,
-            padding: const EdgeInsets.symmetric(
-              horizontal: BloomSpacing.md,
-              vertical: 6,
-            ),
-            decoration: BoxDecoration(
-              color: pillBg,
+        Row(
+          children: [
+            InkWell(
               borderRadius: BorderRadius.circular(BloomRadius.full),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  studiedToday ? Icons.local_florist : Icons.local_florist_outlined,
-                  size: 14,
-                  color: pillFg,
+              onTap: () => _openStreakSheet(context),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
                 ),
-                const SizedBox(width: BloomSpacing.xs),
-                Text(
-                  '$streakDays-day streak',
-                  style: BloomTypography.labelMd(color: pillFg),
+                decoration: BoxDecoration(
+                  color: pillBg,
+                  borderRadius: BorderRadius.circular(BloomRadius.full),
                 ),
-              ],
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      studiedToday
+                          ? Icons.local_florist
+                          : Icons.local_florist_outlined,
+                      size: 14,
+                      color: pillFg,
+                    ),
+                    const SizedBox(width: 4),
+                    Text(
+                      '$streakDays-day streak',
+                      style: BloomTypography.labelMd(color: pillFg),
+                    ),
+                  ],
+                ),
+              ),
             ),
-          ),
+            if (onOpenProfile != null) ...[
+              const SizedBox(width: BloomSpacing.sm),
+              IconButton(
+                tooltip: 'Profile & Settings',
+                onPressed: onOpenProfile,
+                style: IconButton.styleFrom(
+                  backgroundColor: cs.surfaceContainerLowest,
+                  side: BorderSide(color: cs.outlineVariant),
+                  minimumSize: const Size(38, 38),
+                  padding: EdgeInsets.zero,
+                ),
+                icon: Icon(
+                  Icons.person_outline,
+                  size: 20,
+                  color: cs.secondary,
+                ),
+              ),
+            ],
+          ],
         ),
       ],
     );
   }
 }
 
-/// Elevated study card following Stitch's warm tonal elevation.
+/// Elevated study card following Stitch's warm tonal elevation (Light & Dark aware).
 class BloomCard extends StatelessWidget {
   const BloomCard({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(BloomSpacing.lg),
     this.radius = BloomRadius.lg,
-    this.backgroundColor = BloomColors.surfaceContainerLowest,
-    this.borderColor = BloomColors.outlineVariant,
+    this.backgroundColor,
+    this.borderColor,
     this.onTap,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final double radius;
-  final Color backgroundColor;
-  final Color borderColor;
+  final Color? backgroundColor;
+  final Color? borderColor;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final decoration = BoxDecoration(
-      color: backgroundColor,
+      color: backgroundColor ?? cs.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(radius),
-      border: Border.all(color: borderColor),
-      boxShadow: const [
-        BoxShadow(
-          color: BloomColors.warmShadow,
-          blurRadius: 10,
-          offset: Offset(0, 2),
-        ),
-      ],
+      border: Border.all(color: borderColor ?? cs.outlineVariant),
+      boxShadow: isDark
+          ? const []
+          : const [
+              BoxShadow(
+                color: BloomColors.warmShadow,
+                blurRadius: 10,
+                offset: Offset(0, 2),
+              ),
+            ],
     );
 
     if (onTap == null) {
       return Container(
         decoration: decoration,
         padding: padding,
-        child: child,
+        child: Material(
+          type: MaterialType.transparency,
+          child: child,
+        ),
       );
     }
 
@@ -360,10 +417,7 @@ class BloomPrimaryButton extends StatelessWidget {
         disabledBackgroundColor: BloomColors.primary.withValues(alpha: 0.45),
         disabledForegroundColor: BloomColors.onPrimary.withValues(alpha: 0.6),
         elevation: 0,
-        padding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 14,
-        ),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(BloomRadius.md),
         ),
@@ -377,7 +431,9 @@ class BloomPrimaryButton extends StatelessWidget {
             Icon(icon, size: 18),
             const SizedBox(width: BloomSpacing.sm),
           ],
-          Text(label),
+          Flexible(
+            child: Text(label, overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
     );
@@ -386,7 +442,7 @@ class BloomPrimaryButton extends StatelessWidget {
   }
 }
 
-/// Secondary white/espresso bordered button.
+/// Secondary bordered button (Light & Dark aware).
 class BloomSecondaryButton extends StatelessWidget {
   const BloomSecondaryButton({
     super.key,
@@ -403,21 +459,19 @@ class BloomSecondaryButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final button = OutlinedButton(
       onPressed: onPressed,
       style: OutlinedButton.styleFrom(
-        backgroundColor: BloomColors.surfaceContainerLowest,
-        foregroundColor: BloomColors.secondary,
-        disabledForegroundColor: BloomColors.outline,
-        side: const BorderSide(color: BloomColors.outlineVariant),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 20,
-          vertical: 14,
-        ),
+        backgroundColor: cs.surfaceContainerLowest,
+        foregroundColor: cs.secondary,
+        disabledForegroundColor: cs.outline,
+        side: BorderSide(color: cs.outlineVariant),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(BloomRadius.md),
         ),
-        textStyle: BloomTypography.labelLg(color: BloomColors.secondary),
+        textStyle: BloomTypography.labelLg(color: cs.secondary),
       ),
       child: Row(
         mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
@@ -427,7 +481,9 @@ class BloomSecondaryButton extends StatelessWidget {
             Icon(icon, size: 18),
             const SizedBox(width: BloomSpacing.sm),
           ],
-          Text(label),
+          Flexible(
+            child: Text(label, overflow: TextOverflow.ellipsis),
+          ),
         ],
       ),
     );
@@ -451,17 +507,16 @@ class BloomProgressBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final clamped = value.clamp(0.0, 1.0);
     return ClipRRect(
       borderRadius: BorderRadius.circular(BloomRadius.full),
       child: Container(
         height: height,
         width: double.infinity,
-        color: BloomColors.surfaceContainer,
+        color: cs.surfaceContainer,
         alignment: Alignment.centerLeft,
-        child: AnimatedFractionallySizedBox(
-          duration: BloomMotion.surfaceEnter,
-          curve: BloomMotion.surfaceCurve,
+        child: FractionallySizedBox(
           widthFactor: clamped,
           child: Container(
             decoration: BoxDecoration(
@@ -501,42 +556,50 @@ class BloomNumericBadge extends StatelessWidget {
   }
 }
 
-/// 5-tab bottom navigation bar matching Google Stitch:
-/// Home, Review, Quiz, Progress, Profile.
+/// Simplified 4-tab bottom navigation bar:
+/// Home, Learn, Practice, Progress (Profile & Settings live in the top-right menu).
 class BloomBottomNavBar extends StatelessWidget {
   const BloomBottomNavBar({
     super.key,
     required this.currentIndex,
     required this.onTap,
+    this.isFilipino = false,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
-
-  static const _items = [
-    (icon: Icons.home_outlined, activeIcon: Icons.home, label: 'Home'),
-    (
-      icon: Icons.menu_book_outlined,
-      activeIcon: Icons.menu_book,
-      label: 'Review',
-    ),
-    (icon: Icons.quiz_outlined, activeIcon: Icons.quiz, label: 'Quiz'),
-    (
-      icon: Icons.bar_chart_outlined,
-      activeIcon: Icons.bar_chart,
-      label: 'Progress',
-    ),
-    (icon: Icons.person_outline, activeIcon: Icons.person, label: 'Profile'),
-  ];
+  final bool isFilipino;
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final items = [
+      (
+        icon: Icons.home_outlined,
+        activeIcon: Icons.home,
+        label: isFilipino ? 'Tahanan' : 'Home',
+      ),
+      (
+        icon: Icons.menu_book_outlined,
+        activeIcon: Icons.menu_book,
+        label: isFilipino ? 'Mag-aral' : 'Learn',
+      ),
+      (
+        icon: Icons.quiz_outlined,
+        activeIcon: Icons.quiz,
+        label: isFilipino ? 'Pagsasanay' : 'Practice',
+      ),
+      (
+        icon: Icons.bar_chart_outlined,
+        activeIcon: Icons.bar_chart,
+        label: isFilipino ? 'Progreso' : 'Progress',
+      ),
+    ];
+
     return Container(
-      decoration: const BoxDecoration(
-        color: BloomColors.surfaceContainerLowest,
-        border: Border(
-          top: BorderSide(color: BloomColors.outlineVariant),
-        ),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLowest,
+        border: Border(top: BorderSide(color: cs.outlineVariant)),
       ),
       child: SafeArea(
         top: false,
@@ -547,8 +610,8 @@ class BloomBottomNavBar extends StatelessWidget {
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(_items.length, (index) {
-              final item = _items[index];
+            children: List.generate(items.length, (index) {
+              final item = items[index];
               final isSelected = index == currentIndex;
               return Expanded(
                 child: InkWell(
@@ -559,15 +622,14 @@ class BloomBottomNavBar extends StatelessWidget {
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        AnimatedContainer(
-                          duration: BloomMotion.stateChange,
+                        Container(
                           padding: const EdgeInsets.symmetric(
-                            horizontal: 14,
+                            horizontal: 16,
                             vertical: 4,
                           ),
                           decoration: BoxDecoration(
                             color: isSelected
-                                ? BloomColors.primaryContainer
+                                ? cs.primaryContainer
                                 : Colors.transparent,
                             borderRadius:
                                 BorderRadius.circular(BloomRadius.full),
@@ -576,8 +638,8 @@ class BloomBottomNavBar extends StatelessWidget {
                             isSelected ? item.activeIcon : item.icon,
                             size: 22,
                             color: isSelected
-                                ? BloomColors.secondary
-                                : BloomColors.onSurfaceVariant,
+                                ? cs.secondary
+                                : cs.onSurfaceVariant,
                           ),
                         ),
                         const SizedBox(height: 2),
@@ -585,8 +647,8 @@ class BloomBottomNavBar extends StatelessWidget {
                           item.label,
                           style: BloomTypography.labelSm(
                             color: isSelected
-                                ? BloomColors.secondary
-                                : BloomColors.onSurfaceVariant,
+                                ? cs.secondary
+                                : cs.onSurfaceVariant,
                           ).copyWith(
                             fontWeight:
                                 isSelected ? FontWeight.w700 : FontWeight.w500,

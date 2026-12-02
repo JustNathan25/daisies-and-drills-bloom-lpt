@@ -12,10 +12,12 @@ class AuthScreen extends StatefulWidget {
     super.key,
     required this.appState,
     required this.onAuthenticated,
+    this.onExplorePreview,
   });
 
   final BloomAppState appState;
   final VoidCallback onAuthenticated;
+  final VoidCallback? onExplorePreview;
 
   @override
   State<AuthScreen> createState() => _AuthScreenState();
@@ -388,6 +390,24 @@ class _AuthScreenState extends State<AuthScreen> {
           icon: _isSignUp ? Icons.mark_email_read_outlined : Icons.login,
           onPressed: _submitting ? null : _submitCredentials,
         ),
+        if (widget.onExplorePreview != null) ...[
+          const SizedBox(height: BloomSpacing.md),
+          BloomSecondaryButton(
+            label: 'Explore Sample Preview',
+            icon: Icons.visibility_outlined,
+            onPressed: _submitting ? null : widget.onExplorePreview,
+          ),
+          const SizedBox(height: BloomSpacing.xs),
+          Center(
+            child: Text(
+              'Try 3 sample reviewers & a 5-item drill before registering.',
+              style: BloomTypography.labelSm(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+              textAlign: TextAlign.center,
+            ),
+          ),
+        ],
       ],
     );
   }

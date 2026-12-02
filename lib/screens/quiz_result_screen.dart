@@ -5,61 +5,55 @@ import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 import 'quiz_screen.dart';
 
-/// Screen 5 from Google Stitch: Quiz & Exam Result
-/// Enforces the 75% LPT benchmark and the 2-retake / review-locks-retakes rule.
+/// Quiz & Exam Result Screen — Phase 7 upgrade:
+/// - No arbitrary retake limits or review lockouts!
+/// - Always allows viewing full explanations AND retaking anytime.
+/// - Displays First, Latest, and Best attempt scores separately.
 class QuizResultScreen extends StatefulWidget {
   const QuizResultScreen({
     super.key,
     required this.appState,
-    required this.initialResult,
+    required this.result,
+    this.customDurationSeconds,
   });
 
   final BloomAppState appState;
-  final QuizAttemptResult initialResult;
+  final QuizAttemptResult result;
+  final int? customDurationSeconds;
 
   @override
   State<QuizResultScreen> createState() => _QuizResultScreenState();
 }
 
 class _QuizResultScreenState extends State<QuizResultScreen> {
-  late QuizAttemptResult _result;
-
-  @override
-  void initState() {
-    super.initState();
-    _result = widget.initialResult;
-  }
+  bool _showAnswerReview = true;
 
   void _retakeQuiz() {
-    if (_result.isReviewLocked || _result.retakesRemaining <= 0) return;
     Navigator.of(context).pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => PracticeQuizScreen(
           appState: widget.appState,
-          title: _result.title,
-          subtitle: _result.subtitle,
-          questions: _result.questions,
-          subject: _result.subject,
-          isTimedExam: _result.isTimedExam,
-          retakesRemaining: _result.retakesRemaining - 1,
+          quizKey: widget.result.quizKey,
+          title: widget.result.title,
+          subtitle: widget.result.subtitle,
+          questions: widget.result.questions,
+          mode: widget.result.mode,
+          subject: widget.result.subject,
+          customDurationSeconds: widget.customDurationSeconds,
         ),
       ),
     );
   }
 
-  void _unlockAnswerReview() {
-    setState(() {
-      _result = _result.copyWith(isReviewLocked: true);
-    });
-  }
-
   @override
   Widget build(BuildContext context) {
-    final passed = _result.passedBenchmark;
-    final canRetake = !_result.isReviewLocked && _result.retakesRemaining > 0;
+    final cs = Theme.of(context).colorScheme;
+    final res = widget.result;
+    final stats = res.attemptStats ?? widget.appState.attemptStatsFor(res.quizKey);
+    final strong = res.meetsPracticeTarget;
 
     return Scaffold(
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -71,85 +65,39 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Header row
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Quiz Result', style: BloomTypography.headlineLg()),
-                      Text(
-                        '${_result.subtitle} • ${_result.totalItems}-Item Drill',
-                        style: BloomTypography.bodyMd(),
-                      ),
-                    ],
-                  ),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: BloomSpacing.md,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _result.isReviewLocked
-                          ? BloomColors.surfaceContainer
-                          : BloomColors.primaryContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.full),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          _result.isReviewLocked
-                              ? Icons.lock_outline
-                              : Icons.local_florist,
-                          size: 14,
-                          color: _result.isReviewLocked
-                              ? BloomColors.onSurfaceVariant
-                              : BloomColors.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          _result.isReviewLocked
-                              ? 'Retakes locked'
-                              : '${_result.retakesRemaining} ${_result.retakesRemaining == 1 ? 'retake' : 'retakes'} left',
-                          style: BloomTypography.labelMd(
-                            color: _result.isReviewLocked
-                                ? BloomColors.onSurfaceVariant
-                                : BloomColors.onPrimaryContainer,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
+              // Header
+              Text(
+                'Session Result',
+                style: BloomTypography.headlineLg(color: cs.secondary),
               ),
-              const SizedBox(height: BloomSpacing.xl),
+              Text(
+                '${res.mode.label} • ${res.subtitle}',
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
 
-              // Pass / Keep Growing benchmark banner
+              // Feedback Banner (honest practice framing)
               BloomCard(
                 radius: BloomRadius.xl,
-                backgroundColor: passed
+                backgroundColor: strong
                     ? BloomColors.successContainer
-                    : BloomColors.primaryContainer,
-                borderColor: passed
-                    ? BloomColors.success.withValues(alpha: 0.25)
+                    : cs.primaryContainer,
+                borderColor: strong
+                    ? BloomColors.success.withValues(alpha: 0.3)
                     : BloomColors.primary,
                 child: Row(
                   children: [
                     Container(
-                      width: 46,
-                      height: 46,
+                      width: 44,
+                      height: 44,
                       decoration: BoxDecoration(
-                        color: passed
-                            ? BloomColors.success
-                            : BloomColors.secondary,
+                        color: strong ? BloomColors.success : cs.secondary,
                         borderRadius: BorderRadius.circular(BloomRadius.md),
                       ),
                       child: Icon(
-                        passed ? Icons.verified : Icons.local_florist,
+                        strong ? Icons.verified : Icons.local_florist,
                         color: Colors.white,
-                        size: 24,
+                        size: 22,
                       ),
                     ),
                     const SizedBox(width: BloomSpacing.md),
@@ -158,26 +106,26 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            passed
-                                ? 'Great Job, Future Teacher!'
-                                : 'Keep Blooming, Future Teacher!',
+                            strong
+                                ? 'Strong Practice Session!'
+                                : 'Keep Growing, Future Teacher!',
                             style: BloomTypography.titleLg(
-                              color: passed
+                              color: strong
                                   ? BloomColors.onSuccessContainer
-                                  : BloomColors.onPrimaryContainer,
+                                  : cs.onPrimaryContainer,
                             ),
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            passed
-                                ? 'You passed the 75% LPT readiness benchmark.'
-                                : _result.belowFloor
-                                    ? 'Below the 50% PRC floor! Under LET rules, any subject under 50% fails the exam.'
-                                    : 'Target is 75% LPT readiness. Try a retake or review your answers.',
+                            strong
+                                ? 'You reached 75%+ practice accuracy on this set.'
+                                : res.belowFiftyPercent
+                                    ? 'Below 50% on this set — review the explanations below and try again anytime.'
+                                    : 'Review the explanations below to strengthen these concepts.',
                             style: BloomTypography.bodyMd(
-                              color: passed
+                              color: strong
                                   ? BloomColors.onSuccessContainer
-                                  : BloomColors.onPrimaryContainer,
+                                  : cs.onPrimaryContainer,
                             ),
                           ),
                         ],
@@ -188,24 +136,28 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               ),
               const SizedBox(height: BloomSpacing.lg),
 
-              // Final Score breakdown card
+              // Score Breakdown Card
               BloomCard(
                 radius: BloomRadius.xl,
                 child: Column(
                   children: [
-                    Text('Final Score', style: BloomTypography.labelMd()),
-                    const SizedBox(height: BloomSpacing.xs),
                     Text(
-                      '${_result.scorePercent}%',
-                      style: BloomTypography.metricLg(
-                        color: BloomColors.secondary,
-                      ).copyWith(fontSize: 40, height: 1.15),
+                      'Practice Accuracy',
+                      style: BloomTypography.labelMd(
+                        color: cs.onSurfaceVariant,
+                      ),
                     ),
-                    const SizedBox(height: BloomSpacing.xs),
+                    const SizedBox(height: 4),
                     Text(
-                      '${_result.correctCount} / ${_result.totalItems} Items • ${_result.formattedDuration}',
+                      '${res.scorePercent}%',
+                      style: BloomTypography.metricLg(color: cs.secondary)
+                          .copyWith(fontSize: 40, height: 1.15),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${res.correctCount} / ${res.totalItems} Correct • ${res.formattedDuration}',
                       style: BloomTypography.metricMd(
-                        color: BloomColors.onSurfaceVariant,
+                        color: cs.onSurfaceVariant,
                       ).copyWith(fontSize: 13),
                     ),
                     const SizedBox(height: BloomSpacing.lg),
@@ -214,7 +166,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                         Expanded(
                           child: _ScorePill(
                             label: 'Correct',
-                            value: '${_result.correctCount}',
+                            value: '${res.correctCount}',
                             bg: BloomColors.successContainer,
                             fg: BloomColors.onSuccessContainer,
                           ),
@@ -223,9 +175,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                         Expanded(
                           child: _ScorePill(
                             label: 'Incorrect',
-                            value: '${_result.incorrectCount}',
-                            bg: BloomColors.errorContainer,
-                            fg: BloomColors.onErrorContainer,
+                            value: '${res.incorrectCount}',
+                            bg: cs.errorContainer,
+                            fg: cs.onErrorContainer,
                           ),
                         ),
                       ],
@@ -233,67 +185,82 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: BloomSpacing.md),
 
-              // Retake policy notice
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(BloomSpacing.md),
-                decoration: BoxDecoration(
-                  color: BloomColors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(BloomRadius.md),
-                  border: Border.all(color: BloomColors.outlineVariant),
+              // First / Latest / Best Attempt Tracking
+              if (stats != null) ...[
+                const SizedBox(height: BloomSpacing.md),
+                BloomCard(
+                  padding: const EdgeInsets.all(BloomSpacing.md),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: _AttemptMetric(
+                          label: 'First',
+                          value: '${stats.firstScore}%',
+                        ),
+                      ),
+                      Expanded(
+                        child: _AttemptMetric(
+                          label: 'Latest',
+                          value: '${stats.latestScore}%',
+                        ),
+                      ),
+                      Expanded(
+                        child: _AttemptMetric(
+                          label: 'Best',
+                          value: '${stats.bestScore}%',
+                        ),
+                      ),
+                      Expanded(
+                        child: _AttemptMetric(
+                          label: 'Attempts',
+                          value: '${stats.attemptCount}',
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Text(
-                  'Up to 2 retakes allowed. Reviewing quiz results locks retakes.',
-                  style: BloomTypography.bodyMd(),
-                  textAlign: TextAlign.center,
-                ),
-              ),
+              ],
+
               const SizedBox(height: BloomSpacing.lg),
 
-              // Actions
+              // Actions — Unlimited retakes & always-accessible review
               BloomPrimaryButton(
-                label: canRetake
-                    ? 'Retake Quiz (${_result.retakesRemaining} left)'
-                    : 'Retakes Locked',
+                label: 'Retake Quiz',
                 icon: Icons.refresh,
-                onPressed: canRetake ? _retakeQuiz : null,
+                onPressed: _retakeQuiz,
               ),
               const SizedBox(height: BloomSpacing.md),
-              if (!_result.isReviewLocked) ...[
-                BloomSecondaryButton(
-                  label: 'Review Quiz Result',
-                  icon: Icons.fact_check_outlined,
-                  onPressed: _unlockAnswerReview,
-                ),
-                const SizedBox(height: BloomSpacing.md),
-              ],
               BloomSecondaryButton(
-                label: 'Go to Dashboard',
+                label: 'Go to Home',
                 icon: Icons.home_outlined,
                 onPressed: () => Navigator.of(context).pop(),
               ),
 
-              // Answer Review Section (visible once user unlocks review)
-              if (_result.isReviewLocked) ...[
-                const SizedBox(height: BloomSpacing.xl),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Answer Review', style: BloomTypography.headlineMd()),
-                    Text(
-                      'Retakes locked',
-                      style: BloomTypography.labelMd(
-                        color: BloomColors.onSurfaceVariant,
-                      ),
+              const SizedBox(height: BloomSpacing.xl),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Answer Explanations',
+                    style: BloomTypography.headlineMd(color: cs.onSurface),
+                  ),
+                  TextButton(
+                    onPressed: () =>
+                        setState(() => _showAnswerReview = !_showAnswerReview),
+                    child: Text(
+                      _showAnswerReview ? 'Hide' : 'Show',
+                      style: BloomTypography.labelLg(color: cs.secondary),
                     ),
-                  ],
-                ),
-                const SizedBox(height: BloomSpacing.md),
-                ...List.generate(_result.questions.length, (index) {
-                  final q = _result.questions[index];
-                  final userIdx = _result.selectedAnswers[q.id];
+                  ),
+                ],
+              ),
+
+              if (_showAnswerReview) ...[
+                const SizedBox(height: BloomSpacing.sm),
+                ...List.generate(res.questions.length, (index) {
+                  final q = res.questions[index];
+                  final userIdx = res.selectedAnswers[q.id];
                   final isCorrect = userIdx == q.correctIndex;
                   final userAnswerText = userIdx != null
                       ? q.choices[userIdx]
@@ -310,7 +277,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                             children: [
                               Text(
                                 'Question ${index + 1}',
-                                style: BloomTypography.labelLg(),
+                                style: BloomTypography.labelLg(
+                                  color: cs.onSurface,
+                                ),
                               ),
                               Container(
                                 padding: const EdgeInsets.symmetric(
@@ -320,7 +289,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                                 decoration: BoxDecoration(
                                   color: isCorrect
                                       ? BloomColors.successContainer
-                                      : BloomColors.errorContainer,
+                                      : cs.errorContainer,
                                   borderRadius:
                                       BorderRadius.circular(BloomRadius.full),
                                 ),
@@ -329,7 +298,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                                   style: BloomTypography.labelSm(
                                     color: isCorrect
                                         ? BloomColors.onSuccessContainer
-                                        : BloomColors.onErrorContainer,
+                                        : cs.onErrorContainer,
                                   ).copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ),
@@ -338,7 +307,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                           const SizedBox(height: BloomSpacing.sm),
                           Text(
                             q.prompt,
-                            style: BloomTypography.titleMd(),
+                            style: BloomTypography.titleMd(color: cs.onSurface),
                           ),
                           const SizedBox(height: BloomSpacing.sm),
                           Text(
@@ -346,7 +315,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                             style: BloomTypography.bodyMd(
                               color: isCorrect
                                   ? BloomColors.success
-                                  : BloomColors.error,
+                                  : cs.error,
                             ),
                           ),
                           if (!isCorrect) ...[
@@ -363,14 +332,15 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                             width: double.infinity,
                             padding: const EdgeInsets.all(BloomSpacing.sm),
                             decoration: BoxDecoration(
-                              color: BloomColors.surfaceContainerLow,
+                              color: cs.surfaceContainerLow,
                               borderRadius:
                                   BorderRadius.circular(BloomRadius.sm),
                             ),
                             child: Text(
                               q.rationale,
-                              style: BloomTypography.bodyMd()
-                                  .copyWith(fontSize: 13),
+                              style: BloomTypography.bodyMd(
+                                color: cs.onSurfaceVariant,
+                              ).copyWith(fontSize: 13),
                             ),
                           ),
                         ],
@@ -418,6 +388,31 @@ class _ScorePill extends StatelessWidget {
           Text(value, style: BloomTypography.metricLg(color: fg)),
         ],
       ),
+    );
+  }
+}
+
+class _AttemptMetric extends StatelessWidget {
+  const _AttemptMetric({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      children: [
+        Text(
+          label,
+          style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: 2),
+        Text(
+          value,
+          style: BloomTypography.metricMd(color: cs.secondary),
+        ),
+      ],
     );
   }
 }

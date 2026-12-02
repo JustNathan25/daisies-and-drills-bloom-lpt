@@ -23,7 +23,7 @@ Future<void> main() async {
       publishableKey: SupabaseConfig.publishableKey,
     );
   } catch (_) {
-    // Allow offline guest mode even if cloud initialization fails
+    // Allow offline mode even if cloud initialization fails
   }
   runApp(const BloomLptApp());
 }
@@ -59,6 +59,9 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) {
       _appState.reconcileStreakForToday();
+      if (_appState.isSignedIn && _appState.hasPendingSync) {
+        _appState.syncWithCloud();
+      }
     }
   }
 
@@ -81,15 +84,17 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
           );
         } else if (!_appState.isLoaded) {
           home = const Scaffold(
-            backgroundColor: BloomColors.surface,
             body: Center(
               child: CircularProgressIndicator(color: BloomColors.primary),
             ),
           );
-        } else if (!_appState.isSignedIn && !widget.bypassAuthForTest) {
+        } else if (!_appState.isSignedIn &&
+            !_appState.isPreviewMode &&
+            !widget.bypassAuthForTest) {
           home = AuthScreen(
             appState: _appState,
             onAuthenticated: () => setState(() {}),
+            onExplorePreview: () => _appState.enterPreviewMode(),
           );
         } else if (!_appState.onboardingCompleted &&
             !widget.skipOnboardingForTest) {
@@ -108,6 +113,18 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
           title: 'Daisies&Drills',
           debugShowCheckedModeBanner: false,
           theme: buildBloomTheme(),
+          darkTheme: buildBloomDarkTheme(),
+          themeMode: _appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+          builder: (context, child) {
+            final mq = MediaQuery.of(context);
+            return MediaQuery(
+              data: mq.copyWith(
+                textScaler: TextScaler.linear(_appState.textScale),
+                disableAnimations: _appState.reducedMotion,
+              ),
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: home,
         );
       },
@@ -115,6 +132,8 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
   }
 }
 
+/// Simplified 4-tab main shell: Home, Learn, Practice, Progress.
+/// Profile & Settings open cleanly from the top-right Profile icon.
 class BloomMainShell extends StatefulWidget {
   const BloomMainShell({
     super.key,
@@ -132,29 +151,67 @@ class BloomMainShell extends StatefulWidget {
 class _BloomMainShellState extends State<BloomMainShell> {
   int _tabIndex = 0;
 
-  void _launchDrill({
-    required String title,
-    required String subtitle,
-    required List<LptQuestion> questions,
-    LptSubject? subject,
-    bool isTimedExam = false,
-  }) {
+  void _openProfile() {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => PracticeQuizScreen(
+        builder: (_) => ProfileScreen(
           appState: widget.appState,
-          title: title,
-          subtitle: subtitle,
-          questions: questions,
-          subject: subject,
-          isTimedExam: isTimedExam,
+          onReplaySplash: widget.onReplaySplash,
+          onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
         ),
       ),
     );
   }
 
+  void _launchQuiz({
+    required String quizKey,
+    required String title,
+    required String subtitle,
+    required List<LptQuestion> questions,
+    required QuizMode mode,
+    LptSubject? subject,
+    int? customDurationSeconds,
+    InProgressQuizDraft? draft,
+  }) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => PracticeQuizScreen(
+          appState: widget.appState,
+          quizKey: quizKey,
+          title: title,
+          subtitle: subtitle,
+          questions: questions,
+          mode: mode,
+          subject: subject,
+          customDurationSeconds: customDurationSeconds,
+          initialDraft: draft,
+        ),
+      ),
+    );
+  }
+
+  void _resumeDraft() {
+    final draft = widget.appState.inProgressDraft;
+    if (draft == null) return;
+    final qs = widget.appState.questionsByIds(draft.questionIds);
+    if (qs.isEmpty) {
+      widget.appState.clearQuizDraft();
+      return;
+    }
+    _launchQuiz(
+      quizKey: draft.quizKey,
+      title: draft.title,
+      subtitle: draft.subtitle,
+      questions: qs,
+      mode: draft.mode,
+      subject: draft.subject,
+      draft: draft,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return ListenableBuilder(
       listenable: widget.appState,
       builder: (context, _) {
@@ -162,41 +219,46 @@ class _BloomMainShellState extends State<BloomMainShell> {
           HomeDashboardScreen(
             appState: widget.appState,
             onNavigateTab: (index) => setState(() => _tabIndex = index),
-            onStartDrill: _launchDrill,
+            onOpenProfile: _openProfile,
+            onStartQuiz: _launchQuiz,
+            onResumeDraft: _resumeDraft,
+            onCreateAccountFromPreview: () => widget.appState.exitPreviewMode(),
           ),
           StudyMaterialsScreen(
             appState: widget.appState,
-            onStartDrill: _launchDrill,
+            onOpenProfile: _openProfile,
+            onStartQuiz: _launchQuiz,
           ),
           QuizHubScreen(
             appState: widget.appState,
-            onStartDrill: _launchDrill,
+            onOpenProfile: _openProfile,
+            onStartQuiz: _launchQuiz,
           ),
           MyProgressScreen(
             appState: widget.appState,
+            onOpenProfile: _openProfile,
             onDrillWeakestTopic: (subject) {
-              _launchDrill(
-                title: '${subject.shortLabel} Focus Drill',
-                subtitle: 'Weakest Topic Booster',
+              _launchQuiz(
+                quizKey: 'weak_${subject.name}',
+                title: '${subject.shortLabel} Focus Practice',
+                subtitle: subject.fullLabel,
                 questions: widget.appState.questionsForSubject(subject),
+                mode: QuizMode.practice,
                 subject: subject,
               );
             },
           ),
-          ProfileScreen(
-            appState: widget.appState,
-            onReplaySplash: widget.onReplaySplash,
-          ),
         ];
 
         return Scaffold(
-          backgroundColor: BloomColors.surface,
+          backgroundColor: cs.surface,
           body: IndexedStack(
             index: _tabIndex,
             children: screens,
           ),
           bottomNavigationBar: BloomBottomNavBar(
             currentIndex: _tabIndex,
+            isFilipino: widget.appState.isFilipino,
             onTap: (index) => setState(() => _tabIndex = index),
           ),
         );

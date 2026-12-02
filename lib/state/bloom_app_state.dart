@@ -6,9 +6,10 @@ import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
 import '../services/supabase_sync_service.dart';
 
-/// Persistent, offline-first state store for Daisies & Drills: Bloom LPT.
-/// Starts at zero pre-data for every new learner, persists locally via
-/// SharedPreferences, and automatically syncs with Supabase when signed in.
+/// Single ChangeNotifier state store for Daisies&Drills: Bloom LPT.
+/// Power in the background (offline-first persistence, deduplicated Supabase sync,
+/// spaced repetition, First/Latest/Best attempt stats, personalized recommendations,
+/// accessibility preferences), simplicity on the surface.
 class BloomAppState extends ChangeNotifier {
   BloomAppState({
     SupabaseSyncService? syncService,
@@ -16,21 +17,25 @@ class BloomAppState extends ChangeNotifier {
   })  : _sync = syncService ?? SupabaseSyncService(),
         _now = nowProvider ?? DateTime.now;
 
-  static const String _storageKey = 'bloom_lpt_user_state_v1';
+  static const String _storageKey = 'bloom_lpt_user_state_v2';
 
   final SupabaseSyncService _sync;
   final DateTime Function() _now;
 
   bool _isLoaded = false;
   bool _onboardingCompleted = false;
+  bool _isPreviewMode = false;
   bool _isSyncing = false;
+  bool _hasPendingSync = false;
   String? _lastSyncError;
 
+  // Profile & PRC Track
   String _learnerName = '';
   LptLevel _level = LptLevel.secondary;
   String _major = 'English';
-  DateTime _targetExamDate = DateTime.now().add(const Duration(days: 60));
+  DateTime? _targetExamDate;
 
+  // Streak & Drills
   int _streakDays = 0;
   int _bestStreakDays = 0;
   String? _lastStudyDateYmd;
@@ -38,35 +43,71 @@ class BloomAppState extends ChangeNotifier {
   int _drillsCompleted = 0;
   final int _weeklyDrillGoal = 150;
 
+  // Learning & Quiz Data
   final Map<String, double> _moduleProgress = {};
   final Set<String> _savedModuleIds = {};
   final Set<String> _bookmarkedIds = {};
   final Set<String> _incorrectIds = {};
+  final Map<String, String> _nextReviewAtIso = {};
   final List<QuizSessionRecord> _sessions = [];
-
+  final Map<String, QuizAttemptStats> _attemptStats = {};
   final Map<LptSubject, int> _subjectCorrect = {};
   final Map<LptSubject, int> _subjectAttempted = {};
+  final List<LptQuestion> _remoteCmsQuestions = [];
+  InProgressQuizDraft? _inProgressDraft;
 
+  // Accessibility & Comfort Preferences
+  bool _isDarkMode = false;
+  double _textScale = 1.0; // 0.9 = Small, 1.0 = Normal, 1.15 = Large
+  bool _reducedMotion = false;
+  String _languageCode = 'en'; // 'en' or 'fil'
+  bool _studyRemindersEnabled = false;
+
+  // Getters
   bool get isLoaded => _isLoaded;
   bool get onboardingCompleted => _onboardingCompleted;
+  bool get isPreviewMode => _isPreviewMode;
   bool get isSignedIn => _sync.isSignedIn;
   bool get isSyncing => _isSyncing;
+  bool get hasPendingSync => _hasPendingSync;
   String? get userEmail => _sync.userEmail;
   String? get lastSyncError => _lastSyncError;
 
-  String get learnerName =>
-      _learnerName.trim().isEmpty ? 'Future Teacher' : _learnerName.trim();
+  bool get isDarkMode => _isDarkMode;
+  double get textScale => _textScale;
+  bool get reducedMotion => _reducedMotion;
+  String get languageCode => _languageCode;
+  bool get isFilipino => _languageCode == 'fil';
+  bool get studyRemindersEnabled => _studyRemindersEnabled;
+
+  String get learnerName => _learnerName.trim().isEmpty
+      ? (isFilipino ? 'Guro' : 'Future Teacher')
+      : _learnerName.trim();
   LptLevel get level => _level;
   String get major => _major;
   String get trackSummary => _level == LptLevel.elementary
       ? 'Elementary (BEEd)'
       : 'Secondary (BSEd) • $_major';
 
-  DateTime get targetExamDate => _targetExamDate;
+  DateTime? get targetExamDate => _targetExamDate;
+  int? get daysUntilExam {
+    final target = _targetExamDate;
+    if (target == null) return null;
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    final examDay = DateTime(target.year, target.month, target.day);
+    final diff = examDay.difference(today).inDays;
+    return diff < 0 ? 0 : diff;
+  }
+
   int get streakDays => _streakDays;
   int get bestStreakDays => _bestStreakDays;
   int get drillsCompleted => _drillsCompleted;
   int get weeklyDrillGoal => _weeklyDrillGoal;
+  InProgressQuizDraft? get inProgressDraft => _inProgressDraft;
+
+  /// Helper for English / Filipino localized UI strings.
+  String tr(String en, String fil) => isFilipino ? fil : en;
 
   String _formatYmd(DateTime dt) =>
       '${dt.year}-${dt.month.toString().padLeft(2, '0')}-${dt.day.toString().padLeft(2, '0')}';
@@ -84,7 +125,6 @@ class BloomAppState extends ChangeNotifier {
 
   bool get studiedToday => _lastStudyDateYmd == _formatYmd(_now());
 
-  /// Returns the last 7 calendar days ending today for the streak calendar UI.
   List<({String dayLetter, String ymd, bool completed, bool isToday})>
       get last7DaysActivity {
     const letters = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -102,39 +142,11 @@ class BloomAppState extends ChangeNotifier {
     });
   }
 
-  /// Checks whether the learner missed a calendar day and resets an expired streak to 0.
-  void reconcileStreakForToday() {
-    if (_streakDays == 0 || _lastStudyDateYmd == null) return;
-    final last = _parseYmd(_lastStudyDateYmd);
-    if (last == null) return;
-    final now = _now();
-    final today = DateTime(now.year, now.month, now.day);
-    final gapDays = today.difference(last).inDays;
-    if (gapDays > 1) {
-      _streakDays = 0;
-      notifyListeners();
-      _saveToStorage();
-      _syncProfileInBackground();
-    }
-  }
-
-  int get daysUntilExam {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    final target = DateTime(
-      _targetExamDate.year,
-      _targetExamDate.month,
-      _targetExamDate.day,
-    );
-    final diff = target.difference(today).inDays;
-    return diff < 0 ? 0 : diff;
-  }
-
   List<LptSubject> get activeSubjects => _level.activeSubjects;
 
   List<StudyModule> get modules {
     final active = activeSubjects.toSet();
-    return LptContentBank.modules
+    final filtered = LptContentBank.modules
         .where(
           (m) =>
               active.contains(m.subject) &&
@@ -147,20 +159,28 @@ class BloomAppState extends ChangeNotifier {
           ),
         )
         .toList();
+    // In limited preview mode, expose 3 sample modules so users can explore freely
+    return _isPreviewMode ? filtered.take(3).toList() : filtered;
   }
 
   List<LptQuestion> get allQuestions {
     final active = activeSubjects.toSet();
-    return LptContentBank.questions
+    // Merge bundled offline bank with any published remote CMS questions (deduped by id)
+    final merged = <String, LptQuestion>{
+      for (final q in LptContentBank.questions) q.id: q,
+      for (final q in _remoteCmsQuestions)
+        if (q.reviewStatus == QuestionReviewStatus.published) q.id: q,
+    };
+    final filtered = merged.values
         .where(
           (q) =>
               active.contains(q.subject) &&
               (q.majorTag == null || q.majorTag == _major),
         )
         .toList();
+    return _isPreviewMode ? filtered.take(5).toList() : filtered;
   }
 
-  /// Distinct PRC TOS subject areas / clusters for a given exam component.
   List<String> subCategoriesFor(LptSubject? subject) {
     final pool = subject == null ? allQuestions : questionsForSubject(subject);
     final seen = <String>{};
@@ -173,23 +193,48 @@ class BloomAppState extends ChangeNotifier {
     return result;
   }
 
-  List<LptQuestion> questionsForSubCategory(String subCategory) {
-    return allQuestions.where((q) => q.subCategory == subCategory).toList();
+  List<LptQuestion> questionsForSubCategory(String subCategory) =>
+      allQuestions.where((q) => q.subCategory == subCategory).toList();
+
+  List<LptQuestion> questionsForSubject(LptSubject? subject) {
+    if (subject == null) return List<LptQuestion>.from(allQuestions);
+    return allQuestions.where((q) => q.subject == subject).toList();
+  }
+
+  List<LptQuestion> questionsByIds(List<String> ids) {
+    final map = {for (final q in allQuestions) q.id: q};
+    return ids.map((id) => map[id]).whereType<LptQuestion>().toList();
   }
 
   List<QuizSessionRecord> get recentSessions => List.unmodifiable(_sessions);
 
-  int? get avgMockScore {
-    final timed = _sessions.where((s) => s.isTimedExam).toList();
-    if (timed.isEmpty) {
-      if (_sessions.isEmpty) return null;
-      final sum = _sessions.fold<int>(0, (acc, s) => acc + s.scorePercent);
-      return (sum / _sessions.length).round();
-    }
-    final sum = timed.fold<int>(0, (acc, s) => acc + s.scorePercent);
-    return (sum / timed.length).round();
+  QuizAttemptStats? attemptStatsFor(String quizKey) => _attemptStats[quizKey];
+
+  /// Review coverage percentage across available study modules.
+  int get reviewCoveragePercent {
+    final list = modules;
+    if (list.isEmpty) return 0;
+    final sum = list.fold<double>(0.0, (acc, m) => acc + m.progress);
+    return ((sum / list.length) * 100).round().clamp(0, 100);
   }
 
+  int? get mockExamPerformance {
+    final mocks = _sessions.where((s) => s.mode == QuizMode.mockExam).toList();
+    if (mocks.isEmpty) return null;
+    final sum = mocks.fold<int>(0, (acc, s) => acc + s.scorePercent);
+    return (sum / mocks.length).round();
+  }
+
+  int? get averagePracticeAccuracy {
+    if (_sessions.isEmpty) return null;
+    final sum = _sessions.fold<int>(0, (acc, s) => acc + s.scorePercent);
+    return (sum / _sessions.length).round();
+  }
+
+  int attemptsFor(LptSubject subject) => _subjectAttempted[subject] ?? 0;
+
+  /// Reliable subject performance requires at least 5 answered items;
+  /// still returns the raw % while `hasReliableSample(subject)` flags small samples.
   int? masteryFor(LptSubject subject) {
     final attempted = _subjectAttempted[subject] ?? 0;
     if (attempted == 0) return null;
@@ -197,7 +242,11 @@ class BloomAppState extends ChangeNotifier {
     return ((correct / attempted) * 100).round().clamp(0, 100);
   }
 
-  int get overallReadiness {
+  bool hasReliableSample(LptSubject subject) => attemptsFor(subject) >= 5;
+
+  /// PRC-weighted practice performance (clearly labeled as Practice Accuracy,
+  /// NOT an official PRC passing guarantee).
+  int get overallPracticePerformance {
     double weightedSum = 0;
     double weightUsed = 0;
     for (final subject in activeSubjects) {
@@ -212,10 +261,12 @@ class BloomAppState extends ChangeNotifier {
     return (weightedSum / weightUsed).round();
   }
 
-  bool get hasSubjectBelowFloor {
+  bool get hasSubjectBelowFifty {
     for (final subject in activeSubjects) {
       final score = masteryFor(subject);
-      if (score != null && score < 50) return true;
+      if (score != null && hasReliableSample(subject) && score < 50) {
+        return true;
+      }
     }
     return false;
   }
@@ -233,15 +284,17 @@ class BloomAppState extends ChangeNotifier {
     return weakest ?? LptSubject.profEd;
   }
 
+  StudyModule? get unfinishedModule {
+    for (final m in modules) {
+      if (m.progress > 0 && !m.isCompleted) return m;
+    }
+    return null;
+  }
+
   StudyModule get continueReadingModule {
     final list = modules;
-    return list.firstWhere(
-      (m) => m.progress > 0 && !m.isCompleted,
-      orElse: () => list.firstWhere(
-        (m) => !m.isCompleted,
-        orElse: () => list.first,
-      ),
-    );
+    return unfinishedModule ??
+        list.firstWhere((m) => !m.isCompleted, orElse: () => list.first);
   }
 
   int get bookmarkedCount => bookmarkedQuestions.length;
@@ -255,15 +308,186 @@ class BloomAppState extends ChangeNotifier {
   List<LptQuestion> get incorrectQuestions =>
       allQuestions.where((q) => _incorrectIds.contains(q.id)).toList();
 
-  List<LptQuestion> questionsForSubject(LptSubject? subject) {
-    if (subject == null) return List<LptQuestion>.from(allQuestions);
-    return allQuestions.where((q) => q.subject == subject).toList();
+  /// Spaced repetition: questions whose scheduled next review time has arrived.
+  List<LptQuestion> get dueForSpacedReview {
+    final now = _now();
+    return allQuestions.where((q) {
+      final iso = _nextReviewAtIso[q.id];
+      if (iso == null) return false;
+      final due = DateTime.tryParse(iso);
+      return due != null && !due.isAfter(now);
+    }).toList();
+  }
+
+  /// Personalized "What should I study today?" recommendation with clear reason.
+  StudyRecommendation get dailyRecommendation {
+    final missed = incorrectQuestions;
+    if (missed.length >= 3) {
+      return StudyRecommendation(
+        type: RecommendationType.reviewMistakes,
+        title: tr(
+          'Review ${missed.length} Missed Questions',
+          'Balikan ang ${missed.length} Maling Sagot',
+        ),
+        reason: tr(
+          'Revisiting items you missed builds faster retention than new drills.',
+          'Mas mabilis ang pagkatuto kapag binabalikan ang mga tanong na namali.',
+        ),
+        actionLabel: tr('Review Mistakes', 'Balikan Ngayon'),
+        estimatedMinutes: (missed.length * 0.8).ceil().clamp(3, 15),
+      );
+    }
+
+    final due = dueForSpacedReview;
+    if (due.isNotEmpty) {
+      return StudyRecommendation(
+        type: RecommendationType.spacedRepetition,
+        title: tr(
+          'Spaced Review (${due.length} due)',
+          'Spaced Review (${due.length} tanong)',
+        ),
+        reason: tr(
+          'These items are due today to lock concepts into long-term memory.',
+          'Nakatakdang balikan ngayon upang mas tumibay ang iyong memorya.',
+        ),
+        actionLabel: tr('Start Quick Review', 'Simulan ang Review'),
+        estimatedMinutes: (due.length * 0.8).ceil().clamp(3, 10),
+      );
+    }
+
+    final unfinished = unfinishedModule;
+    if (unfinished != null) {
+      return StudyRecommendation(
+        type: RecommendationType.unfinishedModule,
+        title: unfinished.title,
+        reason: tr(
+          'You are ${(unfinished.progress * 100).round()}% through this reviewer — finish it and take its short quiz.',
+          'Nasa ${(unfinished.progress * 100).round()}% ka na rito — tapusin at subukan ang maikling quiz.',
+        ),
+        actionLabel: tr('Continue Reviewing', 'Ipagpatuloy ang Pagbasa'),
+        estimatedMinutes: unfinished.readMinutes,
+        moduleId: unfinished.id,
+        subject: unfinished.subject,
+        subCategory: unfinished.subCategory,
+      );
+    }
+
+    if (_drillsCompleted > 0) {
+      final weak = weakestSubject;
+      final score = masteryFor(weak);
+      return StudyRecommendation(
+        type: RecommendationType.neglectedSubject,
+        title: tr(
+          'Focus on ${weak.shortLabel}',
+          'Magpokus sa ${weak.shortLabel}',
+        ),
+        reason: score == null
+            ? tr(
+                'You haven’t practiced ${weak.fullLabel} yet — try a short 5-item session.',
+                'Hindi mo pa nasusubukan ang ${weak.fullLabel} — magsimula sa 5 tanong.',
+              )
+            : tr(
+                '${weak.shortLabel} is currently your lowest practice area ($score%).',
+                'Pinakamababa sa ngayon ang iyong accuracy sa ${weak.shortLabel} ($score%).',
+              ),
+        actionLabel: tr('Practice ${weak.shortLabel}', 'Mag-practice'),
+        estimatedMinutes: 5,
+        subject: weak,
+      );
+    }
+
+    return StudyRecommendation(
+      type: RecommendationType.quickStarter,
+      title: tr(
+        'Quick 5-Item Starter Drill',
+        'Maikling 5-Item Starter Drill',
+      ),
+      reason: tr(
+        'A calm 5-minute practice with instant explanations to start your LPT review.',
+        'Isang maikling 5-minutong drill na may agarang paliwanag para sa magandang simula.',
+      ),
+      actionLabel: tr('Start 5-Item Practice', 'Simulan ang Drill'),
+      estimatedMinutes: 5,
+    );
+  }
+
+  /// Checks whether the learner missed a calendar day and resets an expired streak to 0.
+  void reconcileStreakForToday() {
+    if (_streakDays == 0 || _lastStudyDateYmd == null) return;
+    final last = _parseYmd(_lastStudyDateYmd);
+    if (last == null) return;
+    final now = _now();
+    final today = DateTime(now.year, now.month, now.day);
+    if (today.difference(last).inDays > 1) {
+      _streakDays = 0;
+      notifyListeners();
+      _saveToStorage();
+      _syncProfileInBackground();
+    }
+  }
+
+  // Limited Local Preview Mode (explore before registering)
+  void enterPreviewMode() {
+    _isPreviewMode = true;
+    _onboardingCompleted = true;
+    notifyListeners();
+  }
+
+  void exitPreviewMode() {
+    _isPreviewMode = false;
+    notifyListeners();
+  }
+
+  // Accessibility & Comfort Setters
+  Future<void> setDarkMode(bool value) async {
+    _isDarkMode = value;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setTextScale(double value) async {
+    _textScale = value.clamp(0.85, 1.25);
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setReducedMotion(bool value) async {
+    _reducedMotion = value;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setLanguageCode(String code) async {
+    _languageCode = code == 'fil' ? 'fil' : 'en';
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setStudyRemindersEnabled(bool value) async {
+    _studyRemindersEnabled = value;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  // Resumable Quiz Drafts (Offline Convenience)
+  void saveQuizDraft(InProgressQuizDraft draft) {
+    _inProgressDraft = draft;
+    notifyListeners();
+    _saveToStorage();
+  }
+
+  void clearQuizDraft() {
+    if (_inProgressDraft == null) return;
+    _inProgressDraft = null;
+    notifyListeners();
+    _saveToStorage();
   }
 
   Future<void> loadFromStorage() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final raw = prefs.getString(_storageKey);
+      final raw =
+          prefs.getString(_storageKey) ?? prefs.getString('bloom_lpt_user_state_v1');
       if (raw != null && raw.isNotEmpty) {
         final map = jsonDecode(raw) as Map<String, dynamic>;
         _onboardingCompleted = map['onboardingCompleted'] as bool? ?? false;
@@ -275,19 +499,23 @@ class BloomAppState extends ChangeNotifier {
         );
         _major = map['major'] as String? ?? 'English';
         final examIso = map['targetExamDate'] as String?;
-        if (examIso != null) {
-          _targetExamDate = DateTime.tryParse(examIso) ?? _targetExamDate;
-        }
+        _targetExamDate = examIso != null ? DateTime.tryParse(examIso) : null;
+
         _streakDays = (map['streakDays'] as num?)?.toInt() ?? 0;
         _bestStreakDays = (map['bestStreakDays'] as num?)?.toInt() ?? _streakDays;
         _lastStudyDateYmd = map['lastStudyDateYmd'] as String?;
         _studyDatesYmd
           ..clear()
           ..addAll(((map['studyDatesYmd'] as List?) ?? []).cast<String>());
-        if (_lastStudyDateYmd != null) {
-          _studyDatesYmd.add(_lastStudyDateYmd!);
-        }
+        if (_lastStudyDateYmd != null) _studyDatesYmd.add(_lastStudyDateYmd!);
         _drillsCompleted = (map['drillsCompleted'] as num?)?.toInt() ?? 0;
+        _hasPendingSync = map['hasPendingSync'] as bool? ?? false;
+
+        _isDarkMode = map['isDarkMode'] as bool? ?? false;
+        _textScale = (map['textScale'] as num?)?.toDouble() ?? 1.0;
+        _reducedMotion = map['reducedMotion'] as bool? ?? false;
+        _languageCode = map['languageCode'] as String? ?? 'en';
+        _studyRemindersEnabled = map['studyRemindersEnabled'] as bool? ?? false;
 
         final modProg = map['moduleProgress'] as Map<String, dynamic>?;
         if (modProg != null) {
@@ -310,6 +538,15 @@ class BloomAppState extends ChangeNotifier {
           ..clear()
           ..addAll(((map['incorrectIds'] as List?) ?? []).cast<String>());
 
+        final rawReviews = map['nextReviewAtIso'] as Map<String, dynamic>?;
+        if (rawReviews != null) {
+          _nextReviewAtIso
+            ..clear()
+            ..addEntries(
+              rawReviews.entries.map((e) => MapEntry(e.key, e.value.toString())),
+            );
+        }
+
         final rawSessions = (map['sessions'] as List?) ?? [];
         _sessions
           ..clear()
@@ -320,6 +557,28 @@ class BloomAppState extends ChangeNotifier {
               ),
             ),
           );
+
+        final rawAttempts = map['attemptStats'] as Map<String, dynamic>?;
+        if (rawAttempts != null) {
+          _attemptStats
+            ..clear()
+            ..addEntries(
+              rawAttempts.entries.map(
+                (e) => MapEntry(
+                  e.key,
+                  QuizAttemptStats.fromJson(
+                    Map<String, dynamic>.from(e.value as Map),
+                  ),
+                ),
+              ),
+            );
+        }
+
+        if (map['inProgressDraft'] is Map) {
+          _inProgressDraft = InProgressQuizDraft.fromJson(
+            Map<String, dynamic>.from(map['inProgressDraft'] as Map),
+          );
+        }
 
         final corr = map['subjectCorrect'] as Map<String, dynamic>?;
         final att = map['subjectAttempted'] as Map<String, dynamic>?;
@@ -335,7 +594,7 @@ class BloomAppState extends ChangeNotifier {
         }
       }
     } catch (_) {
-      // Fallback safely to fresh zero-state
+      // Fallback safely to zero-state
     } finally {
       _isLoaded = true;
       reconcileStreakForToday();
@@ -347,155 +606,198 @@ class BloomAppState extends ChangeNotifier {
     }
   }
 
-  /// Creates a new Supabase account and triggers an email confirmation code.
-  /// Returns true if email OTP confirmation is required before entering the app.
   Future<bool> signUpWithEmail({
     required String email,
     required String password,
   }) async {
     final res = await _sync.signUp(email: email, password: password);
     if (res.session != null) {
-      await syncWithCloud(preferLocalIfCloudEmpty: false);
+      _isPreviewMode = false;
+      await syncWithCloud();
       notifyListeners();
       return false;
     }
     return true;
   }
 
-  /// Verifies the 6-digit email confirmation code sent by Supabase.
   Future<void> verifySignupCode({
     required String email,
     required String code,
   }) async {
     await _sync.verifySignupOtp(email: email, token: code);
-    await syncWithCloud(preferLocalIfCloudEmpty: false);
+    _isPreviewMode = false;
+    await syncWithCloud();
     notifyListeners();
   }
 
-  /// Resends the email confirmation code for a pending sign-up.
   Future<void> resendSignupCode({required String email}) async {
     await _sync.resendSignupOtp(email: email);
   }
 
-  /// Signs in with Email/Password and pulls existing cloud progress.
   Future<void> signInWithEmail({
     required String email,
     required String password,
   }) async {
     await _sync.signIn(email: email, password: password);
-    await syncWithCloud(preferLocalIfCloudEmpty: false);
+    _isPreviewMode = false;
+    await syncWithCloud();
     notifyListeners();
   }
 
-  /// Signs out of Supabase and clears local cached user state so the next
-  /// user starts cleanly on the Auth screen.
   Future<void> signOut() async {
     await _sync.signOut();
+    _isPreviewMode = false;
     _onboardingCompleted = false;
     _learnerName = '';
+    _targetExamDate = null;
     _streakDays = 0;
     _bestStreakDays = 0;
     _lastStudyDateYmd = null;
     _studyDatesYmd.clear();
     _drillsCompleted = 0;
+    _hasPendingSync = false;
     _moduleProgress.clear();
     _savedModuleIds.clear();
     _bookmarkedIds.clear();
     _incorrectIds.clear();
+    _nextReviewAtIso.clear();
     _sessions.clear();
+    _attemptStats.clear();
     _subjectCorrect.clear();
     _subjectAttempted.clear();
+    _inProgressDraft = null;
     await _saveToStorage();
     notifyListeners();
   }
 
-  /// Two-way sync: pulls cloud snapshot if present, or uploads local guest progress.
-  Future<void> syncWithCloud({bool preferLocalIfCloudEmpty = true}) async {
-    if (!_sync.isSignedIn) return;
+  /// Deduplicated two-way cloud sync. Never loses offline local sessions
+  /// and never duplicates sessions already present in Supabase.
+  Future<void> syncWithCloud() async {
+    if (!_sync.isSignedIn || _isPreviewMode) return;
     _isSyncing = true;
     _lastSyncError = null;
     notifyListeners();
 
     try {
-      final snapshot = await _sync.pullCloudState();
-      if (snapshot != null && snapshot.hasAnyData) {
-        final profile = snapshot.profile;
-        if (profile != null) {
-          _learnerName = profile['learner_name'] as String? ?? _learnerName;
-          final levelStr = profile['lpt_level'] as String?;
-          _level = LptLevel.values.firstWhere(
-            (l) => l.name == levelStr,
-            orElse: () => _level,
-          );
-          _major = profile['major'] as String? ?? _major;
-          final examStr = profile['target_exam_date'] as String?;
-          if (examStr != null) {
-            _targetExamDate = DateTime.tryParse(examStr) ?? _targetExamDate;
-          }
-          _streakDays = (profile['streak_days'] as num?)?.toInt() ?? _streakDays;
-          _bestStreakDays =
-              (profile['best_streak_days'] as num?)?.toInt() ?? _bestStreakDays;
-          _lastStudyDateYmd = profile['last_study_date'] as String?;
-          final cloudDates = (profile['study_dates'] as List?)?.cast<String>();
-          if (cloudDates != null) {
-            _studyDatesYmd
-              ..clear()
-              ..addAll(cloudDates);
-          }
-          if (_lastStudyDateYmd != null) {
-            _studyDatesYmd.add(_lastStudyDateYmd!);
-          }
-          _drillsCompleted =
-              (profile['drills_completed'] as num?)?.toInt() ?? _drillsCompleted;
-          _onboardingCompleted = true;
-          reconcileStreakForToday();
-        }
-
-        if (snapshot.sessions.isNotEmpty) {
-          _sessions
-            ..clear()
-            ..addAll(
-              snapshot.sessions.map(
-                (row) => QuizSessionRecord(
-                  id: row['client_session_id'] as String? ??
-                      (row['id'] as String? ?? ''),
-                  title: row['title'] as String? ?? 'Drill Session',
-                  timestampIso: row['completed_at'] as String? ??
-                      DateTime.now().toIso8601String(),
-                  totalItems: (row['total_items'] as num?)?.toInt() ?? 0,
-                  correctCount: (row['correct_count'] as num?)?.toInt() ?? 0,
-                  scorePercent: (row['score_percent'] as num?)?.toInt() ?? 0,
-                  isTimedExam: row['is_timed_exam'] as bool? ?? false,
-                  subjectName: row['subject_name'] as String?,
-                ),
-              ),
-            );
-        }
-
-        _bookmarkedIds.clear();
-        _incorrectIds.clear();
-        for (final row in snapshot.questionStates) {
-          final qId = row['question_id'] as String?;
-          if (qId == null) continue;
-          if (row['is_bookmarked'] == true) _bookmarkedIds.add(qId);
-          if (row['is_incorrect'] == true) _incorrectIds.add(qId);
-        }
-
-        _moduleProgress.clear();
-        _savedModuleIds.clear();
-        for (final row in snapshot.moduleProgress) {
-          final mId = row['module_id'] as String?;
-          if (mId == null) continue;
-          _moduleProgress[mId] = (row['progress'] as num?)?.toDouble() ?? 0.0;
-          if (row['is_saved'] == true) _savedModuleIds.add(mId);
-        }
-
-        await _saveToStorage();
-      } else if (preferLocalIfCloudEmpty && _onboardingCompleted) {
+      // First push any pending offline local changes so nothing is lost
+      if (_hasPendingSync && _onboardingCompleted) {
         await _pushFullStateToCloud();
       }
+
+      final snapshot = await _sync.pullCloudState();
+      if (snapshot != null) {
+        if (snapshot.cmsQuestions.isNotEmpty) {
+          _remoteCmsQuestions
+            ..clear()
+            ..addAll(snapshot.cmsQuestions);
+        }
+
+        if (snapshot.hasAnyData) {
+          final profile = snapshot.profile;
+          if (profile != null) {
+            _learnerName = profile['learner_name'] as String? ?? _learnerName;
+            final levelStr = profile['lpt_level'] as String?;
+            _level = LptLevel.values.firstWhere(
+              (l) => l.name == levelStr,
+              orElse: () => _level,
+            );
+            _major = profile['major'] as String? ?? _major;
+            final examStr = profile['target_exam_date'] as String?;
+            if (examStr != null) {
+              _targetExamDate = DateTime.tryParse(examStr) ?? _targetExamDate;
+            }
+            final cloudStreak = (profile['streak_days'] as num?)?.toInt() ?? 0;
+            final cloudBest =
+                (profile['best_streak_days'] as num?)?.toInt() ?? 0;
+            if (cloudStreak > _streakDays) _streakDays = cloudStreak;
+            if (cloudBest > _bestStreakDays) _bestStreakDays = cloudBest;
+            _lastStudyDateYmd =
+                profile['last_study_date'] as String? ?? _lastStudyDateYmd;
+            final cloudDates =
+                (profile['study_dates'] as List?)?.cast<String>() ?? const [];
+            _studyDatesYmd.addAll(cloudDates);
+            final cloudDrills =
+                (profile['drills_completed'] as num?)?.toInt() ?? 0;
+            if (cloudDrills > _drillsCompleted) _drillsCompleted = cloudDrills;
+            _onboardingCompleted = true;
+            reconcileStreakForToday();
+          }
+
+          // Deduplicate sessions by client_session_id
+          final byId = <String, QuizSessionRecord>{
+            for (final s in _sessions) s.id: s,
+          };
+          for (final row in snapshot.sessions) {
+            final id = row['client_session_id'] as String? ??
+                (row['id'] as String? ?? '');
+            if (id.isEmpty) continue;
+            byId[id] = QuizSessionRecord(
+              id: id,
+              quizKey: row['title'] as String? ?? 'drill',
+              title: row['title'] as String? ?? 'Drill Session',
+              timestampIso: row['completed_at'] as String? ??
+                  DateTime.now().toIso8601String(),
+              totalItems: (row['total_items'] as num?)?.toInt() ?? 0,
+              correctCount: (row['correct_count'] as num?)?.toInt() ?? 0,
+              scorePercent: (row['score_percent'] as num?)?.toInt() ?? 0,
+              mode: (row['is_timed_exam'] as bool? ?? false)
+                  ? QuizMode.mockExam
+                  : QuizMode.practice,
+              subjectName: row['subject_name'] as String?,
+            );
+          }
+          final mergedSessions = byId.values.toList()
+            ..sort((a, b) => b.timestampIso.compareTo(a.timestampIso));
+          _sessions
+            ..clear()
+            ..addAll(mergedSessions.take(40));
+
+          for (final row in snapshot.attemptStats) {
+            final key = row['quiz_key'] as String?;
+            if (key == null) continue;
+            final cloudStat = QuizAttemptStats(
+              quizKey: key,
+              firstScore: (row['first_score'] as num?)?.toInt() ?? 0,
+              latestScore: (row['latest_score'] as num?)?.toInt() ?? 0,
+              bestScore: (row['best_score'] as num?)?.toInt() ?? 0,
+              attemptCount: (row['attempt_count'] as num?)?.toInt() ?? 1,
+            );
+            final existing = _attemptStats[key];
+            if (existing == null ||
+                cloudStat.attemptCount >= existing.attemptCount) {
+              _attemptStats[key] = cloudStat;
+            }
+          }
+
+          for (final row in snapshot.questionStates) {
+            final qId = row['question_id'] as String?;
+            if (qId == null) continue;
+            if (row['is_bookmarked'] == true) _bookmarkedIds.add(qId);
+            if (row['is_incorrect'] == true) _incorrectIds.add(qId);
+            final nextIso = row['next_review_at'] as String?;
+            if (nextIso != null) _nextReviewAtIso[qId] = nextIso;
+          }
+
+          for (final row in snapshot.moduleProgress) {
+            final mId = row['module_id'] as String?;
+            if (mId == null) continue;
+            final cloudProg = (row['progress'] as num?)?.toDouble() ?? 0.0;
+            final localProg = _moduleProgress[mId] ?? 0.0;
+            _moduleProgress[mId] =
+                cloudProg > localProg ? cloudProg : localProg;
+            if (row['is_saved'] == true) _savedModuleIds.add(mId);
+          }
+        } else if (_onboardingCompleted) {
+          await _pushFullStateToCloud();
+        }
+      }
+
+      _hasPendingSync = false;
+      await _saveToStorage();
     } catch (e) {
+      _hasPendingSync = true;
       _lastSyncError = e.toString();
+      await _saveToStorage();
     } finally {
       _isSyncing = false;
       notifyListeners();
@@ -503,7 +805,7 @@ class BloomAppState extends ChangeNotifier {
   }
 
   Future<void> _pushFullStateToCloud() async {
-    if (!_sync.isSignedIn) return;
+    if (!_sync.isSignedIn || _isPreviewMode) return;
     await _sync.upsertProfile(
       learnerName: _learnerName,
       level: _level,
@@ -515,8 +817,11 @@ class BloomAppState extends ChangeNotifier {
       studyDates: _studyDatesYmd.toList()..sort(),
       drillsCompleted: _drillsCompleted,
     );
-    for (final s in _sessions.take(20)) {
+    for (final s in _sessions.take(25)) {
       await _sync.upsertSession(s);
+    }
+    for (final stat in _attemptStats.values) {
+      await _sync.upsertAttemptStats(stat);
     }
     for (final entry in _moduleProgress.entries) {
       await _sync.upsertModuleProgress(
@@ -535,17 +840,28 @@ class BloomAppState extends ChangeNotifier {
         'learnerName': _learnerName,
         'level': _level.name,
         'major': _major,
-        'targetExamDate': _targetExamDate.toIso8601String(),
+        'targetExamDate': _targetExamDate?.toIso8601String(),
         'streakDays': _streakDays,
         'bestStreakDays': _bestStreakDays,
         'lastStudyDateYmd': _lastStudyDateYmd,
         'studyDatesYmd': _studyDatesYmd.toList()..sort(),
         'drillsCompleted': _drillsCompleted,
+        'hasPendingSync': _hasPendingSync,
+        'isDarkMode': _isDarkMode,
+        'textScale': _textScale,
+        'reducedMotion': _reducedMotion,
+        'languageCode': _languageCode,
+        'studyRemindersEnabled': _studyRemindersEnabled,
         'moduleProgress': _moduleProgress,
         'savedModuleIds': _savedModuleIds.toList(),
         'bookmarkedIds': _bookmarkedIds.toList(),
         'incorrectIds': _incorrectIds.toList(),
-        'sessions': _sessions.take(30).map((s) => s.toJson()).toList(),
+        'nextReviewAtIso': _nextReviewAtIso,
+        'sessions': _sessions.take(40).map((s) => s.toJson()).toList(),
+        'attemptStats': {
+          for (final e in _attemptStats.entries) e.key: e.value.toJson(),
+        },
+        'inProgressDraft': _inProgressDraft?.toJson(),
         'subjectCorrect': {
           for (final e in _subjectCorrect.entries) e.key.name: e.value,
         },
@@ -584,7 +900,7 @@ class BloomAppState extends ChangeNotifier {
   }
 
   void _syncProfileInBackground() {
-    if (!_sync.isSignedIn) return;
+    if (!_sync.isSignedIn || _isPreviewMode) return;
     unawaited(
       _sync
           .upsertProfile(
@@ -598,15 +914,18 @@ class BloomAppState extends ChangeNotifier {
             studyDates: _studyDatesYmd.toList()..sort(),
             drillsCompleted: _drillsCompleted,
           )
-          .catchError((_) {}),
+          .catchError((_) {
+        _hasPendingSync = true;
+        notifyListeners();
+      }),
     );
   }
 
   Future<void> completeOnboarding({
-    required String learnerName,
+    String learnerName = '',
     required LptLevel level,
     required String major,
-    required DateTime targetExamDate,
+    DateTime? targetExamDate,
   }) async {
     _learnerName = learnerName.trim();
     _level = level;
@@ -623,11 +942,16 @@ class BloomAppState extends ChangeNotifier {
     LptLevel? level,
     String? major,
     DateTime? targetExamDate,
+    bool clearExamDate = false,
   }) async {
     if (learnerName != null) _learnerName = learnerName.trim();
     if (level != null) _level = level;
     if (major != null) _major = major;
-    if (targetExamDate != null) _targetExamDate = targetExamDate;
+    if (clearExamDate) {
+      _targetExamDate = null;
+    } else if (targetExamDate != null) {
+      _targetExamDate = targetExamDate;
+    }
     notifyListeners();
     await _saveToStorage();
     _syncProfileInBackground();
@@ -642,7 +966,7 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
     _saveToStorage();
 
-    if (_sync.isSignedIn) {
+    if (_sync.isSignedIn && !_isPreviewMode) {
       final q = LptContentBank.questions.firstWhere(
         (item) => item.id == questionId,
         orElse: () => LptContentBank.questions.first,
@@ -655,7 +979,10 @@ class BloomAppState extends ChangeNotifier {
               isBookmarked: _bookmarkedIds.contains(questionId),
               isIncorrect: _incorrectIds.contains(questionId),
             )
-            .catchError((_) {}),
+            .catchError((_) {
+          _hasPendingSync = true;
+          notifyListeners();
+        }),
       );
     }
   }
@@ -667,7 +994,7 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
     _saveToStorage();
 
-    if (_sync.isSignedIn) {
+    if (_sync.isSignedIn && !_isPreviewMode) {
       _syncProfileInBackground();
       unawaited(
         _sync
@@ -676,7 +1003,10 @@ class BloomAppState extends ChangeNotifier {
               progress: clamped,
               isSaved: _savedModuleIds.contains(moduleId),
             )
-            .catchError((_) {}),
+            .catchError((_) {
+          _hasPendingSync = true;
+          notifyListeners();
+        }),
       );
     }
   }
@@ -690,7 +1020,7 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
     _saveToStorage();
 
-    if (_sync.isSignedIn) {
+    if (_sync.isSignedIn && !_isPreviewMode) {
       unawaited(
         _sync
             .upsertModuleProgress(
@@ -698,26 +1028,41 @@ class BloomAppState extends ChangeNotifier {
               progress: _moduleProgress[moduleId] ?? 0.0,
               isSaved: _savedModuleIds.contains(moduleId),
             )
-            .catchError((_) {}),
+            .catchError((_) {
+          _hasPendingSync = true;
+          notifyListeners();
+        }),
       );
     }
   }
 
-  void recordQuizResult(QuizAttemptResult result) {
+  /// Records a completed quiz, updates First/Latest/Best stats, schedules
+  /// spaced repetition intervals, clears any active draft, and syncs to Supabase.
+  QuizAttemptStats recordQuizResult(QuizAttemptResult result) {
+    _inProgressDraft = null;
     _drillsCompleted += result.totalItems;
     _touchDailyStreak();
 
+    final now = _now();
     for (final q in result.questions) {
       final selected = result.selectedAnswers[q.id];
+      final isCorrect = selected == q.correctIndex;
       _subjectAttempted[q.subject] = (_subjectAttempted[q.subject] ?? 0) + 1;
-      if (selected == q.correctIndex) {
+
+      // Spaced repetition scheduling: missed items due in 1 day, mastered in 4 days
+      final nextReview = isCorrect
+          ? now.add(const Duration(days: 4))
+          : now.add(const Duration(days: 1));
+      _nextReviewAtIso[q.id] = nextReview.toIso8601String();
+
+      if (isCorrect) {
         _subjectCorrect[q.subject] = (_subjectCorrect[q.subject] ?? 0) + 1;
         _incorrectIds.remove(q.id);
       } else {
         _incorrectIds.add(q.id);
       }
 
-      if (_sync.isSignedIn) {
+      if (_sync.isSignedIn && !_isPreviewMode) {
         unawaited(
           _sync
               .upsertQuestionState(
@@ -725,20 +1070,36 @@ class BloomAppState extends ChangeNotifier {
                 subject: q.subject,
                 isBookmarked: _bookmarkedIds.contains(q.id),
                 isIncorrect: _incorrectIds.contains(q.id),
+                nextReviewAt: nextReview,
               )
-              .catchError((_) {}),
+              .catchError((_) {
+            _hasPendingSync = true;
+          }),
         );
       }
     }
 
+    final prevStats = _attemptStats[result.quizKey];
+    final updatedStats = prevStats == null
+        ? QuizAttemptStats(
+            quizKey: result.quizKey,
+            firstScore: result.scorePercent,
+            latestScore: result.scorePercent,
+            bestScore: result.scorePercent,
+            attemptCount: 1,
+          )
+        : prevStats.recordNext(result.scorePercent);
+    _attemptStats[result.quizKey] = updatedStats;
+
     final record = QuizSessionRecord(
-      id: 'sess_${DateTime.now().millisecondsSinceEpoch}',
+      id: 'sess_${now.millisecondsSinceEpoch}_${_sessions.length}',
+      quizKey: result.quizKey,
       title: result.title,
-      timestampIso: DateTime.now().toIso8601String(),
+      timestampIso: now.toIso8601String(),
       totalItems: result.totalItems,
       correctCount: result.correctCount,
       scorePercent: result.scorePercent,
-      isTimedExam: result.isTimedExam,
+      mode: result.mode,
       subjectName: result.subject?.name,
     );
 
@@ -746,10 +1107,21 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
     _saveToStorage();
 
-    if (_sync.isSignedIn) {
+    if (_sync.isSignedIn && !_isPreviewMode) {
       _syncProfileInBackground();
-      unawaited(_sync.upsertSession(record).catchError((_) {}));
+      unawaited(
+        _sync.upsertSession(record).catchError((_) {
+          _hasPendingSync = true;
+        }),
+      );
+      unawaited(
+        _sync.upsertAttemptStats(updatedStats).catchError((_) {
+          _hasPendingSync = true;
+        }),
+      );
     }
+
+    return updatedStats;
   }
 
   Future<void> resetAllProgress({bool resetOnboarding = false}) async {
@@ -762,9 +1134,12 @@ class BloomAppState extends ChangeNotifier {
     _savedModuleIds.clear();
     _bookmarkedIds.clear();
     _incorrectIds.clear();
+    _nextReviewAtIso.clear();
     _sessions.clear();
+    _attemptStats.clear();
     _subjectCorrect.clear();
     _subjectAttempted.clear();
+    _inProgressDraft = null;
     if (resetOnboarding) {
       _onboardingCompleted = false;
       _learnerName = '';
@@ -772,7 +1147,7 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
     await _saveToStorage();
 
-    if (_sync.isSignedIn) {
+    if (_sync.isSignedIn && !_isPreviewMode) {
       unawaited(_sync.clearCloudProgress().catchError((_) {}));
       _syncProfileInBackground();
     }

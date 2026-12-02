@@ -4,22 +4,26 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Screen 3 from Google Stitch: Study Materials Library (PRC-aligned, zero-state fresh)
+/// Learn Tab (Study Materials Library) — implements the clear cycle:
+/// Learn -> Practice -> Understand -> Review -> Master.
 class StudyMaterialsScreen extends StatefulWidget {
   const StudyMaterialsScreen({
     super.key,
     required this.appState,
-    this.onStartDrill,
+    required this.onOpenProfile,
+    this.onStartQuiz,
   });
 
   final BloomAppState appState;
+  final VoidCallback onOpenProfile;
   final void Function({
+    required String quizKey,
     required String title,
     required String subtitle,
     required List<LptQuestion> questions,
+    required QuizMode mode,
     LptSubject? subject,
-    bool isTimedExam,
-  })? onStartDrill;
+  })? onStartQuiz;
 
   @override
   State<StudyMaterialsScreen> createState() => _StudyMaterialsScreenState();
@@ -27,7 +31,7 @@ class StudyMaterialsScreen extends StatefulWidget {
 
 class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
   String _searchQuery = '';
-  LptSubject? _selectedSubject; // null == All
+  LptSubject? _selectedSubject;
 
   IconData _iconFor(String name) {
     switch (name) {
@@ -56,18 +60,21 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
   void _openModuleReader(StudyModule module) {
     if (module.progress == 0) {
-      widget.appState.updateModuleProgress(module.id, 0.25);
+      widget.appState.updateModuleProgress(module.id, 0.35);
     }
+    final cs = Theme.of(context).colorScheme;
+    final topicQs = widget.appState.questionsForSubCategory(module.subCategory);
+
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (sheetContext) {
         return DraggableScrollableSheet(
-          initialChildSize: 0.78,
+          initialChildSize: 0.82,
           minChildSize: 0.5,
           maxChildSize: 0.94,
           expand: false,
@@ -87,7 +94,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                       width: 40,
                       height: 4,
                       decoration: BoxDecoration(
-                        color: BloomColors.outlineVariant,
+                        color: cs.outlineVariant,
                         borderRadius: BorderRadius.circular(BloomRadius.full),
                       ),
                     ),
@@ -102,17 +109,18 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: BloomColors.primaryContainer,
+                          color: cs.primaryContainer,
                           borderRadius: BorderRadius.circular(BloomRadius.full),
                         ),
                         child: Text(
                           module.moduleLabel,
                           style: BloomTypography.labelMd(
-                            color: BloomColors.onPrimaryContainer,
+                            color: cs.onPrimaryContainer,
                           ),
                         ),
                       ),
                       IconButton(
+                        tooltip: 'Save for later',
                         onPressed: () {
                           widget.appState.toggleModuleSaved(module.id);
                           Navigator.pop(sheetContext);
@@ -121,19 +129,25 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           module.isSaved
                               ? Icons.bookmark
                               : Icons.bookmark_border,
-                          color: BloomColors.secondary,
+                          color: cs.secondary,
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: BloomSpacing.sm),
-                  Text(module.title, style: BloomTypography.headlineLg()),
+                  Text(
+                    module.title,
+                    style: BloomTypography.headlineLg(color: cs.secondary),
+                  ),
                   const SizedBox(height: BloomSpacing.sm),
-                  Text(module.summary, style: BloomTypography.bodyLg()),
+                  Text(
+                    module.summary,
+                    style: BloomTypography.bodyLg(color: cs.onSurfaceVariant),
+                  ),
                   const SizedBox(height: BloomSpacing.xl),
                   Text(
-                    'High-Yield PRC Key Notes',
-                    style: BloomTypography.titleLg(),
+                    'Key Concepts & Definitions',
+                    style: BloomTypography.titleLg(color: cs.onSurface),
                   ),
                   const SizedBox(height: BloomSpacing.md),
                   ...module.keyPoints.map(
@@ -144,12 +158,12 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            const Padding(
-                              padding: EdgeInsets.only(top: 2),
+                            Padding(
+                              padding: const EdgeInsets.only(top: 2),
                               child: Icon(
                                 Icons.local_florist,
                                 size: 16,
-                                color: BloomColors.secondary,
+                                color: cs.secondary,
                               ),
                             ),
                             const SizedBox(width: BloomSpacing.md),
@@ -157,7 +171,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                               child: Text(
                                 point,
                                 style: BloomTypography.bodyMd(
-                                  color: BloomColors.onSurface,
+                                  color: cs.onSurface,
                                 ),
                               ),
                             ),
@@ -166,37 +180,63 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: BloomSpacing.lg),
-                  BloomPrimaryButton(
+                  if (topicQs.isNotEmpty) ...[
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      'Example Board Application',
+                      style: BloomTypography.titleLg(color: cs.onSurface),
+                    ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    BloomCard(
+                      backgroundColor: cs.surfaceContainerLow,
+                      padding: const EdgeInsets.all(BloomSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            topicQs.first.prompt,
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          const SizedBox(height: BloomSpacing.xs),
+                          Text(
+                            'Key Takeaway: ${topicQs.first.rationale}',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: BloomSpacing.xl),
+                  if (widget.onStartQuiz != null && topicQs.isNotEmpty) ...[
+                    BloomPrimaryButton(
+                      label: 'Practice ${module.subCategory} (${topicQs.length} items)',
+                      icon: Icons.quiz_outlined,
+                      onPressed: () {
+                        Navigator.pop(sheetContext);
+                        widget.onStartQuiz!(
+                          quizKey: 'topic_${module.subCategory}',
+                          title: '${module.subCategory} Practice',
+                          subtitle: module.moduleLabel,
+                          questions: topicQs,
+                          mode: QuizMode.practice,
+                          subject: module.subject,
+                        );
+                      },
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                  ],
+                  BloomSecondaryButton(
                     label: module.isCompleted
                         ? 'Completed — Review Again'
-                        : 'Mark Module Completed',
+                        : 'Mark Lesson Completed',
                     icon: Icons.check_circle_outline,
                     onPressed: () {
                       widget.appState.updateModuleProgress(module.id, 1.0);
                       Navigator.pop(sheetContext);
                     },
                   ),
-                  if (widget.onStartDrill != null) ...[
-                    const SizedBox(height: BloomSpacing.md),
-                    BloomSecondaryButton(
-                      label: 'Drill ${module.subCategory}',
-                      icon: Icons.quiz_outlined,
-                      onPressed: () {
-                        final topicQs = widget.appState
-                            .questionsForSubCategory(module.subCategory);
-                        Navigator.pop(sheetContext);
-                        if (topicQs.isNotEmpty) {
-                          widget.onStartDrill!(
-                            title: '${module.subCategory} Drill',
-                            subtitle: module.moduleLabel,
-                            questions: topicQs,
-                            subject: module.subject,
-                          );
-                        }
-                      },
-                    ),
-                  ],
                 ],
               ),
             );
@@ -208,6 +248,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     final allModules = widget.appState.modules;
     final activeSubjects = widget.appState.activeSubjects;
     if (_selectedSubject != null && !activeSubjects.contains(_selectedSubject)) {
@@ -224,7 +265,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
       final matchesQuery = q.isEmpty ||
           m.title.toLowerCase().contains(q) ||
           m.summary.toLowerCase().contains(q) ||
-          m.subject.shortLabel.toLowerCase().contains(q);
+          m.subCategory.toLowerCase().contains(q);
       return matchesSubject && matchesQuery;
     }).toList();
 
@@ -245,13 +286,19 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
               bestStreakDays: widget.appState.bestStreakDays,
               studiedToday: widget.appState.studiedToday,
               last7Days: widget.appState.last7DaysActivity,
+              hasPendingSync: widget.appState.hasPendingSync,
+              isPreviewMode: widget.appState.isPreviewMode,
+              onOpenProfile: widget.onOpenProfile,
             ),
             const SizedBox(height: BloomSpacing.xl),
-            Text('Study Materials', style: BloomTypography.headlineLg()),
+            Text(
+              widget.appState.tr('Learn', 'Mag-aral'),
+              style: BloomTypography.headlineLg(color: cs.secondary),
+            ),
             const SizedBox(height: BloomSpacing.xs),
             Text(
-              'PRC-aligned reviewers tailored for ${widget.appState.level.label}.',
-              style: BloomTypography.bodyMd(),
+              'Read short PRC reviewers, then practice directly from each lesson.',
+              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: BloomSpacing.lg),
 
@@ -259,10 +306,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
               onChanged: (value) => setState(() => _searchQuery = value),
               decoration: const InputDecoration(
                 hintText: 'Search reviewers, theories, or laws...',
-                prefixIcon: Icon(
-                  Icons.search,
-                  color: BloomColors.onSurfaceVariant,
-                ),
+                prefixIcon: Icon(Icons.search),
               ),
             ),
             const SizedBox(height: BloomSpacing.md),
@@ -293,8 +337,8 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
             const SizedBox(height: BloomSpacing.xl),
             Text(
-              hasStartedReading ? 'Continue Reading' : 'Recommended First Reviewer',
-              style: BloomTypography.titleLg(),
+              hasStartedReading ? 'Continue Reviewing' : 'Suggested First Lesson',
+              style: BloomTypography.titleLg(color: cs.onSurface),
             ),
             const SizedBox(height: BloomSpacing.md),
 
@@ -312,30 +356,31 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           vertical: 4,
                         ),
                         decoration: BoxDecoration(
-                          color: BloomColors.primaryContainer,
+                          color: cs.primaryContainer,
                           borderRadius: BorderRadius.circular(BloomRadius.full),
                         ),
                         child: Text(
                           continueModule.moduleLabel,
                           style: BloomTypography.labelMd(
-                            color: BloomColors.onPrimaryContainer,
+                            color: cs.onPrimaryContainer,
                           ),
                         ),
                       ),
                       Text(
                         '${(continueModule.progress * 100).round()}%',
-                        style: BloomTypography.metricMd(
-                          color: BloomColors.secondary,
-                        ),
+                        style: BloomTypography.metricMd(color: cs.secondary),
                       ),
                     ],
                   ),
                   const SizedBox(height: BloomSpacing.md),
-                  Text(continueModule.title, style: BloomTypography.titleLg()),
+                  Text(
+                    continueModule.title,
+                    style: BloomTypography.titleLg(color: cs.onSurface),
+                  ),
                   const SizedBox(height: BloomSpacing.xs),
                   Text(
                     '${continueModule.readMinutes} min read • ${continueModule.summary}',
-                    style: BloomTypography.bodyMd(),
+                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: BloomSpacing.md),
                   BloomProgressBar(value: continueModule.progress),
@@ -355,10 +400,13 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('All Modules', style: BloomTypography.titleLg()),
+                Text(
+                  'All Reviewers',
+                  style: BloomTypography.titleLg(color: cs.onSurface),
+                ),
                 Text(
                   '${filtered.length} shown',
-                  style: BloomTypography.labelMd(),
+                  style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
                 ),
               ],
             ),
@@ -377,7 +425,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                         decoration: BoxDecoration(
                           color: module.isCompleted
                               ? BloomColors.successContainer
-                              : BloomColors.primaryContainer,
+                              : cs.primaryContainer,
                           borderRadius: BorderRadius.circular(BloomRadius.md),
                         ),
                         child: Icon(
@@ -387,7 +435,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           size: 20,
                           color: module.isCompleted
                               ? BloomColors.onSuccessContainer
-                              : BloomColors.onPrimaryContainer,
+                              : cs.onPrimaryContainer,
                         ),
                       ),
                       const SizedBox(width: BloomSpacing.md),
@@ -397,22 +445,21 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           children: [
                             Text(
                               module.title,
-                              style: BloomTypography.titleMd(),
+                              style: BloomTypography.titleMd(
+                                color: cs.onSurface,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
                               '${module.moduleLabel} • ${module.pages} pages • ${module.statusLabel}',
-                              style: BloomTypography.bodyMd()
-                                  .copyWith(fontSize: 13),
+                              style: BloomTypography.bodyMd(
+                                color: cs.onSurfaceVariant,
+                              ).copyWith(fontSize: 13),
                             ),
                           ],
                         ),
                       ),
-                      const Icon(
-                        Icons.chevron_right,
-                        size: 20,
-                        color: BloomColors.onSurfaceVariant,
-                      ),
+                      Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
                     ],
                   ),
                 ),
@@ -438,29 +485,23 @@ class _FilterChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return InkWell(
       borderRadius: BorderRadius.circular(BloomRadius.full),
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: BloomMotion.stateChange,
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
         decoration: BoxDecoration(
-          color: selected
-              ? BloomColors.secondary
-              : BloomColors.surfaceContainerLowest,
+          color: selected ? cs.secondary : cs.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(BloomRadius.full),
           border: Border.all(
-            color: selected
-                ? BloomColors.secondary
-                : BloomColors.outlineVariant,
+            color: selected ? cs.secondary : cs.outlineVariant,
           ),
         ),
         child: Text(
           label,
           style: BloomTypography.labelMd(
-            color: selected
-                ? BloomColors.onSecondary
-                : BloomColors.onSurfaceVariant,
+            color: selected ? cs.onSecondary : cs.onSurfaceVariant,
           ),
         ),
       ),

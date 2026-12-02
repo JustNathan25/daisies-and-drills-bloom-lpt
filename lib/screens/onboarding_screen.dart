@@ -5,9 +5,10 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// First-run setup screen so every LPT taker starts cleanly from scratch
-/// with their real name, PRC exam track (Elementary / Secondary), major,
-/// and target LET exam date.
+/// Streamlined, low-friction first-run onboarding:
+/// 1. Examination level (Elementary BEEd / Secondary BSEd)
+/// 2. Specialization (only when Secondary is selected)
+/// 3. Target examination date (optional — skippable)
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({
     super.key,
@@ -23,21 +24,15 @@ class OnboardingScreen extends StatefulWidget {
 }
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final TextEditingController _nameController = TextEditingController();
   LptLevel _selectedLevel = LptLevel.secondary;
   String _selectedMajor = LptContentBank.secondaryMajors.first;
-  DateTime _selectedExamDate = DateTime.now().add(const Duration(days: 60));
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    super.dispose();
-  }
+  DateTime? _selectedExamDate;
 
   Future<void> _pickDate() async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: _selectedExamDate,
+      initialDate:
+          _selectedExamDate ?? DateTime.now().add(const Duration(days: 60)),
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 730)),
     );
@@ -48,7 +43,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _submit() async {
     await widget.appState.completeOnboarding(
-      learnerName: _nameController.text,
       level: _selectedLevel,
       major: _selectedMajor,
       targetExamDate: _selectedExamDate,
@@ -58,11 +52,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final formattedDate =
-        '${_selectedExamDate.year}-${_selectedExamDate.month.toString().padLeft(2, '0')}-${_selectedExamDate.day.toString().padLeft(2, '0')}';
+    final cs = Theme.of(context).colorScheme;
+    final dateText = _selectedExamDate == null
+        ? 'Not set (optional — you can add this later)'
+        : '${_selectedExamDate!.year}-${_selectedExamDate!.month.toString().padLeft(2, '0')}-${_selectedExamDate!.day.toString().padLeft(2, '0')}';
 
     return Scaffold(
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(
@@ -77,8 +73,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               Row(
                 children: [
                   Container(
-                    width: 48,
-                    height: 48,
+                    width: 44,
+                    height: 44,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       border: Border.all(color: BloomColors.primary, width: 1.5),
@@ -96,13 +92,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       Text(
                         'Daisies&Drills',
-                        style: BloomTypography.titleLg(
-                          color: BloomColors.secondary,
-                        ),
+                        style: BloomTypography.titleLg(color: cs.secondary),
                       ),
                       Text(
-                        'Bloom LPT • PRC LET Companion',
-                        style: BloomTypography.labelMd(),
+                        'Quick LPT Setup',
+                        style: BloomTypography.labelMd(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ],
                   ),
@@ -110,34 +106,21 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ),
               const SizedBox(height: BloomSpacing.xl),
               Text(
-                'Set up your LPT review plan',
-                style: BloomTypography.headlineLg(),
+                'Choose your LPT path',
+                style: BloomTypography.headlineLg(color: cs.secondary),
               ),
               const SizedBox(height: BloomSpacing.xs),
               Text(
-                'You’re starting fresh from zero. Tell us your PRC exam track so we can tailor your subjects and weighted passing score.',
-                style: BloomTypography.bodyMd(),
+                'Just pick your examination level so we can show the right subjects. You can change everything later in Profile.',
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
               ),
               const SizedBox(height: BloomSpacing.xl),
 
-              // Name
-              Text('Your Name (Optional)', style: BloomTypography.labelLg()),
-              const SizedBox(height: BloomSpacing.sm),
-              TextField(
-                controller: _nameController,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  hintText: 'e.g., Maria, Nathan, Future LPT',
-                  prefixIcon: Icon(
-                    Icons.person_outline,
-                    color: BloomColors.onSurfaceVariant,
-                  ),
-                ),
+              // 1. Examination Level
+              Text(
+                '1. Examination Level',
+                style: BloomTypography.labelLg(color: cs.onSurface),
               ),
-              const SizedBox(height: BloomSpacing.xl),
-
-              // LPT Level
-              Text('PRC LET Exam Level', style: BloomTypography.labelLg()),
               const SizedBox(height: BloomSpacing.sm),
               ...LptLevel.values.map((level) {
                 final selected = _selectedLevel == level;
@@ -145,11 +128,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                   padding: const EdgeInsets.only(bottom: BloomSpacing.md),
                   child: BloomCard(
                     backgroundColor: selected
-                        ? BloomColors.primaryContainer
-                        : BloomColors.surfaceContainerLowest,
-                    borderColor: selected
-                        ? BloomColors.primary
-                        : BloomColors.outlineVariant,
+                        ? cs.primaryContainer
+                        : cs.surfaceContainerLowest,
+                    borderColor:
+                        selected ? BloomColors.primary : cs.outlineVariant,
                     onTap: () => setState(() => _selectedLevel = level),
                     child: Row(
                       children: [
@@ -157,9 +139,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           selected
                               ? Icons.radio_button_checked
                               : Icons.radio_button_off,
-                          color: selected
-                              ? BloomColors.secondary
-                              : BloomColors.outline,
+                          color: selected ? cs.secondary : cs.outline,
                         ),
                         const SizedBox(width: BloomSpacing.md),
                         Expanded(
@@ -169,13 +149,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                               Text(
                                 level.label,
                                 style: BloomTypography.titleMd(
-                                  color: BloomColors.secondary,
+                                  color: cs.secondary,
                                 ),
                               ),
                               const SizedBox(height: 2),
                               Text(
                                 level.weightSummary,
-                                style: BloomTypography.bodyMd(),
+                                style: BloomTypography.bodyMd(
+                                  color: cs.onSurfaceVariant,
+                                ),
                               ),
                             ],
                           ),
@@ -186,12 +168,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 );
               }),
 
-              // Major selector for Secondary
+              // 2. Specialization (Secondary only)
               if (_selectedLevel == LptLevel.secondary) ...[
                 const SizedBox(height: BloomSpacing.sm),
                 Text(
-                  'Area of Specialization (Major)',
-                  style: BloomTypography.labelLg(),
+                  '2. Area of Specialization (Major)',
+                  style: BloomTypography.labelLg(color: cs.onSurface),
                 ),
                 const SizedBox(height: BloomSpacing.sm),
                 Wrap(
@@ -209,21 +191,19 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: selected
-                              ? BloomColors.secondary
-                              : BloomColors.surfaceContainerLowest,
+                              ? cs.secondary
+                              : cs.surfaceContainerLowest,
                           borderRadius: BorderRadius.circular(BloomRadius.full),
                           border: Border.all(
-                            color: selected
-                                ? BloomColors.secondary
-                                : BloomColors.outlineVariant,
+                            color: selected ? cs.secondary : cs.outlineVariant,
                           ),
                         ),
                         child: Text(
                           major,
                           style: BloomTypography.labelMd(
                             color: selected
-                                ? BloomColors.onSecondary
-                                : BloomColors.onSurfaceVariant,
+                                ? cs.onSecondary
+                                : cs.onSurfaceVariant,
                           ),
                         ),
                       ),
@@ -233,66 +213,60 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
               ],
 
               const SizedBox(height: BloomSpacing.xl),
-              Text('Target PRC LET Exam Date', style: BloomTypography.labelLg()),
-              const SizedBox(height: BloomSpacing.sm),
+
+              // 3. Optional Target Exam Date
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Target Exam Date (Optional)',
+                    style: BloomTypography.labelLg(color: cs.onSurface),
+                  ),
+                  if (_selectedExamDate != null)
+                    TextButton(
+                      onPressed: () => setState(() => _selectedExamDate = null),
+                      child: Text(
+                        'Skip',
+                        style: BloomTypography.labelMd(color: cs.secondary),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.xs),
               BloomCard(
                 onTap: _pickDate,
                 child: Row(
                   children: [
                     Container(
-                      width: 40,
-                      height: 40,
+                      width: 38,
+                      height: 38,
                       decoration: BoxDecoration(
-                        color: BloomColors.primaryContainer,
+                        color: cs.primaryContainer,
                         borderRadius: BorderRadius.circular(BloomRadius.md),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.calendar_today_outlined,
                         size: 18,
-                        color: BloomColors.onPrimaryContainer,
+                        color: cs.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(width: BloomSpacing.md),
                     Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            formattedDate,
-                            style: BloomTypography.metricMd(),
-                          ),
-                          Text(
-                            'Tap to pick your PRC exam schedule',
-                            style: BloomTypography.bodyMd(),
-                          ),
-                        ],
+                      child: Text(
+                        dateText,
+                        style: BloomTypography.bodyMd(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ),
-                    const Icon(
-                      Icons.chevron_right,
-                      color: BloomColors.onSurfaceVariant,
-                    ),
+                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
                   ],
                 ),
               ),
 
               const SizedBox(height: BloomSpacing.xl),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(BloomSpacing.md),
-                decoration: BoxDecoration(
-                  color: BloomColors.surfaceContainerLow,
-                  borderRadius: BorderRadius.circular(BloomRadius.md),
-                  border: Border.all(color: BloomColors.outlineVariant),
-                ),
-                child: Text(
-                  'PRC Passing Standard: At least 75% weighted general average with no subject below 50%.',
-                  style: BloomTypography.bodyMd(),
-                ),
-              ),
-              const SizedBox(height: BloomSpacing.xl),
               BloomPrimaryButton(
-                label: 'Start My LPT Journey',
+                label: 'Start Studying',
                 icon: Icons.arrow_forward,
                 onPressed: _submit,
               ),

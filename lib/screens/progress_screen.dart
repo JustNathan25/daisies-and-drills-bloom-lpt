@@ -4,24 +4,29 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Screen 6 from Google Stitch: My Progress (PRC Weighted Rating + 50% Floor Rule)
+/// Progress Tab — transparent, honest study performance analytics.
+/// Uses clear labels (Practice Accuracy, Subject Performance, Questions Answered,
+/// Review Coverage, Mock Exam Performance) and flags small samples (< 5 items).
 class MyProgressScreen extends StatelessWidget {
   const MyProgressScreen({
     super.key,
     required this.appState,
+    required this.onOpenProfile,
     required this.onDrillWeakestTopic,
   });
 
   final BloomAppState appState;
+  final VoidCallback onOpenProfile;
   final ValueChanged<LptSubject> onDrillWeakestTopic;
 
   @override
   Widget build(BuildContext context) {
-    final readiness = appState.overallReadiness;
-    final avgMock = appState.avgMockScore;
+    final cs = Theme.of(context).colorScheme;
+    final weightedPractice = appState.overallPracticePerformance;
+    final mockPerf = appState.mockExamPerformance;
     final weakest = appState.weakestSubject;
     final hasHistory = appState.drillsCompleted > 0;
-    final belowFloor = appState.hasSubjectBelowFloor;
+    final belowFifty = appState.hasSubjectBelowFifty;
 
     return SafeArea(
       bottom: false,
@@ -40,17 +45,23 @@ class MyProgressScreen extends StatelessWidget {
               bestStreakDays: appState.bestStreakDays,
               studiedToday: appState.studiedToday,
               last7Days: appState.last7DaysActivity,
+              hasPendingSync: appState.hasPendingSync,
+              isPreviewMode: appState.isPreviewMode,
+              onOpenProfile: onOpenProfile,
             ),
             const SizedBox(height: BloomSpacing.xl),
-            Text('My Progress', style: BloomTypography.headlineLg()),
+            Text(
+              appState.tr('Progress', 'Progreso'),
+              style: BloomTypography.headlineLg(color: cs.secondary),
+            ),
             const SizedBox(height: BloomSpacing.xs),
             Text(
-              'PRC weighted readiness (${appState.level.weightSummary}).',
-              style: BloomTypography.bodyMd(),
+              'PRC-weighted practice performance (${appState.level.weightSummary}). Practice scores guide your review and are not an official PRC exam guarantee.',
+              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: BloomSpacing.xl),
 
-            // Overall Readiness Card
+            // Practice Accuracy Summary Card
             BloomCard(
               radius: BloomRadius.xl,
               child: Column(
@@ -65,47 +76,47 @@ class MyProgressScreen extends StatelessWidget {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Overall Readiness',
-                              style: BloomTypography.titleLg(),
+                              'Practice Accuracy',
+                              style: BloomTypography.titleLg(
+                                color: cs.onSurface,
+                              ),
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'PRC passing: ≥75% avg • ≥50% floor per area',
-                              style: BloomTypography.bodyMd(),
+                              'Weighted across your active subjects',
+                              style: BloomTypography.bodyMd(
+                                color: cs.onSurfaceVariant,
+                              ),
                             ),
                           ],
                         ),
                       ),
                       Text(
-                        hasHistory ? '$readiness%' : '--',
-                        style: BloomTypography.metricLg(
-                          color: hasHistory && readiness >= 75 && !belowFloor
-                              ? BloomColors.success
-                              : BloomColors.secondary,
-                        ),
+                        hasHistory ? '$weightedPractice%' : '--',
+                        style: BloomTypography.metricLg(color: cs.secondary),
                       ),
                     ],
                   ),
                   const SizedBox(height: BloomSpacing.md),
                   BloomProgressBar(
-                    value: hasHistory ? readiness / 100 : 0,
-                    fillColor: hasHistory && readiness >= 75 && !belowFloor
+                    value: hasHistory ? weightedPractice / 100 : 0,
+                    fillColor: hasHistory && weightedPractice >= 75 && !belowFifty
                         ? BloomColors.success
                         : BloomColors.primary,
                   ),
-                  if (belowFloor) ...[
+                  if (belowFifty) ...[
                     const SizedBox(height: BloomSpacing.md),
                     Container(
                       width: double.infinity,
                       padding: const EdgeInsets.all(BloomSpacing.sm),
                       decoration: BoxDecoration(
-                        color: BloomColors.errorContainer,
+                        color: cs.errorContainer,
                         borderRadius: BorderRadius.circular(BloomRadius.sm),
                       ),
                       child: Text(
-                        '50% Floor Alert: One or more subjects are below 50%. Boost them to qualify under PRC rules.',
+                        'Needs Focus: At least one subject is below 50% practice accuracy. Strengthening weak areas keeps your review balanced.',
                         style: BloomTypography.labelMd(
-                          color: BloomColors.onErrorContainer,
+                          color: cs.onErrorContainer,
                         ),
                       ),
                     ),
@@ -115,15 +126,22 @@ class MyProgressScreen extends StatelessWidget {
                     children: [
                       Expanded(
                         child: _StatTile(
-                          label: 'Drills completed',
+                          label: 'Questions Answered',
                           value: '${appState.drillsCompleted}',
                         ),
                       ),
-                      const SizedBox(width: BloomSpacing.md),
+                      const SizedBox(width: BloomSpacing.sm),
                       Expanded(
                         child: _StatTile(
-                          label: 'Avg. drill score',
-                          value: avgMock == null ? '--' : '$avgMock%',
+                          label: 'Review Coverage',
+                          value: '${appState.reviewCoveragePercent}%',
+                        ),
+                      ),
+                      const SizedBox(width: BloomSpacing.sm),
+                      Expanded(
+                        child: _StatTile(
+                          label: 'Mock Exam Perf.',
+                          value: mockPerf == null ? '--' : '$mockPerf%',
                         ),
                       ),
                     ],
@@ -131,8 +149,8 @@ class MyProgressScreen extends StatelessWidget {
                   const SizedBox(height: BloomSpacing.lg),
                   BloomPrimaryButton(
                     label: hasHistory
-                        ? 'Drill Weakest Topic (${weakest.shortLabel})'
-                        : 'Start ${weakest.shortLabel} Diagnostic Drill',
+                        ? 'Practice ${weakest.shortLabel} (Needs Improvement)'
+                        : 'Start ${weakest.shortLabel} Practice',
                     icon: Icons.bolt,
                     onPressed: () => onDrillWeakestTopic(weakest),
                   ),
@@ -141,19 +159,28 @@ class MyProgressScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: BloomSpacing.xl),
-            Text('Subject Mastery', style: BloomTypography.headlineMd()),
+            Text(
+              'Subject Performance',
+              style: BloomTypography.headlineMd(color: cs.onSurface),
+            ),
             const SizedBox(height: BloomSpacing.md),
 
             BloomCard(
               child: Column(
                 children: appState.activeSubjects.map((subject) {
                   final score = appState.masteryFor(subject);
+                  final attempts = appState.attemptsFor(subject);
+                  final reliable = appState.hasReliableSample(subject);
                   final weightPct =
                       (appState.level.weightFor(subject) * 100).round();
                   final isLast = subject == appState.activeSubjects.last;
 
+                  final label = subject == LptSubject.specialization
+                      ? 'Major: ${appState.major} ($weightPct%)'
+                      : '${subject.fullLabel} ($weightPct%)';
+
                   final Color barColor;
-                  if (score == null) {
+                  if (score == null || !reliable) {
                     barColor = BloomColors.primary;
                   } else if (score < 50) {
                     barColor = BloomColors.error;
@@ -175,22 +202,37 @@ class MyProgressScreen extends StatelessWidget {
                           children: [
                             Expanded(
                               child: Text(
-                                '${subject.fullLabel} ($weightPct%)',
-                                style: BloomTypography.titleMd(),
+                                label,
+                                style: BloomTypography.titleMd(
+                                  color: cs.onSurface,
+                                ),
                               ),
                             ),
                             Text(
-                              score == null ? '--' : '$score%',
+                              score == null
+                                  ? '--'
+                                  : (reliable
+                                      ? '$score%'
+                                      : '$score% ($attempts/5 items)'),
                               style: BloomTypography.metricMd(
-                                color: score != null && score < 50
-                                    ? BloomColors.error
-                                    : (score != null && score >= 75
-                                        ? BloomColors.success
-                                        : BloomColors.secondary),
-                              ),
+                                color: !reliable
+                                    ? cs.onSurfaceVariant
+                                    : (score != null && score < 50
+                                        ? cs.error
+                                        : cs.secondary),
+                              ).copyWith(fontSize: 13),
                             ),
                           ],
                         ),
+                        if (score != null && !reliable) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            'Answer at least 5 items for a reliable mastery estimate.',
+                            style: BloomTypography.labelSm(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: BloomSpacing.sm),
                         BloomProgressBar(
                           value: score == null ? 0 : score / 100,
@@ -205,31 +247,36 @@ class MyProgressScreen extends StatelessWidget {
             ),
 
             const SizedBox(height: BloomSpacing.xl),
-            Text('Recent Sessions', style: BloomTypography.headlineMd()),
+            Text(
+              'Recent Sessions',
+              style: BloomTypography.headlineMd(color: cs.onSurface),
+            ),
             const SizedBox(height: BloomSpacing.md),
 
             if (appState.recentSessions.isEmpty)
               BloomCard(
-                backgroundColor: BloomColors.surfaceContainerLow,
+                backgroundColor: cs.surfaceContainerLow,
                 child: Row(
                   children: [
                     Container(
                       width: 42,
                       height: 42,
                       decoration: BoxDecoration(
-                        color: BloomColors.primaryContainer,
+                        color: cs.primaryContainer,
                         borderRadius: BorderRadius.circular(BloomRadius.md),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.local_florist,
-                        color: BloomColors.onPrimaryContainer,
+                        color: cs.onPrimaryContainer,
                       ),
                     ),
                     const SizedBox(width: BloomSpacing.md),
                     Expanded(
                       child: Text(
-                        'No drills completed yet. Finish your first drill to see your real score history here.',
-                        style: BloomTypography.bodyMd(),
+                        'No sessions completed yet. Finish your first practice drill to see your real score history here.',
+                        style: BloomTypography.bodyMd(
+                          color: cs.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ],
@@ -248,21 +295,17 @@ class MyProgressScreen extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: session.scorePercent >= 75
                                 ? BloomColors.successContainer
-                                : (session.scorePercent < 50
-                                    ? BloomColors.errorContainer
-                                    : BloomColors.primaryContainer),
+                                : cs.primaryContainer,
                             borderRadius: BorderRadius.circular(BloomRadius.md),
                           ),
                           child: Icon(
-                            session.scorePercent >= 75
-                                ? Icons.check_circle_outline
+                            session.mode == QuizMode.mockExam
+                                ? Icons.assignment_outlined
                                 : Icons.quiz_outlined,
                             size: 20,
                             color: session.scorePercent >= 75
                                 ? BloomColors.onSuccessContainer
-                                : (session.scorePercent < 50
-                                    ? BloomColors.onErrorContainer
-                                    : BloomColors.onPrimaryContainer),
+                                : cs.onPrimaryContainer,
                           ),
                         ),
                         const SizedBox(width: BloomSpacing.md),
@@ -272,26 +315,23 @@ class MyProgressScreen extends StatelessWidget {
                             children: [
                               Text(
                                 session.title,
-                                style: BloomTypography.titleMd(),
+                                style: BloomTypography.titleMd(
+                                  color: cs.onSurface,
+                                ),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                session.dateLabel,
-                                style: BloomTypography.bodyMd()
-                                    .copyWith(fontSize: 13),
+                                '${session.mode.label} • ${session.dateLabel}',
+                                style: BloomTypography.bodyMd(
+                                  color: cs.onSurfaceVariant,
+                                ).copyWith(fontSize: 13),
                               ),
                             ],
                           ),
                         ),
                         Text(
                           '${session.scorePercent}%',
-                          style: BloomTypography.metricMd(
-                            color: session.scorePercent >= 75
-                                ? BloomColors.success
-                                : (session.scorePercent < 50
-                                    ? BloomColors.error
-                                    : BloomColors.secondary),
-                          ),
+                          style: BloomTypography.metricMd(color: cs.secondary),
                         ),
                       ],
                     ),
@@ -313,18 +353,27 @@ class _StatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
     return Container(
-      padding: const EdgeInsets.all(BloomSpacing.md),
+      padding: const EdgeInsets.all(BloomSpacing.sm),
       decoration: BoxDecoration(
-        color: BloomColors.surfaceContainerLow,
+        color: cs.surfaceContainerLow,
         borderRadius: BorderRadius.circular(BloomRadius.md),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: BloomTypography.labelSm()),
+          Text(
+            label,
+            style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           const SizedBox(height: 4),
-          Text(value, style: BloomTypography.metricMd()),
+          Text(
+            value,
+            style: BloomTypography.metricMd(color: cs.secondary),
+          ),
         ],
       ),
     );

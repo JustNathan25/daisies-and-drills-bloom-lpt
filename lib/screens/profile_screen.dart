@@ -5,21 +5,26 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Profile & PRC LET Settings tab (5th bottom navigation tab).
+/// Profile & Settings screen accessed from the top-right Profile button.
+/// Houses Account/Sync, Accessibility (Dark Mode, Text Size, Reduced Motion,
+/// English/Filipino, Optional Reminders), PRC LET Path, and Reset Progress.
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
     required this.appState,
     required this.onReplaySplash,
+    required this.onExitPreviewToAuth,
   });
 
   final BloomAppState appState;
   final VoidCallback onReplaySplash;
+  final VoidCallback onExitPreviewToAuth;
 
   Future<void> _pickExamDate(BuildContext context) async {
     final picked = await showDatePicker(
       context: context,
-      initialDate: appState.targetExamDate,
+      initialDate:
+          appState.targetExamDate ?? DateTime.now().add(const Duration(days: 60)),
       firstDate: DateTime.now(),
       lastDate: DateTime.now().add(const Duration(days: 730)),
     );
@@ -29,16 +34,18 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Future<void> _editName(BuildContext context) async {
+    final cs = Theme.of(context).colorScheme;
     final controller = TextEditingController(
-      text: appState.learnerName == 'Future Teacher'
+      text: appState.learnerName == 'Future Teacher' ||
+              appState.learnerName == 'Guro'
           ? ''
           : appState.learnerName,
     );
     final saved = await showDialog<String>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: BloomColors.surface,
-        title: Text('Your Name', style: BloomTypography.titleLg()),
+        backgroundColor: cs.surface,
+        title: Text('Your Name', style: BloomTypography.titleLg(color: cs.onSurface)),
         content: TextField(
           controller: controller,
           autofocus: true,
@@ -63,11 +70,12 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Future<void> _editTrack(BuildContext context) async {
+    final cs = Theme.of(context).colorScheme;
     var level = appState.level;
     var major = appState.major;
     await showModalBottomSheet<void>(
       context: context,
-      backgroundColor: BloomColors.surface,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
@@ -80,53 +88,56 @@ class ProfileScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('PRC LET Exam Track', style: BloomTypography.headlineMd()),
-                  const SizedBox(height: BloomSpacing.md),
-                  ...LptLevel.values.map(
-                    (l) {
-                      final selected = level == l;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
-                        child: BloomCard(
-                          backgroundColor: selected
-                              ? BloomColors.primaryContainer
-                              : BloomColors.surfaceContainerLowest,
-                          borderColor: selected
-                              ? BloomColors.primary
-                              : BloomColors.outlineVariant,
-                          onTap: () => setModalState(() => level = l),
-                          child: Row(
-                            children: [
-                              Icon(
-                                selected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: selected
-                                    ? BloomColors.secondary
-                                    : BloomColors.outline,
-                              ),
-                              const SizedBox(width: BloomSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      l.label,
-                                      style: BloomTypography.titleMd(),
-                                    ),
-                                    Text(
-                                      l.weightSummary,
-                                      style: BloomTypography.bodyMd(),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
+                  Text(
+                    'PRC LET Exam Path',
+                    style: BloomTypography.headlineMd(color: cs.onSurface),
                   ),
+                  const SizedBox(height: BloomSpacing.md),
+                  ...LptLevel.values.map((l) {
+                    final selected = level == l;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
+                      child: BloomCard(
+                        backgroundColor: selected
+                            ? cs.primaryContainer
+                            : cs.surfaceContainerLowest,
+                        borderColor: selected
+                            ? BloomColors.primary
+                            : cs.outlineVariant,
+                        onTap: () => setModalState(() => level = l),
+                        child: Row(
+                          children: [
+                            Icon(
+                              selected
+                                  ? Icons.radio_button_checked
+                                  : Icons.radio_button_off,
+                              color: selected ? cs.secondary : cs.outline,
+                            ),
+                            const SizedBox(width: BloomSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    l.label,
+                                    style: BloomTypography.titleMd(
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                  Text(
+                                    l.weightSummary,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }),
                   if (level == LptLevel.secondary) ...[
                     const SizedBox(height: BloomSpacing.sm),
                     DropdownButtonFormField<String>(
@@ -162,14 +173,18 @@ class ProfileScreen extends StatelessWidget {
   }
 
   Future<void> _confirmReset(BuildContext context) async {
+    final cs = Theme.of(context).colorScheme;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        backgroundColor: BloomColors.surface,
-        title: Text('Reset All Progress?', style: BloomTypography.titleLg()),
+        backgroundColor: cs.surface,
+        title: Text(
+          'Reset All Progress?',
+          style: BloomTypography.titleLg(color: cs.onSurface),
+        ),
         content: Text(
-          'This clears your streak, drill scores, bookmarks, and module reading progress so you can start completely fresh.',
-          style: BloomTypography.bodyMd(),
+          'This clears your streak, drill scores, bookmarks, and module progress so you can start completely fresh.',
+          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
         ),
         actions: [
           TextButton(
@@ -180,7 +195,7 @@ class ProfileScreen extends StatelessWidget {
             onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               'Reset',
-              style: BloomTypography.labelLg(color: BloomColors.error),
+              style: BloomTypography.labelLg(color: cs.error),
             ),
           ),
         ],
@@ -198,293 +213,418 @@ class ProfileScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final examDate = appState.targetExamDate;
-    final formattedDate =
-        '${examDate.year}-${examDate.month.toString().padLeft(2, '0')}-${examDate.day.toString().padLeft(2, '0')}';
+    final cs = Theme.of(context).colorScheme;
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          BloomSpacing.pageMargin,
-          BloomSpacing.lg,
-          BloomSpacing.pageMargin,
-          BloomSpacing.section,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BloomTopHeader(
-              streakDays: appState.streakDays,
-              bestStreakDays: appState.bestStreakDays,
-              studiedToday: appState.studiedToday,
-              last7Days: appState.last7DaysActivity,
-            ),
-            const SizedBox(height: BloomSpacing.xl),
-            Text('Profile', style: BloomTypography.headlineLg()),
-            const SizedBox(height: BloomSpacing.xs),
-            Text(
-              'Manage your PRC LET track, exam date, and local progress.',
-              style: BloomTypography.bodyMd(),
-            ),
-            const SizedBox(height: BloomSpacing.xl),
+    return ListenableBuilder(
+      listenable: appState,
+      builder: (context, _) {
+        final examDate = appState.targetExamDate;
+        final formattedDate = examDate == null
+            ? 'Not set (tap to choose)'
+            : '${examDate.year}-${examDate.month.toString().padLeft(2, '0')}-${examDate.day.toString().padLeft(2, '0')} (${appState.daysUntilExam} days left)';
 
-            // Verified Supabase Account Card
-            BloomCard(
-              radius: BloomRadius.xl,
-              backgroundColor:
-                  BloomColors.successContainer.withValues(alpha: 0.45),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
+        return Scaffold(
+          backgroundColor: cs.surface,
+          appBar: AppBar(
+            title: Text(
+              'Profile & Settings',
+              style: BloomTypography.titleLg(color: cs.secondary),
+            ),
+          ),
+          body: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              BloomSpacing.pageMargin,
+              BloomSpacing.md,
+              BloomSpacing.pageMargin,
+              BloomSpacing.section,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // Account / Cloud Sync Card
+                BloomCard(
+                  radius: BloomRadius.xl,
+                  backgroundColor: appState.isPreviewMode
+                      ? cs.primaryContainer
+                      : BloomColors.successContainer.withValues(alpha: 0.35),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Container(
-                        width: 42,
-                        height: 42,
-                        decoration: BoxDecoration(
-                          color: BloomColors.success,
-                          borderRadius: BorderRadius.circular(BloomRadius.md),
-                        ),
-                        child: const Icon(
-                          Icons.cloud_done_outlined,
-                          color: Colors.white,
-                          size: 20,
-                        ),
+                      Row(
+                        children: [
+                          Container(
+                            width: 42,
+                            height: 42,
+                            decoration: BoxDecoration(
+                              color: appState.isPreviewMode
+                                  ? cs.secondary
+                                  : BloomColors.success,
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.md),
+                            ),
+                            child: Icon(
+                              appState.isPreviewMode
+                                  ? Icons.visibility_outlined
+                                  : Icons.cloud_done_outlined,
+                              color: Colors.white,
+                              size: 20,
+                            ),
+                          ),
+                          const SizedBox(width: BloomSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  appState.isPreviewMode
+                                      ? 'Sample Preview Mode'
+                                      : 'Verified Cloud Account',
+                                  style: BloomTypography.titleMd(
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  appState.isPreviewMode
+                                      ? 'Create an account to unlock all content & cloud sync'
+                                      : (appState.userEmail ??
+                                          'Connected to Supabase'),
+                                  style: BloomTypography.bodyMd(
+                                    color: cs.onSurfaceVariant,
+                                  ).copyWith(fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
+                      const SizedBox(height: BloomSpacing.md),
+                      if (appState.isPreviewMode)
+                        BloomPrimaryButton(
+                          label: 'Create Account / Sign In',
+                          icon: Icons.person_add_outlined,
+                          onPressed: () {
+                            Navigator.of(context).pop();
+                            onExitPreviewToAuth();
+                          },
+                        )
+                      else
+                        Row(
+                          children: [
+                            Expanded(
+                              child: BloomSecondaryButton(
+                                label: appState.isSyncing
+                                    ? 'Syncing...'
+                                    : (appState.hasPendingSync
+                                        ? 'Sync Pending'
+                                        : 'Sync Now'),
+                                icon: Icons.sync,
+                                onPressed: appState.isSyncing
+                                    ? null
+                                    : () => appState.syncWithCloud(),
+                              ),
+                            ),
+                            const SizedBox(width: BloomSpacing.sm),
+                            Expanded(
+                              child: BloomSecondaryButton(
+                                label: 'Sign Out',
+                                icon: Icons.logout,
+                                onPressed: () async {
+                                  Navigator.of(context).pop();
+                                  await appState.signOut();
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: BloomSpacing.xl),
+                Text(
+                  'Examination Path',
+                  style: BloomTypography.titleLg(color: cs.onSurface),
+                ),
+                const SizedBox(height: BloomSpacing.sm),
+                BloomCard(
+                  onTap: () => _editName(context),
+                  child: Row(
+                    children: [
+                      Icon(Icons.person_outline, color: cs.secondary),
                       const SizedBox(width: BloomSpacing.md),
                       Expanded(
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Verified Cloud Account',
-                              style: BloomTypography.titleMd(),
+                              'Display Name',
+                              style: BloomTypography.labelMd(
+                                color: cs.onSurfaceVariant,
+                              ),
                             ),
-                            const SizedBox(height: 2),
                             Text(
-                              appState.userEmail ?? 'Connected to Supabase',
-                              style: BloomTypography.bodyMd()
-                                  .copyWith(fontSize: 13),
+                              appState.learnerName,
+                              style: BloomTypography.titleMd(
+                                color: cs.onSurface,
+                              ),
                             ),
                           ],
                         ),
                       ),
+                      Icon(Icons.edit_outlined, size: 18, color: cs.onSurfaceVariant),
                     ],
                   ),
-                  const SizedBox(height: BloomSpacing.md),
-                  Row(
+                ),
+                const SizedBox(height: BloomSpacing.sm),
+                BloomCard(
+                  onTap: () => _editTrack(context),
+                  child: Row(
                     children: [
+                      Icon(Icons.school_outlined, color: cs.secondary),
+                      const SizedBox(width: BloomSpacing.md),
                       Expanded(
-                        child: BloomSecondaryButton(
-                          label: appState.isSyncing ? 'Syncing...' : 'Sync Now',
-                          icon: Icons.sync,
-                          onPressed: appState.isSyncing
-                              ? null
-                              : () => appState.syncWithCloud(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'PRC LET Exam Track',
+                              style: BloomTypography.titleMd(
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            Text(
+                              appState.trackSummary,
+                              style: BloomTypography.bodyMd(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(width: BloomSpacing.sm),
+                      Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: BloomSpacing.sm),
+                BloomCard(
+                  onTap: () => _pickExamDate(context),
+                  child: Row(
+                    children: [
+                      Icon(Icons.calendar_today_outlined, color: cs.secondary),
+                      const SizedBox(width: BloomSpacing.md),
                       Expanded(
-                        child: BloomSecondaryButton(
-                          label: 'Sign Out',
-                          icon: Icons.logout,
-                          onPressed: () => appState.signOut(),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Target Exam Date',
+                              style: BloomTypography.titleMd(
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            Text(
+                              formattedDate,
+                              style: BloomTypography.bodyMd(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
                         ),
+                      ),
+                      Icon(Icons.edit_outlined, size: 18, color: cs.onSurfaceVariant),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: BloomSpacing.xl),
+                Text(
+                  'Comfort & Accessibility',
+                  style: BloomTypography.titleLg(color: cs.onSurface),
+                ),
+                const SizedBox(height: BloomSpacing.sm),
+                BloomCard(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BloomSpacing.lg,
+                    vertical: BloomSpacing.sm,
+                  ),
+                  child: Column(
+                    children: [
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Dark Mode',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        subtitle: Text(
+                          'Warm espresso theme for night study',
+                          style: BloomTypography.bodyMd(
+                            color: cs.onSurfaceVariant,
+                          ).copyWith(fontSize: 13),
+                        ),
+                        value: appState.isDarkMode,
+                        onChanged: (v) => appState.setDarkMode(v),
+                      ),
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Text Size',
+                              style:
+                                  BloomTypography.titleMd(color: cs.onSurface),
+                            ),
+                            Row(
+                              children: [
+                                for (final opt in [
+                                  (label: 'S', scale: 0.9),
+                                  (label: 'M', scale: 1.0),
+                                  (label: 'L', scale: 1.15),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.sm,
+                                      ),
+                                      onTap: () =>
+                                          appState.setTextScale(opt.scale),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: (appState.textScale - opt.scale)
+                                                      .abs() <
+                                                  0.05
+                                              ? BloomColors.primary
+                                              : cs.surfaceContainer,
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.sm,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          opt.label,
+                                          style: BloomTypography.labelMd(
+                                            color: (appState.textScale -
+                                                            opt.scale)
+                                                        .abs() <
+                                                    0.05
+                                                ? BloomColors.onPrimary
+                                                : cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Language',
+                              style:
+                                  BloomTypography.titleMd(color: cs.onSurface),
+                            ),
+                            Row(
+                              children: [
+                                for (final lang in [
+                                  (label: 'English', code: 'en'),
+                                  (label: 'Filipino', code: 'fil'),
+                                ])
+                                  Padding(
+                                    padding: const EdgeInsets.only(left: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.sm,
+                                      ),
+                                      onTap: () =>
+                                          appState.setLanguageCode(lang.code),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 6,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: appState.languageCode ==
+                                                  lang.code
+                                              ? BloomColors.primary
+                                              : cs.surfaceContainer,
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.sm,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          lang.label,
+                                          style: BloomTypography.labelMd(
+                                            color: appState.languageCode ==
+                                                    lang.code
+                                                ? BloomColors.onPrimary
+                                                : cs.onSurfaceVariant,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Reduced Motion',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        value: appState.reducedMotion,
+                        onChanged: (v) => appState.setReducedMotion(v),
+                      ),
+                      const Divider(height: 1),
+                      SwitchListTile(
+                        contentPadding: EdgeInsets.zero,
+                        title: Text(
+                          'Study Reminders (Optional)',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        value: appState.studyRemindersEnabled,
+                        onChanged: (v) => appState.setStudyRemindersEnabled(v),
                       ),
                     ],
                   ),
-                ],
-              ),
-            ),
+                ),
 
-            const SizedBox(height: BloomSpacing.lg),
-
-            BloomCard(
-              radius: BloomRadius.xl,
-              onTap: () => _editName(context),
-              child: Row(
-                children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: BoxDecoration(
-                      color: BloomColors.primaryContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.full),
-                    ),
-                    child: const Icon(
-                      Icons.person,
-                      size: 28,
-                      color: BloomColors.secondary,
-                    ),
-                  ),
-                  const SizedBox(width: BloomSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          appState.learnerName,
-                          style: BloomTypography.titleLg(),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          appState.trackSummary,
-                          style: BloomTypography.bodyMd(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.edit_outlined,
-                    size: 18,
-                    color: BloomColors.onSurfaceVariant,
-                  ),
-                ],
-              ),
+                const SizedBox(height: BloomSpacing.xl),
+                BloomSecondaryButton(
+                  label: 'Replay Intro Splash Screen',
+                  icon: Icons.replay,
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    onReplaySplash();
+                  },
+                ),
+                const SizedBox(height: BloomSpacing.md),
+                BloomSecondaryButton(
+                  label: 'Reset All Progress',
+                  icon: Icons.delete_outline,
+                  onPressed: () => _confirmReset(context),
+                ),
+              ],
             ),
-
-            const SizedBox(height: BloomSpacing.lg),
-            BloomCard(
-              onTap: () => _editTrack(context),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: BloomColors.primaryContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.md),
-                    ),
-                    child: const Icon(
-                      Icons.school_outlined,
-                      size: 20,
-                      color: BloomColors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: BloomSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PRC LET Exam Track',
-                          style: BloomTypography.titleMd(),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          appState.level.weightSummary,
-                          style: BloomTypography.bodyMd(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right,
-                    size: 20,
-                    color: BloomColors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: BloomSpacing.md),
-            BloomCard(
-              onTap: () => _pickExamDate(context),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: BloomColors.primaryContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.md),
-                    ),
-                    child: const Icon(
-                      Icons.calendar_today_outlined,
-                      size: 18,
-                      color: BloomColors.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(width: BloomSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Target LPT Exam Date',
-                          style: BloomTypography.titleMd(),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '$formattedDate (${appState.daysUntilExam} days left)',
-                          style: BloomTypography.bodyMd(),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(
-                    Icons.edit_outlined,
-                    size: 18,
-                    color: BloomColors.onSurfaceVariant,
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: BloomSpacing.md),
-            BloomCard(
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(
-                      color: BloomColors.successContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.md),
-                    ),
-                    child: const Icon(
-                      Icons.verified_outlined,
-                      size: 20,
-                      color: BloomColors.onSuccessContainer,
-                    ),
-                  ),
-                  const SizedBox(width: BloomSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PRC Passing Standard',
-                          style: BloomTypography.titleMd(),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          '≥75% weighted avg • No subject below 50%',
-                          style: BloomTypography.bodyMd(),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            const SizedBox(height: BloomSpacing.xl),
-            BloomSecondaryButton(
-              label: 'Replay Intro Splash Screen',
-              icon: Icons.replay,
-              onPressed: onReplaySplash,
-            ),
-            const SizedBox(height: BloomSpacing.md),
-            BloomSecondaryButton(
-              label: 'Reset All Progress',
-              icon: Icons.delete_outline,
-              onPressed: () => _confirmReset(context),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

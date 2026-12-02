@@ -4,32 +4,87 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Screen 2 from Google Stitch: Home Dashboard (real zero-state & live progress)
+/// Calm, action-first Home Dashboard answering:
+/// 1. Where am I in my review?
+/// 2. What should I study next?
+/// 3. How can I start immediately?
 class HomeDashboardScreen extends StatelessWidget {
   const HomeDashboardScreen({
     super.key,
     required this.appState,
     required this.onNavigateTab,
-    required this.onStartDrill,
+    required this.onOpenProfile,
+    required this.onStartQuiz,
+    required this.onResumeDraft,
+    required this.onCreateAccountFromPreview,
   });
 
   final BloomAppState appState;
   final ValueChanged<int> onNavigateTab;
+  final VoidCallback onOpenProfile;
   final void Function({
+    required String quizKey,
     required String title,
     required String subtitle,
     required List<LptQuestion> questions,
+    required QuizMode mode,
     LptSubject? subject,
-    bool isTimedExam,
-  }) onStartDrill;
+  }) onStartQuiz;
+  final VoidCallback onResumeDraft;
+  final VoidCallback onCreateAccountFromPreview;
+
+  void _runRecommendation(
+    BuildContext context,
+    StudyRecommendation rec,
+  ) {
+    switch (rec.type) {
+      case RecommendationType.reviewMistakes:
+        onStartQuiz(
+          quizKey: 'review_mistakes',
+          title: 'Review Missed Questions',
+          subtitle: 'Targeted Mistake Practice',
+          questions: appState.incorrectQuestions,
+          mode: QuizMode.practice,
+        );
+      case RecommendationType.spacedRepetition:
+        onStartQuiz(
+          quizKey: 'spaced_review',
+          title: 'Spaced Review',
+          subtitle: 'Due Today',
+          questions: appState.dueForSpacedReview,
+          mode: QuizMode.practice,
+        );
+      case RecommendationType.unfinishedModule:
+        onNavigateTab(1);
+      case RecommendationType.neglectedSubject:
+        final subj = rec.subject ?? LptSubject.profEd;
+        onStartQuiz(
+          quizKey: 'subject_${subj.name}',
+          title: '${subj.shortLabel} Focus Practice',
+          subtitle: subj.fullLabel,
+          questions: appState.questionsForSubject(subj).take(5).toList(),
+          mode: QuizMode.practice,
+          subject: subj,
+        );
+      case RecommendationType.quickStarter:
+        onStartQuiz(
+          quizKey: 'starter_5',
+          title: 'Quick 5-Item Practice',
+          subtitle: appState.level.label,
+          questions: appState.allQuestions.take(5).toList(),
+          mode: QuizMode.practice,
+        );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
-    final readiness = appState.overallReadiness;
-    final avgMock = appState.avgMockScore;
-    final drillRatio =
-        (appState.drillsCompleted / appState.weeklyDrillGoal).clamp(0.0, 1.0);
-    final isFresh = appState.drillsCompleted == 0;
+    final cs = Theme.of(context).colorScheme;
+    final rec = appState.dailyRecommendation;
+    final draft = appState.inProgressDraft;
+    final unfinishedMod = appState.unfinishedModule;
+    final days = appState.daysUntilExam;
+    final accuracy = appState.averagePracticeAccuracy;
 
     return SafeArea(
       bottom: false,
@@ -48,26 +103,78 @@ class HomeDashboardScreen extends StatelessWidget {
               bestStreakDays: appState.bestStreakDays,
               studiedToday: appState.studiedToday,
               last7Days: appState.last7DaysActivity,
+              hasPendingSync: appState.hasPendingSync,
+              isPreviewMode: appState.isPreviewMode,
+              onOpenProfile: onOpenProfile,
             ),
+
+            if (appState.isPreviewMode) ...[
+              const SizedBox(height: BloomSpacing.md),
+              BloomCard(
+                padding: const EdgeInsets.all(BloomSpacing.md),
+                backgroundColor: cs.primaryContainer,
+                borderColor: BloomColors.primary,
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.visibility_outlined,
+                      size: 18,
+                      color: cs.onPrimaryContainer,
+                    ),
+                    const SizedBox(width: BloomSpacing.sm),
+                    Expanded(
+                      child: Text(
+                        'Sample Preview — Create an account to unlock all reviewers, mock exams & cloud sync.',
+                        style: BloomTypography.labelMd(
+                          color: cs.onPrimaryContainer,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: onCreateAccountFromPreview,
+                      child: Text(
+                        'Sign Up',
+                        style: BloomTypography.labelLg(color: cs.secondary),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+
             const SizedBox(height: BloomSpacing.xl),
+
+            // 1. Personalized Greeting
             Text(
-              isFresh
-                  ? 'Welcome, ${appState.learnerName}!'
-                  : 'Welcome back, ${appState.learnerName}!',
-              style: BloomTypography.displayLgMobile(
-                color: BloomColors.secondary,
-              ),
+              appState.drillsCompleted == 0
+                  ? appState.tr(
+                      'Welcome, ${appState.learnerName}!',
+                      'Maligayang pagdating, ${appState.learnerName}!',
+                    )
+                  : appState.tr(
+                      'Welcome back, ${appState.learnerName}!',
+                      'Magandang balik, ${appState.learnerName}!',
+                    ),
+              style: BloomTypography.displayLgMobile(color: cs.secondary),
             ),
-            const SizedBox(height: BloomSpacing.xs),
+            const SizedBox(height: 4),
             Text(
-              '${appState.daysUntilExam} days until your LPT exam • ${appState.trackSummary}',
-              style: BloomTypography.bodyMd(
-                color: BloomColors.onSurfaceVariant,
-              ),
+              days != null
+                  ? '$days days to exam • ${appState.trackSummary}'
+                  : appState.trackSummary,
+              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
             ),
             const SizedBox(height: BloomSpacing.xl),
 
-            // Study Progress Card
+            // 2. "What should I study today?" Recommended Session Card
+            Text(
+              appState.tr(
+                'What should I study today?',
+                'Ano ang magandang aralin ngayon?',
+              ),
+              style: BloomTypography.labelLg(color: cs.onSurfaceVariant),
+            ),
+            const SizedBox(height: BloomSpacing.sm),
             BloomCard(
               radius: BloomRadius.xl,
               child: Column(
@@ -75,179 +182,284 @@ class HomeDashboardScreen extends StatelessWidget {
                 children: [
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Study Progress',
-                              style: BloomTypography.titleLg(),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              isFresh
-                                  ? 'Take your first drill to unlock readiness'
-                                  : appState.level.weightSummary,
-                              style: BloomTypography.bodyMd(),
-                            ),
-                          ],
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.primaryContainer,
+                          borderRadius: BorderRadius.circular(BloomRadius.full),
+                        ),
+                        child: Text(
+                          'Recommended • ~${rec.estimatedMinutes} min',
+                          style: BloomTypography.labelMd(
+                            color: cs.onPrimaryContainer,
+                          ),
                         ),
                       ),
-                      Text(
-                        isFresh ? '--' : '$readiness%',
-                        style: BloomTypography.metricLg(
-                          color: BloomColors.secondary,
-                        ),
+                      Icon(
+                        Icons.auto_awesome,
+                        size: 18,
+                        color: cs.secondary,
                       ),
                     ],
                   ),
                   const SizedBox(height: BloomSpacing.md),
-                  BloomProgressBar(value: drillRatio),
-                  const SizedBox(height: BloomSpacing.lg),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: _MiniStatBox(
-                          label: 'Drills completed',
-                          value:
-                              '${appState.drillsCompleted} / ${appState.weeklyDrillGoal}',
-                        ),
-                      ),
-                      const SizedBox(width: BloomSpacing.md),
-                      Expanded(
-                        child: _MiniStatBox(
-                          label: 'Avg. drill score',
-                          value: avgMock == null ? '--' : '$avgMock%',
-                        ),
-                      ),
-                    ],
+                  Text(
+                    rec.title,
+                    style: BloomTypography.headlineMd(color: cs.onSurface),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    rec.reason,
+                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: BloomSpacing.lg),
                   BloomPrimaryButton(
-                    label: isFresh
-                        ? 'Start First Daily Drill'
-                        : 'Start Daily Drill',
+                    label: rec.actionLabel,
                     icon: Icons.play_arrow,
-                    onPressed: () {
-                      final pool = appState.allQuestions.take(15).toList();
-                      onStartDrill(
-                        title: 'Daily ${pool.length}-Item Drill',
-                        subtitle: appState.level.label,
-                        questions: pool,
-                      );
-                    },
+                    onPressed: () => _runRecommendation(context, rec),
                   ),
                 ],
               ),
             ),
 
-            const SizedBox(height: BloomSpacing.xl),
-            Text('Study Hub', style: BloomTypography.headlineMd()),
-            const SizedBox(height: BloomSpacing.md),
+            // 3. Continue Reviewing (Progressive Disclosure — only when unfinished exists)
+            if (draft != null) ...[
+              const SizedBox(height: BloomSpacing.lg),
+              BloomCard(
+                onTap: onResumeDraft,
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                      ),
+                      child: Icon(
+                        Icons.play_circle_outline,
+                        color: cs.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: BloomSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Continue Unfinished Quiz',
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          Text(
+                            '${draft.title} • ${draft.answeredCount}/${draft.totalItems} answered',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(fontSize: 13),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ] else if (unfinishedMod != null) ...[
+              const SizedBox(height: BloomSpacing.lg),
+              BloomCard(
+                onTap: () => onNavigateTab(1),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 42,
+                      height: 42,
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                      ),
+                      child: Icon(
+                        Icons.menu_book_outlined,
+                        color: cs.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: BloomSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Continue Reviewing',
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          Text(
+                            '${unfinishedMod.title} • ${(unfinishedMod.progress * 100).round()}% read',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(fontSize: 13),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ],
 
-            // 2x2 Study Hub Grid
-            GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: BloomSpacing.md,
-              mainAxisSpacing: BloomSpacing.md,
-              childAspectRatio: 1.18,
+            const SizedBox(height: BloomSpacing.xl),
+
+            // 4. Simple Practice Performance Summary
+            Row(
               children: [
-                _HubTile(
-                  icon: Icons.menu_book,
-                  title: 'Study Materials',
-                  subtitle: '${appState.modules.length} PRC reviewers',
-                  highlighted: false,
-                  onTap: () => onNavigateTab(1),
-                ),
-                _HubTile(
-                  icon: Icons.quiz,
-                  title: 'Practice Quiz',
-                  subtitle: '${appState.allQuestions.length} LPT items',
-                  highlighted: true,
-                  onTap: () => onNavigateTab(2),
-                ),
-                _HubTile(
-                  icon: Icons.assignment,
-                  title: 'Mock Examination',
-                  subtitle: 'Timed simulation',
-                  highlighted: false,
-                  onTap: () => onStartDrill(
-                    title: 'Mock Examination',
-                    subtitle: 'Timed PRC LET Simulation',
-                    questions: appState.allQuestions,
-                    isTimedExam: true,
+                Expanded(
+                  child: _CompactMetricCard(
+                    label: 'Questions',
+                    value: '${appState.drillsCompleted}',
                   ),
                 ),
-                _HubTile(
-                  icon: Icons.trending_up,
-                  title: 'My Progress',
-                  subtitle: 'PRC weighted score',
-                  highlighted: false,
-                  onTap: () => onNavigateTab(3),
+                const SizedBox(width: BloomSpacing.sm),
+                Expanded(
+                  child: _CompactMetricCard(
+                    label: 'Accuracy',
+                    value: accuracy == null ? '--' : '$accuracy%',
+                  ),
+                ),
+                const SizedBox(width: BloomSpacing.sm),
+                Expanded(
+                  child: _CompactMetricCard(
+                    label: 'Coverage',
+                    value: '${appState.reviewCoveragePercent}%',
+                  ),
                 ),
               ],
             ),
 
             const SizedBox(height: BloomSpacing.xl),
-            Text('Quick Review', style: BloomTypography.headlineMd()),
-            const SizedBox(height: BloomSpacing.md),
 
-            _QuickReviewRow(
-              icon: Icons.history_edu,
-              title: 'Review Incorrect Answers',
-              subtitle: appState.incorrectCount == 0
-                  ? 'Missed items appear here after drills'
-                  : 'Revisit missed drills',
-              count: appState.incorrectCount,
-              onTap: () {
-                final missed = appState.incorrectQuestions;
-                if (missed.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'No missed items yet! Complete a drill to track items to review.',
-                      ),
-                    ),
-                  );
-                  return;
-                }
-                onStartDrill(
-                  title: 'Incorrect Answers Drill',
-                  subtitle: 'Missed Items Review',
-                  questions: missed,
-                );
-              },
+            // 5. Small Quick Access Section
+            Text(
+              appState.tr('Quick Access', 'Mabilisang Access'),
+              style: BloomTypography.titleLg(color: cs.onSurface),
             ),
             const SizedBox(height: BloomSpacing.md),
-            _QuickReviewRow(
-              icon: Icons.bookmark,
-              title: 'Bookmarked Questions',
-              subtitle: appState.bookmarkedCount == 0
-                  ? 'Tap bookmark on any question to save'
-                  : 'Saved high-yield items',
-              count: appState.bookmarkedCount,
-              onTap: () {
-                final saved = appState.bookmarkedQuestions;
-                if (saved.isEmpty) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'No bookmarked questions yet. Tap the bookmark icon during any drill.',
-                      ),
+            Row(
+              children: [
+                Expanded(
+                  child: BloomCard(
+                    padding: const EdgeInsets.all(BloomSpacing.md),
+                    onTap: () {
+                      final missed = appState.incorrectQuestions;
+                      if (missed.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'No missed questions yet — great start!',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      onStartQuiz(
+                        quizKey: 'review_mistakes',
+                        title: 'Review Missed Questions',
+                        subtitle: 'Incorrect Answers',
+                        questions: missed,
+                        mode: QuizMode.practice,
+                      );
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Icon(
+                              Icons.history_edu,
+                              size: 20,
+                              color: cs.secondary,
+                            ),
+                            BloomNumericBadge(count: appState.incorrectCount),
+                          ],
+                        ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        Text(
+                          'Missed Items',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                      ],
                     ),
-                  );
-                  return;
-                }
-                onStartDrill(
-                  title: 'Bookmarked Questions',
-                  subtitle: 'Saved High-Yield Items',
-                  questions: saved,
-                );
-              },
+                  ),
+                ),
+                const SizedBox(width: BloomSpacing.md),
+                Expanded(
+                  child: BloomCard(
+                    padding: const EdgeInsets.all(BloomSpacing.md),
+                    onTap: () {
+                      final saved = appState.bookmarkedQuestions;
+                      if (saved.isEmpty) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              'Tap the bookmark icon during any quiz to save hard questions.',
+                            ),
+                          ),
+                        );
+                        return;
+                      }
+                      onStartQuiz(
+                        quizKey: 'bookmarked_items',
+                        title: 'Bookmarked Questions',
+                        subtitle: 'Saved for Review',
+                        questions: saved,
+                        mode: QuizMode.practice,
+                      );
+                    },
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Icon(
+                              Icons.bookmark_outline,
+                              size: 20,
+                              color: cs.secondary,
+                            ),
+                            BloomNumericBadge(count: appState.bookmarkedCount),
+                          ],
+                        ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        Text(
+                          'Bookmarked',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+
+            const SizedBox(height: BloomSpacing.lg),
+
+            // 6. Secondary Link to Detailed Progress
+            Center(
+              child: TextButton.icon(
+                onPressed: () => onNavigateTab(3),
+                icon: Icon(Icons.bar_chart, size: 18, color: cs.secondary),
+                label: Text(
+                  appState.tr(
+                    'View Detailed Progress',
+                    'Tingnan ang Detalyadong Progreso',
+                  ),
+                  style: BloomTypography.labelLg(color: cs.secondary),
+                ),
+              ),
             ),
           ],
         ),
@@ -256,157 +468,31 @@ class HomeDashboardScreen extends StatelessWidget {
   }
 }
 
-class _MiniStatBox extends StatelessWidget {
-  const _MiniStatBox({required this.label, required this.value});
+class _CompactMetricCard extends StatelessWidget {
+  const _CompactMetricCard({required this.label, required this.value});
 
   final String label;
   final String value;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(BloomSpacing.md),
-      decoration: BoxDecoration(
-        color: BloomColors.surfaceContainerLow,
-        borderRadius: BorderRadius.circular(BloomRadius.md),
+    final cs = Theme.of(context).colorScheme;
+    return BloomCard(
+      padding: const EdgeInsets.symmetric(
+        horizontal: BloomSpacing.md,
+        vertical: BloomSpacing.md,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label, style: BloomTypography.labelSm()),
+          Text(
+            label,
+            style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+          ),
           const SizedBox(height: 4),
-          Text(value, style: BloomTypography.metricMd()),
-        ],
-      ),
-    );
-  }
-}
-
-class _HubTile extends StatelessWidget {
-  const _HubTile({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.highlighted,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final bool highlighted;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return BloomCard(
-      onTap: onTap,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                width: 40,
-                height: 40,
-                decoration: BoxDecoration(
-                  color: highlighted
-                      ? BloomColors.primary
-                      : BloomColors.primaryContainer,
-                  borderRadius: BorderRadius.circular(BloomRadius.md),
-                ),
-                child: Icon(
-                  icon,
-                  size: 20,
-                  color: highlighted
-                      ? BloomColors.onPrimary
-                      : BloomColors.onPrimaryContainer,
-                ),
-              ),
-              const Icon(
-                Icons.chevron_right,
-                size: 18,
-                color: BloomColors.onSurfaceVariant,
-              ),
-            ],
-          ),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: BloomTypography.titleMd(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: BloomTypography.bodyMd().copyWith(fontSize: 13),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QuickReviewRow extends StatelessWidget {
-  const _QuickReviewRow({
-    required this.icon,
-    required this.title,
-    required this.subtitle,
-    required this.count,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String title;
-  final String subtitle;
-  final int count;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return BloomCard(
-      onTap: onTap,
-      child: Row(
-        children: [
-          Container(
-            width: 42,
-            height: 42,
-            decoration: BoxDecoration(
-              color: BloomColors.primaryContainer,
-              borderRadius: BorderRadius.circular(BloomRadius.md),
-            ),
-            child: Icon(
-              icon,
-              size: 20,
-              color: BloomColors.onPrimaryContainer,
-            ),
-          ),
-          const SizedBox(width: BloomSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: BloomTypography.titleMd()),
-                const SizedBox(height: 2),
-                Text(subtitle, style: BloomTypography.bodyMd()),
-              ],
-            ),
-          ),
-          BloomNumericBadge(count: count),
-          const SizedBox(width: BloomSpacing.sm),
-          const Icon(
-            Icons.chevron_right,
-            size: 20,
-            color: BloomColors.onSurfaceVariant,
+          Text(
+            value,
+            style: BloomTypography.metricMd(color: cs.secondary),
           ),
         ],
       ),

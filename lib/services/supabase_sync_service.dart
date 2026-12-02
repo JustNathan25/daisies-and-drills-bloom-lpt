@@ -7,23 +7,27 @@ class CloudUserSnapshot {
     this.sessions = const [],
     this.questionStates = const [],
     this.moduleProgress = const [],
+    this.attemptStats = const [],
+    this.cmsQuestions = const [],
   });
 
   final Map<String, dynamic>? profile;
   final List<Map<String, dynamic>> sessions;
   final List<Map<String, dynamic>> questionStates;
   final List<Map<String, dynamic>> moduleProgress;
+  final List<Map<String, dynamic>> attemptStats;
+  final List<LptQuestion> cmsQuestions;
 
   bool get hasAnyData =>
       profile != null ||
       sessions.isNotEmpty ||
       questionStates.isNotEmpty ||
-      moduleProgress.isNotEmpty;
+      moduleProgress.isNotEmpty ||
+      attemptStats.isNotEmpty;
 }
 
-/// Handles Supabase Auth (Email/Password) and cloud persistence for Bloom LPT.
-/// Gracefully becomes a no-op when Supabase is not initialized (e.g., in widget tests
-/// or offline guest mode).
+/// Handles Supabase Auth (Email/Password + OTP), CMS question fetching,
+/// and deduplicated offline-first cloud sync for Daisies&Drills: Bloom LPT.
 class SupabaseSyncService {
   static bool _initialized = false;
 
@@ -49,8 +53,7 @@ class SupabaseSyncService {
 
   String? get userEmail => currentUser?.email;
 
-  Stream<AuthState>? get authStateChanges =>
-      _client?.auth.onAuthStateChange;
+  Stream<AuthState>? get authStateChanges => _client?.auth.onAuthStateChange;
 
   Future<AuthResponse> signUp({
     required String email,
@@ -112,6 +115,22 @@ class SupabaseSyncService {
     await client.auth.signOut();
   }
 
+  Future<List<LptQuestion>> fetchPublishedCmsQuestions() async {
+    final client = _client;
+    if (client == null || !isSignedIn) return const [];
+    try {
+      final rows = await client
+          .from('lpt_questions')
+          .select()
+          .eq('review_status', 'published');
+      return rows
+          .map((r) => LptQuestion.fromCmsJson(Map<String, dynamic>.from(r)))
+          .toList();
+    } catch (_) {
+      return const [];
+    }
+  }
+
   Future<CloudUserSnapshot?> pullCloudState() async {
     final client = _client;
     final user = currentUser;
@@ -128,7 +147,7 @@ class SupabaseSyncService {
         .select()
         .eq('user_id', user.id)
         .order('completed_at', ascending: false)
-        .limit(30);
+        .limit(40);
 
     final questionRows = await client
         .from('user_question_states')
@@ -140,19 +159,25 @@ class SupabaseSyncService {
         .select()
         .eq('user_id', user.id);
 
+    final attemptRows = await client
+        .from('user_quiz_attempt_stats')
+        .select()
+        .eq('user_id', user.id);
+
+    final cmsQuestions = await fetchPublishedCmsQuestions();
+
     return CloudUserSnapshot(
       profile: profileRows.isNotEmpty
           ? Map<String, dynamic>.from(profileRows.first)
           : null,
-      sessions: sessionRows
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList(),
-      questionStates: questionRows
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList(),
-      moduleProgress: moduleRows
-          .map((e) => Map<String, dynamic>.from(e))
-          .toList(),
+      sessions: sessionRows.map((e) => Map<String, dynamic>.from(e)).toList(),
+      questionStates:
+          questionRows.map((e) => Map<String, dynamic>.from(e)).toList(),
+      moduleProgress:
+          moduleRows.map((e) => Map<String, dynamic>.from(e)).toList(),
+      attemptStats:
+          attemptRows.map((e) => Map<String, dynamic>.from(e)).toList(),
+      cmsQuestions: cmsQuestions,
     );
   }
 
@@ -160,7 +185,7 @@ class SupabaseSyncService {
     required String learnerName,
     required LptLevel level,
     required String major,
-    required DateTime targetExamDate,
+    required DateTime? targetExamDate,
     required int streakDays,
     required int bestStreakDays,
     required String? lastStudyDateYmd,
@@ -171,8 +196,10 @@ class SupabaseSyncService {
     final user = currentUser;
     if (client == null || user == null) return;
 
+    final fallbackDate =
+        targetExamDate ?? DateTime.now().add(const Duration(days: 60));
     final examDateStr =
-        '${targetExamDate.year}-${targetExamDate.month.toString().padLeft(2, '0')}-${targetExamDate.day.toString().padLeft(2, '0')}';
+        '${fallbackDate.year}-${fallbackDate.month.toString().padLeft(2, '0')}-${fallbackDate.day.toString().padLeft(2, '0')}';
 
     await client.from('user_profiles').upsert({
       'user_id': user.id,
@@ -210,11 +237,28 @@ class SupabaseSyncService {
     );
   }
 
+  Future<void> upsertAttemptStats(QuizAttemptStats stats) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return;
+
+    await client.from('user_quiz_attempt_stats').upsert({
+      'user_id': user.id,
+      'quiz_key': stats.quizKey,
+      'first_score': stats.firstScore,
+      'latest_score': stats.latestScore,
+      'best_score': stats.bestScore,
+      'attempt_count': stats.attemptCount,
+      'updated_at': DateTime.now().toUtc().toIso8601String(),
+    });
+  }
+
   Future<void> upsertQuestionState({
     required String questionId,
     required LptSubject subject,
     required bool isBookmarked,
     required bool isIncorrect,
+    DateTime? nextReviewAt,
   }) async {
     final client = _client;
     final user = currentUser;
@@ -226,6 +270,7 @@ class SupabaseSyncService {
       'subject_name': subject.name,
       'is_bookmarked': isBookmarked,
       'is_incorrect': isIncorrect,
+      'next_review_at': nextReviewAt?.toUtc().toIso8601String(),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
   }
@@ -256,5 +301,9 @@ class SupabaseSyncService {
     await client.from('user_quiz_sessions').delete().eq('user_id', user.id);
     await client.from('user_question_states').delete().eq('user_id', user.id);
     await client.from('user_module_progress').delete().eq('user_id', user.id);
+    await client
+        .from('user_quiz_attempt_stats')
+        .delete()
+        .eq('user_id', user.id);
   }
 }

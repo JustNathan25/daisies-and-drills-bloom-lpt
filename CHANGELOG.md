@@ -39,3 +39,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **Secondary Area of Specialization (All 9 Majors):** Dedicated reviewers and board quizzes for *English*, *Filipino*, *Mathematics*, *Biological Science*, *Physical Science*, *Social Studies*, *Values Education*, *MAPEH*, and *TLE / TVTEd* — automatically filtered to the user's chosen major.
   - Added **Drill by PRC Subject Area (TOS)** chips in `QuizHubScreen` and **Drill This Subject Area** button inside every reviewer reader in `StudyMaterialsScreen`.
 - Added comprehensive app summary documentation (`docs/APP_SUMMARY.md`) linked from `README.md`.
+- Completed **UX Optimization & Learning System Upgrade** (Phases 1–13):
+  - Simplified navigation to 4 focused bottom tabs (`Home`, `Learn`, `Practice`, `Progress`) with Profile & Settings in the top-right header menu.
+  - Redesigned Home Dashboard around a personalized **"What should I study today?"** recommendation engine, progressive **Continue Reviewing** card (resumable quiz drafts & unfinished modules), compact Practice Summary, Quick Access, and Detailed Progress link.
+  - Reduced onboarding friction (optional skippable exam date) and added **Explore Sample Preview** on AuthScreen while keeping verified Supabase accounts & RLS intact.
+  - Upgraded Quiz & Exam system into 3 distinct modes (**Practice Mode**, **Timed Drill**, **Mock Examination**), removed arbitrary retake lockouts, kept explanations always accessible, and added **First / Latest / Best** attempt tracking (`user_quiz_attempt_stats`).
+  - Added honest Progress labels (*Practice Accuracy*, *Subject Performance*, *Questions Answered*, *Review Coverage*, *Mock Exam Performance*) with small-sample (`< 5 items`) indicators.
+  - Added Supabase CMS table (`public.lpt_questions`) with admin-only write RLS via `app_metadata.role = 'admin'`, spaced-repetition scheduling (`next_review_at`), deduplicated offline-first sync, and offline/sync status indicator.
+  - Added **Dark Mode** (warm espresso theme), **Text Size** (`S`/`M`/`L`), **Reduced Motion**, **English / Filipino** language toggle, and optional study reminders in Profile & Settings.
