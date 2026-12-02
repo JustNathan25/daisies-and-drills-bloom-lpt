@@ -47,3 +47,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Added honest Progress labels (*Practice Accuracy*, *Subject Performance*, *Questions Answered*, *Review Coverage*, *Mock Exam Performance*) with small-sample (`< 5 items`) indicators.
   - Added Supabase CMS table (`public.lpt_questions`) with admin-only write RLS via `app_metadata.role = 'admin'`, spaced-repetition scheduling (`next_review_at`), deduplicated offline-first sync, and offline/sync status indicator.
   - Added **Dark Mode** (warm espresso theme), **Text Size** (`S`/`M`/`L`), **Reduced Motion**, **English / Filipino** language toggle, and optional study reminders in Profile & Settings.
+- Redesigned **Profile Dashboard** (`lib/screens/profile_screen.dart`, `lib/main.dart`) to match the updated Google Stitch *Bloom LPT Review App* Profile Dashboard screen:
+  - Student Identity Card with Sunflower Yellow initials avatar, editable name, LPT track summary, target exam pill, and 3-column stat row (`Days left`, `Drills`, `Saved`).
+  - Clean divided **Study Preferences** card (`Daily Study Reminder`, `Dark Mode`, and `Display & Accessibility` bottom sheet for Text Size, Language, and Reduced Motion).
+  - Clean divided **Account** card (`Specialization & Exam Date`, `Saved Questions` direct practice launcher, `Cloud Sync`, `Replay Intro Splash`, and `Reset All Progress`) plus a destructive outlined **Log Out** button.

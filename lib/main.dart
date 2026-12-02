@@ -158,6 +158,18 @@ class _BloomMainShellState extends State<BloomMainShell> {
           appState: widget.appState,
           onReplaySplash: widget.onReplaySplash,
           onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
+          onOpenSavedQuestions: () {
+            final saved = widget.appState.bookmarkedQuestions;
+            if (saved.isNotEmpty) {
+              _launchQuiz(
+                quizKey: 'bookmarked_items',
+                title: 'Saved Questions',
+                subtitle: 'Bookmarked Review',
+                questions: saved,
+                mode: QuizMode.practice,
+              );
+            }
+          },
         ),
       ),
     );

@@ -5,32 +5,45 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Profile & Settings screen accessed from the top-right Profile button.
-/// Houses Account/Sync, Accessibility (Dark Mode, Text Size, Reduced Motion,
-/// English/Filipino, Optional Reminders), PRC LET Path, and Reset Progress.
+/// Official Google Stitch "Profile Dashboard" design:
+/// - Student Identity Card (64x64 sunflower initials avatar, name, track, target pill, 3-col stats)
+/// - Study Preferences (single clean divided card with switches & progressive disclosure)
+/// - Account (single clean divided card: Specialization & Exam Date, Saved Questions, Cloud Sync, Reset)
+/// - Clean outlined crimson Log Out button
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
     required this.appState,
     required this.onReplaySplash,
     required this.onExitPreviewToAuth,
+    this.onOpenSavedQuestions,
   });
 
   final BloomAppState appState;
   final VoidCallback onReplaySplash;
   final VoidCallback onExitPreviewToAuth;
+  final VoidCallback? onOpenSavedQuestions;
 
-  Future<void> _pickExamDate(BuildContext context) async {
-    final picked = await showDatePicker(
-      context: context,
-      initialDate:
-          appState.targetExamDate ?? DateTime.now().add(const Duration(days: 60)),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 730)),
-    );
-    if (picked != null) {
-      await appState.updateProfile(targetExamDate: picked);
+  String _initialsFor(String name) {
+    final parts = name
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((p) => p.isNotEmpty)
+        .toList();
+    if (parts.isEmpty) return 'FT';
+    if (parts.length == 1) {
+      return parts.first.substring(0, parts.first.length >= 2 ? 2 : 1).toUpperCase();
     }
+    return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
+  }
+
+  String _targetPillText(DateTime? date) {
+    if (date == null) return 'Target: Set Exam Date';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return 'Target: ${months[date.month - 1]} ${date.year} LPT';
   }
 
   Future<void> _editName(BuildContext context) async {
@@ -45,12 +58,15 @@ class ProfileScreen extends StatelessWidget {
       context: context,
       builder: (dialogContext) => AlertDialog(
         backgroundColor: cs.surface,
-        title: Text('Your Name', style: BloomTypography.titleLg(color: cs.onSurface)),
+        title: Text(
+          'Edit Display Name',
+          style: BloomTypography.titleLg(color: cs.onSurface),
+        ),
         content: TextField(
           controller: controller,
           autofocus: true,
           textCapitalization: TextCapitalization.words,
-          decoration: const InputDecoration(hintText: 'Enter your name'),
+          decoration: const InputDecoration(hintText: 'e.g., Maria Clara Santos'),
         ),
         actions: [
           TextButton(
@@ -69,12 +85,15 @@ class ProfileScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _editTrack(BuildContext context) async {
+  Future<void> _openTrackAndExamDateSheet(BuildContext context) async {
     final cs = Theme.of(context).colorScheme;
     var level = appState.level;
     var major = appState.major;
+    var examDate = appState.targetExamDate;
+
     await showModalBottomSheet<void>(
       context: context,
+      isScrollControlled: true,
       backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
@@ -82,88 +101,255 @@ class ProfileScreen extends StatelessWidget {
       builder: (sheetContext) {
         return StatefulBuilder(
           builder: (context, setModalState) {
-            return Padding(
-              padding: const EdgeInsets.all(BloomSpacing.xl),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'PRC LET Exam Path',
-                    style: BloomTypography.headlineMd(color: cs.onSurface),
-                  ),
-                  const SizedBox(height: BloomSpacing.md),
-                  ...LptLevel.values.map((l) {
-                    final selected = level == l;
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
-                      child: BloomCard(
-                        backgroundColor: selected
-                            ? cs.primaryContainer
-                            : cs.surfaceContainerLowest,
-                        borderColor: selected
-                            ? BloomColors.primary
-                            : cs.outlineVariant,
-                        onTap: () => setModalState(() => level = l),
-                        child: Row(
-                          children: [
-                            Icon(
-                              selected
-                                  ? Icons.radio_button_checked
-                                  : Icons.radio_button_off,
-                              color: selected ? cs.secondary : cs.outline,
-                            ),
-                            const SizedBox(width: BloomSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    l.label,
-                                    style: BloomTypography.titleMd(
-                                      color: cs.onSurface,
-                                    ),
-                                  ),
-                                  Text(
-                                    l.weightSummary,
-                                    style: BloomTypography.bodyMd(
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+            final dateLabel = examDate == null
+                ? 'Not set (optional)'
+                : '${examDate!.year}-${examDate!.month.toString().padLeft(2, '0')}-${examDate!.day.toString().padLeft(2, '0')}';
+
+            return SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(BloomSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Specialization & Exam Date',
+                      style: BloomTypography.headlineMd(color: cs.onSurface),
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    ...LptLevel.values.map((l) {
+                      final selected = level == l;
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
+                        child: BloomCard(
+                          backgroundColor: selected
+                              ? cs.primaryContainer
+                              : cs.surfaceContainerLowest,
+                          borderColor: selected
+                              ? BloomColors.primary
+                              : cs.outlineVariant,
+                          onTap: () => setModalState(() => level = l),
+                          child: Row(
+                            children: [
+                              Icon(
+                                selected
+                                    ? Icons.radio_button_checked
+                                    : Icons.radio_button_off,
+                                color: selected ? cs.secondary : cs.outline,
                               ),
-                            ),
-                          ],
+                              const SizedBox(width: BloomSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      l.label,
+                                      style: BloomTypography.titleMd(
+                                        color: cs.onSurface,
+                                      ),
+                                    ),
+                                    Text(
+                                      l.weightSummary,
+                                      style: BloomTypography.bodyMd(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ),
+                      );
+                    }),
+                    if (level == LptLevel.secondary) ...[
+                      const SizedBox(height: BloomSpacing.sm),
+                      DropdownButtonFormField<String>(
+                        initialValue: major,
+                        decoration: const InputDecoration(
+                          labelText: 'Area of Specialization (Major)',
+                        ),
+                        items: LptContentBank.secondaryMajors
+                            .map(
+                              (m) => DropdownMenuItem(value: m, child: Text(m)),
+                            )
+                            .toList(),
+                        onChanged: (v) {
+                          if (v != null) setModalState(() => major = v);
+                        },
                       ),
-                    );
-                  }),
-                  if (level == LptLevel.secondary) ...[
-                    const SizedBox(height: BloomSpacing.sm),
-                    DropdownButtonFormField<String>(
-                      initialValue: major,
-                      decoration: const InputDecoration(
-                        labelText: 'Area of Specialization (Major)',
+                    ],
+                    const SizedBox(height: BloomSpacing.md),
+                    BloomCard(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: examDate ??
+                              DateTime.now().add(const Duration(days: 60)),
+                          firstDate: DateTime.now(),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 730)),
+                        );
+                        if (picked != null) {
+                          setModalState(() => examDate = picked);
+                        }
+                      },
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.calendar_today_outlined,
+                            size: 18,
+                            color: cs.secondary,
+                          ),
+                          const SizedBox(width: BloomSpacing.md),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Target PRC LET Date',
+                                  style: BloomTypography.titleMd(
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                                Text(
+                                  dateLabel,
+                                  style: BloomTypography.bodyMd(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          if (examDate != null)
+                            TextButton(
+                              onPressed: () =>
+                                  setModalState(() => examDate = null),
+                              child: const Text('Clear'),
+                            ),
+                        ],
                       ),
-                      items: LptContentBank.secondaryMajors
-                          .map(
-                            (m) => DropdownMenuItem(value: m, child: Text(m)),
-                          )
-                          .toList(),
-                      onChanged: (v) {
-                        if (v != null) setModalState(() => major = v);
+                    ),
+                    const SizedBox(height: BloomSpacing.lg),
+                    BloomPrimaryButton(
+                      label: 'Save Changes',
+                      onPressed: () async {
+                        await appState.updateProfile(
+                          level: level,
+                          major: major,
+                          targetExamDate: examDate,
+                          clearExamDate: examDate == null,
+                        );
+                        if (sheetContext.mounted) Navigator.pop(sheetContext);
                       },
                     ),
                   ],
-                  const SizedBox(height: BloomSpacing.lg),
-                  BloomPrimaryButton(
-                    label: 'Save Track',
-                    onPressed: () async {
-                      await appState.updateProfile(level: level, major: major);
-                      if (sheetContext.mounted) Navigator.pop(sheetContext);
-                    },
-                  ),
-                ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+
+  void _openComfortSheet(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return ListenableBuilder(
+          listenable: appState,
+          builder: (context, _) {
+            return SafeArea(
+              top: false,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(BloomSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Display & Accessibility',
+                      style: BloomTypography.headlineMd(color: cs.onSurface),
+                    ),
+                    const SizedBox(height: BloomSpacing.lg),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Text Size',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        Row(
+                          children: [
+                            for (final opt in [
+                              (label: 'Small', scale: 0.9),
+                              (label: 'Normal', scale: 1.0),
+                              (label: 'Large', scale: 1.15),
+                            ])
+                              Padding(
+                                padding: const EdgeInsets.only(left: 6),
+                                child: _ChoicePill(
+                                  label: opt.label,
+                                  selected:
+                                      (appState.textScale - opt.scale).abs() <
+                                          0.05,
+                                  onTap: () => appState.setTextScale(opt.scale),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BloomSpacing.lg),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          'Language',
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        Row(
+                          children: [
+                            _ChoicePill(
+                              label: 'English',
+                              selected: !appState.isFilipino,
+                              onTap: () => appState.setLanguageCode('en'),
+                            ),
+                            const SizedBox(width: 6),
+                            _ChoicePill(
+                              label: 'Filipino',
+                              selected: appState.isFilipino,
+                              onTap: () => appState.setLanguageCode('fil'),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      title: Text(
+                        'Reduced Motion',
+                        style: BloomTypography.titleMd(color: cs.onSurface),
+                      ),
+                      value: appState.reducedMotion,
+                      onChanged: (v) => appState.setReducedMotion(v),
+                    ),
+                    const SizedBox(height: BloomSpacing.lg),
+                    BloomPrimaryButton(
+                      label: 'Done',
+                      onPressed: () => Navigator.pop(sheetContext),
+                    ),
+                  ],
+                ),
               ),
             );
           },
@@ -183,7 +369,7 @@ class ProfileScreen extends StatelessWidget {
           style: BloomTypography.titleLg(color: cs.onSurface),
         ),
         content: Text(
-          'This clears your streak, drill scores, bookmarks, and module progress so you can start completely fresh.',
+          'This clears your streak, drill scores, bookmarks, and reviewer progress so you can start fresh.',
           style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
         ),
         actions: [
@@ -218,18 +404,50 @@ class ProfileScreen extends StatelessWidget {
     return ListenableBuilder(
       listenable: appState,
       builder: (context, _) {
-        final examDate = appState.targetExamDate;
-        final formattedDate = examDate == null
-            ? 'Not set (tap to choose)'
-            : '${examDate.year}-${examDate.month.toString().padLeft(2, '0')}-${examDate.day.toString().padLeft(2, '0')} (${appState.daysUntilExam} days left)';
+        final days = appState.daysUntilExam;
+        final initials = _initialsFor(appState.learnerName);
 
         return Scaffold(
           backgroundColor: cs.surface,
           appBar: AppBar(
             title: Text(
-              'Profile & Settings',
+              'Profile',
               style: BloomTypography.titleLg(color: cs.secondary),
             ),
+            actions: [
+              Padding(
+                padding: const EdgeInsets.only(right: BloomSpacing.md),
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.local_florist,
+                          size: 14,
+                          color: cs.onPrimaryContainer,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          '${appState.streakDays}-day streak',
+                          style: BloomTypography.labelMd(
+                            color: cs.onPrimaryContainer,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
           body: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
@@ -241,390 +459,463 @@ class ProfileScreen extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Account / Cloud Sync Card
+                // 1. Student Identity Card (Exact Stitch Layout)
                 BloomCard(
                   radius: BloomRadius.xl,
-                  backgroundColor: appState.isPreviewMode
-                      ? cs.primaryContainer
-                      : BloomColors.successContainer.withValues(alpha: 0.35),
                   child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      InkWell(
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                        onTap: () => _editName(context),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 64,
+                              height: 64,
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: BloomColors.primary,
+                              ),
+                              alignment: Alignment.center,
+                              child: Text(
+                                initials,
+                                style: BloomTypography.headlineMd(
+                                  color: BloomColors.onPrimary,
+                                ).copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                            const SizedBox(width: BloomSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          appState.learnerName,
+                                          style: BloomTypography.headlineMd(
+                                            color: cs.secondary,
+                                          ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.edit_outlined,
+                                        size: 15,
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Future LPT • ${appState.trackSummary}',
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 10,
+                                      vertical: 3,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: cs.primaryContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.full,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      _targetPillText(appState.targetExamDate),
+                                      style: BloomTypography.labelMd(
+                                        color: cs.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.lg),
+                      // 3-Column Stat Row (Days left | Drills | Saved)
                       Row(
                         children: [
-                          Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: appState.isPreviewMode
-                                  ? cs.secondary
-                                  : BloomColors.success,
-                              borderRadius:
-                                  BorderRadius.circular(BloomRadius.md),
-                            ),
-                            child: Icon(
-                              appState.isPreviewMode
-                                  ? Icons.visibility_outlined
-                                  : Icons.cloud_done_outlined,
-                              color: Colors.white,
-                              size: 20,
+                          Expanded(
+                            child: _IdentityStatTile(
+                              value: days == null ? '--' : '$days',
+                              label: 'Days left',
                             ),
                           ),
-                          const SizedBox(width: BloomSpacing.md),
+                          const SizedBox(width: BloomSpacing.sm),
                           Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  appState.isPreviewMode
-                                      ? 'Sample Preview Mode'
-                                      : 'Verified Cloud Account',
-                                  style: BloomTypography.titleMd(
-                                    color: cs.onSurface,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  appState.isPreviewMode
-                                      ? 'Create an account to unlock all content & cloud sync'
-                                      : (appState.userEmail ??
-                                          'Connected to Supabase'),
-                                  style: BloomTypography.bodyMd(
-                                    color: cs.onSurfaceVariant,
-                                  ).copyWith(fontSize: 13),
-                                ),
-                              ],
+                            child: _IdentityStatTile(
+                              value: '${appState.drillsCompleted}',
+                              label: 'Drills',
+                            ),
+                          ),
+                          const SizedBox(width: BloomSpacing.sm),
+                          Expanded(
+                            child: _IdentityStatTile(
+                              value: '${appState.bookmarkedCount}',
+                              label: 'Saved',
                             ),
                           ),
                         ],
                       ),
-                      const SizedBox(height: BloomSpacing.md),
-                      if (appState.isPreviewMode)
-                        BloomPrimaryButton(
-                          label: 'Create Account / Sign In',
-                          icon: Icons.person_add_outlined,
-                          onPressed: () {
-                            Navigator.of(context).pop();
-                            onExitPreviewToAuth();
-                          },
-                        )
-                      else
-                        Row(
-                          children: [
-                            Expanded(
-                              child: BloomSecondaryButton(
-                                label: appState.isSyncing
-                                    ? 'Syncing...'
-                                    : (appState.hasPendingSync
-                                        ? 'Sync Pending'
-                                        : 'Sync Now'),
-                                icon: Icons.sync,
-                                onPressed: appState.isSyncing
-                                    ? null
-                                    : () => appState.syncWithCloud(),
-                              ),
-                            ),
-                            const SizedBox(width: BloomSpacing.sm),
-                            Expanded(
-                              child: BloomSecondaryButton(
-                                label: 'Sign Out',
-                                icon: Icons.logout,
-                                onPressed: () async {
-                                  Navigator.of(context).pop();
-                                  await appState.signOut();
-                                },
-                              ),
-                            ),
-                          ],
-                        ),
                     ],
                   ),
                 ),
 
                 const SizedBox(height: BloomSpacing.xl),
+
+                // 2. Study Preferences (Single Divided Card — Stitch Layout)
                 Text(
-                  'Examination Path',
-                  style: BloomTypography.titleLg(color: cs.onSurface),
-                ),
-                const SizedBox(height: BloomSpacing.sm),
-                BloomCard(
-                  onTap: () => _editName(context),
-                  child: Row(
-                    children: [
-                      Icon(Icons.person_outline, color: cs.secondary),
-                      const SizedBox(width: BloomSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Display Name',
-                              style: BloomTypography.labelMd(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                            Text(
-                              appState.learnerName,
-                              style: BloomTypography.titleMd(
-                                color: cs.onSurface,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.edit_outlined, size: 18, color: cs.onSurfaceVariant),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: BloomSpacing.sm),
-                BloomCard(
-                  onTap: () => _editTrack(context),
-                  child: Row(
-                    children: [
-                      Icon(Icons.school_outlined, color: cs.secondary),
-                      const SizedBox(width: BloomSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'PRC LET Exam Track',
-                              style: BloomTypography.titleMd(
-                                color: cs.onSurface,
-                              ),
-                            ),
-                            Text(
-                              appState.trackSummary,
-                              style: BloomTypography.bodyMd(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: BloomSpacing.sm),
-                BloomCard(
-                  onTap: () => _pickExamDate(context),
-                  child: Row(
-                    children: [
-                      Icon(Icons.calendar_today_outlined, color: cs.secondary),
-                      const SizedBox(width: BloomSpacing.md),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Target Exam Date',
-                              style: BloomTypography.titleMd(
-                                color: cs.onSurface,
-                              ),
-                            ),
-                            Text(
-                              formattedDate,
-                              style: BloomTypography.bodyMd(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      Icon(Icons.edit_outlined, size: 18, color: cs.onSurfaceVariant),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: BloomSpacing.xl),
-                Text(
-                  'Comfort & Accessibility',
-                  style: BloomTypography.titleLg(color: cs.onSurface),
-                ),
-                const SizedBox(height: BloomSpacing.sm),
-                BloomCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: BloomSpacing.lg,
-                    vertical: BloomSpacing.sm,
-                  ),
-                  child: Column(
-                    children: [
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          'Dark Mode',
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                        subtitle: Text(
-                          'Warm espresso theme for night study',
-                          style: BloomTypography.bodyMd(
-                            color: cs.onSurfaceVariant,
-                          ).copyWith(fontSize: 13),
-                        ),
-                        value: appState.isDarkMode,
-                        onChanged: (v) => appState.setDarkMode(v),
-                      ),
-                      const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Text Size',
-                              style:
-                                  BloomTypography.titleMd(color: cs.onSurface),
-                            ),
-                            Row(
-                              children: [
-                                for (final opt in [
-                                  (label: 'S', scale: 0.9),
-                                  (label: 'M', scale: 1.0),
-                                  (label: 'L', scale: 1.15),
-                                ])
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 6),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        BloomRadius.sm,
-                                      ),
-                                      onTap: () =>
-                                          appState.setTextScale(opt.scale),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 12,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: (appState.textScale - opt.scale)
-                                                      .abs() <
-                                                  0.05
-                                              ? BloomColors.primary
-                                              : cs.surfaceContainer,
-                                          borderRadius: BorderRadius.circular(
-                                            BloomRadius.sm,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          opt.label,
-                                          style: BloomTypography.labelMd(
-                                            color: (appState.textScale -
-                                                            opt.scale)
-                                                        .abs() <
-                                                    0.05
-                                                ? BloomColors.onPrimary
-                                                : cs.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text(
-                              'Language',
-                              style:
-                                  BloomTypography.titleMd(color: cs.onSurface),
-                            ),
-                            Row(
-                              children: [
-                                for (final lang in [
-                                  (label: 'English', code: 'en'),
-                                  (label: 'Filipino', code: 'fil'),
-                                ])
-                                  Padding(
-                                    padding: const EdgeInsets.only(left: 6),
-                                    child: InkWell(
-                                      borderRadius: BorderRadius.circular(
-                                        BloomRadius.sm,
-                                      ),
-                                      onTap: () =>
-                                          appState.setLanguageCode(lang.code),
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: 10,
-                                          vertical: 6,
-                                        ),
-                                        decoration: BoxDecoration(
-                                          color: appState.languageCode ==
-                                                  lang.code
-                                              ? BloomColors.primary
-                                              : cs.surfaceContainer,
-                                          borderRadius: BorderRadius.circular(
-                                            BloomRadius.sm,
-                                          ),
-                                        ),
-                                        child: Text(
-                                          lang.label,
-                                          style: BloomTypography.labelMd(
-                                            color: appState.languageCode ==
-                                                    lang.code
-                                                ? BloomColors.onPrimary
-                                                : cs.onSurfaceVariant,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          'Reduced Motion',
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                        value: appState.reducedMotion,
-                        onChanged: (v) => appState.setReducedMotion(v),
-                      ),
-                      const Divider(height: 1),
-                      SwitchListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(
-                          'Study Reminders (Optional)',
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                        value: appState.studyRemindersEnabled,
-                        onChanged: (v) => appState.setStudyRemindersEnabled(v),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: BloomSpacing.xl),
-                BloomSecondaryButton(
-                  label: 'Replay Intro Splash Screen',
-                  icon: Icons.replay,
-                  onPressed: () {
-                    Navigator.of(context).pop();
-                    onReplaySplash();
-                  },
+                  'Study Preferences',
+                  style: BloomTypography.headlineMd(color: cs.secondary),
                 ),
                 const SizedBox(height: BloomSpacing.md),
-                BloomSecondaryButton(
-                  label: 'Reset All Progress',
-                  icon: Icons.delete_outline,
-                  onPressed: () => _confirmReset(context),
+                BloomCard(
+                  radius: BloomRadius.xl,
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: BloomSpacing.lg,
+                          vertical: BloomSpacing.sm,
+                        ),
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          activeThumbColor: BloomColors.surfaceContainerLowest,
+                          activeTrackColor: BloomColors.primary,
+                          title: Text(
+                            'Daily Study Reminder',
+                            style:
+                                BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          subtitle: Text(
+                            '7:00 PM every evening (optional)',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          value: appState.studyRemindersEnabled,
+                          onChanged: (v) =>
+                              appState.setStudyRemindersEnabled(v),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: BloomSpacing.lg,
+                          vertical: BloomSpacing.sm,
+                        ),
+                        child: SwitchListTile(
+                          contentPadding: EdgeInsets.zero,
+                          activeThumbColor: BloomColors.surfaceContainerLowest,
+                          activeTrackColor: BloomColors.primary,
+                          title: Text(
+                            'Dark Mode',
+                            style:
+                                BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          subtitle: Text(
+                            'Warm espresso theme for night study',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          value: appState.isDarkMode,
+                          onChanged: (v) => appState.setDarkMode(v),
+                        ),
+                      ),
+                      const Divider(height: 1),
+                      _PreferenceActionRow(
+                        title: 'Display & Accessibility',
+                        subtitle:
+                            '${appState.isFilipino ? 'Filipino' : 'English'} • Text ${(appState.textScale * 100).round()}%',
+                        onTap: () => _openComfortSheet(context),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: BloomSpacing.xl),
+
+                // 3. Account Section (Single Divided Card — Stitch Layout)
+                Text(
+                  'Account',
+                  style: BloomTypography.headlineMd(color: cs.secondary),
+                ),
+                const SizedBox(height: BloomSpacing.md),
+                BloomCard(
+                  radius: BloomRadius.xl,
+                  padding: EdgeInsets.zero,
+                  child: Column(
+                    children: [
+                      _AccountRow(
+                        icon: Icons.school_outlined,
+                        label: 'Specialization & Exam Date',
+                        onTap: () => _openTrackAndExamDateSheet(context),
+                      ),
+                      const Divider(height: 1),
+                      _AccountRow(
+                        icon: Icons.bookmark_outline,
+                        label: 'Saved Questions (${appState.bookmarkedCount})',
+                        onTap: () {
+                          if (appState.bookmarkedCount == 0) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'No saved questions yet. Tap the bookmark icon during any quiz.',
+                                ),
+                              ),
+                            );
+                            return;
+                          }
+                          Navigator.of(context).pop();
+                          onOpenSavedQuestions?.call();
+                        },
+                      ),
+                      const Divider(height: 1),
+                      _AccountRow(
+                        icon: appState.isPreviewMode
+                            ? Icons.person_add_outlined
+                            : Icons.cloud_done_outlined,
+                        label: appState.isPreviewMode
+                            ? 'Create Account to Sync'
+                            : (appState.isSyncing
+                                ? 'Syncing with Supabase...'
+                                : 'Cloud Sync (${appState.userEmail ?? 'Connected'})'),
+                        onTap: () {
+                          if (appState.isPreviewMode) {
+                            Navigator.of(context).pop();
+                            onExitPreviewToAuth();
+                          } else if (!appState.isSyncing) {
+                            appState.syncWithCloud();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Syncing with Supabase...'),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                      const Divider(height: 1),
+                      _AccountRow(
+                        icon: Icons.replay,
+                        label: 'Replay Intro Splash',
+                        onTap: () {
+                          Navigator.of(context).pop();
+                          onReplaySplash();
+                        },
+                      ),
+                      const Divider(height: 1),
+                      _AccountRow(
+                        icon: Icons.delete_outline,
+                        label: 'Reset All Progress',
+                        onTap: () => _confirmReset(context),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: BloomSpacing.lg),
+
+                // 4. Destructive Outlined Log Out Button (Exact Stitch Spec)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.of(context).pop();
+                      if (appState.isPreviewMode) {
+                        onExitPreviewToAuth();
+                      } else {
+                        await appState.signOut();
+                      }
+                    },
+                    style: OutlinedButton.styleFrom(
+                      backgroundColor: cs.surfaceContainerLowest,
+                      foregroundColor: cs.error,
+                      side: BorderSide(color: cs.outlineVariant),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 20,
+                        vertical: 14,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                      ),
+                    ),
+                    icon: const Icon(Icons.logout, size: 18),
+                    label: Text(
+                      appState.isPreviewMode ? 'Exit Preview & Sign In' : 'Log Out',
+                      style: BloomTypography.labelLg(color: cs.error),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _IdentityStatTile extends StatelessWidget {
+  const _IdentityStatTile({required this.value, required this.label});
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        vertical: BloomSpacing.sm,
+        horizontal: BloomSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(BloomRadius.md),
+      ),
+      child: Column(
+        children: [
+          Text(
+            value,
+            style: BloomTypography.metricMd(color: cs.secondary),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PreferenceActionRow extends StatelessWidget {
+  const _PreferenceActionRow({
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(BloomSpacing.lg),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: BloomTypography.titleMd(color: cs.onSurface),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                  ),
+                ],
+              ),
+            ),
+            Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.all(BloomSpacing.lg),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: cs.secondary),
+            const SizedBox(width: BloomSpacing.md),
+            Expanded(
+              child: Text(
+                label,
+                style: BloomTypography.titleMd(color: cs.onSurface),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ChoicePill extends StatelessWidget {
+  const _ChoicePill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BloomRadius.sm),
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? BloomColors.primary : cs.surfaceContainer,
+          borderRadius: BorderRadius.circular(BloomRadius.sm),
+        ),
+        child: Text(
+          label,
+          style: BloomTypography.labelMd(
+            color: selected ? BloomColors.onPrimary : cs.onSurfaceVariant,
+          ),
+        ),
+      ),
     );
   }
 }

@@ -79,22 +79,21 @@ void main() {
     expect(find.text('Practice'), findsOneWidget);
     expect(find.text('Progress'), findsOneWidget);
 
-    // Open Profile & Settings via top-right icon
+    // Open Profile Dashboard via top-right icon
     await tester.tap(find.byTooltip('Profile & Settings').first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Profile & Settings'), findsOneWidget);
+    expect(find.text('Study Preferences'), findsOneWidget);
+    expect(find.text('Days left'), findsOneWidget);
     expect(find.text('Dark Mode'), findsOneWidget);
-    expect(find.text('Text Size'), findsOneWidget);
-    expect(find.text('Filipino'), findsOneWidget);
 
-    // Toggle Dark Mode & Filipino
-    await tester.dragUntilVisible(
-      find.text('Filipino'),
-      find.byType(SingleChildScrollView),
-      const Offset(0, -200),
-    );
+    // Open Display & Accessibility sheet and switch to Filipino
+    await tester.tap(find.text('Display & Accessibility'));
+    await tester.pumpAndSettle();
+    expect(find.text('Text Size'), findsOneWidget);
     await tester.tap(find.text('Filipino'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Done'));
     await tester.pumpAndSettle();
 
     // Return to Home and verify Filipino nav labels
