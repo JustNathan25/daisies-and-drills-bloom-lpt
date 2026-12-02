@@ -4,7 +4,7 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Screen 3 from Google Stitch: Study Materials Library
+/// Screen 3 from Google Stitch: Study Materials Library (PRC-aligned, zero-state fresh)
 class StudyMaterialsScreen extends StatefulWidget {
   const StudyMaterialsScreen({
     super.key,
@@ -23,22 +23,33 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
   IconData _iconFor(String name) {
     switch (name) {
-      case 'check_circle':
-        return Icons.check_circle_outline;
+      case 'child_care':
+        return Icons.child_care_outlined;
       case 'fact_check':
         return Icons.fact_check_outlined;
+      case 'devices':
+        return Icons.devices_outlined;
       case 'article':
         return Icons.article_outlined;
+      case 'translate':
+        return Icons.translate;
+      case 'science':
+        return Icons.science_outlined;
       case 'history_edu':
         return Icons.history_edu;
       case 'gavel':
         return Icons.gavel_outlined;
+      case 'school':
+        return Icons.school_outlined;
       default:
         return Icons.menu_book_outlined;
     }
   }
 
   void _openModuleReader(StudyModule module) {
+    if (module.progress == 0) {
+      widget.appState.updateModuleProgress(module.id, 0.25);
+    }
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
@@ -113,7 +124,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   Text(module.summary, style: BloomTypography.bodyLg()),
                   const SizedBox(height: BloomSpacing.xl),
                   Text(
-                    'High-Yield Key Notes',
+                    'High-Yield PRC Key Notes',
                     style: BloomTypography.titleLg(),
                   ),
                   const SizedBox(height: BloomSpacing.md),
@@ -170,7 +181,13 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
   @override
   Widget build(BuildContext context) {
     final allModules = widget.appState.modules;
+    final activeSubjects = widget.appState.activeSubjects;
+    if (_selectedSubject != null && !activeSubjects.contains(_selectedSubject)) {
+      _selectedSubject = null;
+    }
+
     final continueModule = widget.appState.continueReadingModule;
+    final hasStartedReading = continueModule.progress > 0;
 
     final filtered = allModules.where((m) {
       final matchesSubject =
@@ -200,16 +217,15 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             Text('Study Materials', style: BloomTypography.headlineLg()),
             const SizedBox(height: BloomSpacing.xs),
             Text(
-              'Structured LPT reviewers for ProfEd, GenEd, and Specialization.',
+              'PRC-aligned reviewers tailored for ${widget.appState.level.label}.',
               style: BloomTypography.bodyMd(),
             ),
             const SizedBox(height: BloomSpacing.lg),
 
-            // Search bar
             TextField(
               onChanged: (value) => setState(() => _searchQuery = value),
               decoration: const InputDecoration(
-                hintText: 'Search reviewers, topics, or theories...',
+                hintText: 'Search reviewers, theories, or laws...',
                 prefixIcon: Icon(
                   Icons.search,
                   color: BloomColors.onSurfaceVariant,
@@ -218,7 +234,6 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             ),
             const SizedBox(height: BloomSpacing.md),
 
-            // Category filter chips
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
@@ -229,7 +244,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                     onTap: () => setState(() => _selectedSubject = null),
                   ),
                   const SizedBox(width: BloomSpacing.sm),
-                  ...LptSubject.values.map(
+                  ...activeSubjects.map(
                     (subject) => Padding(
                       padding: const EdgeInsets.only(right: BloomSpacing.sm),
                       child: _FilterChip(
@@ -244,10 +259,12 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             ),
 
             const SizedBox(height: BloomSpacing.xl),
-            Text('Continue Reading', style: BloomTypography.titleLg()),
+            Text(
+              hasStartedReading ? 'Continue Reading' : 'Recommended First Reviewer',
+              style: BloomTypography.titleLg(),
+            ),
             const SizedBox(height: BloomSpacing.md),
 
-            // Continue Reading featured card
             BloomCard(
               radius: BloomRadius.xl,
               child: Column(
@@ -284,14 +301,16 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   Text(continueModule.title, style: BloomTypography.titleLg()),
                   const SizedBox(height: BloomSpacing.xs),
                   Text(
-                    '${continueModule.readMinutes} min read left • ${continueModule.summary}',
+                    '${continueModule.readMinutes} min read • ${continueModule.summary}',
                     style: BloomTypography.bodyMd(),
                   ),
                   const SizedBox(height: BloomSpacing.md),
                   BloomProgressBar(value: continueModule.progress),
                   const SizedBox(height: BloomSpacing.lg),
                   BloomPrimaryButton(
-                    label: 'Resume Reviewer',
+                    label: hasStartedReading
+                        ? 'Resume Reviewer'
+                        : 'Start Reviewer',
                     icon: Icons.menu_book,
                     onPressed: () => _openModuleReader(continueModule),
                   ),
@@ -329,7 +348,9 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                           borderRadius: BorderRadius.circular(BloomRadius.md),
                         ),
                         child: Icon(
-                          _iconFor(module.iconName),
+                          module.isCompleted
+                              ? Icons.check_circle_outline
+                              : _iconFor(module.iconName),
                           size: 20,
                           color: module.isCompleted
                               ? BloomColors.onSuccessContainer

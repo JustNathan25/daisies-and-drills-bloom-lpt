@@ -4,7 +4,7 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Screen 2 from Google Stitch: Home Dashboard
+/// Screen 2 from Google Stitch: Home Dashboard (real zero-state & live progress)
 class HomeDashboardScreen extends StatelessWidget {
   const HomeDashboardScreen({
     super.key,
@@ -26,8 +26,10 @@ class HomeDashboardScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final readiness = appState.overallReadiness;
+    final avgMock = appState.avgMockScore;
     final drillRatio =
         (appState.drillsCompleted / appState.weeklyDrillGoal).clamp(0.0, 1.0);
+    final isFresh = appState.drillsCompleted == 0;
 
     return SafeArea(
       bottom: false,
@@ -44,14 +46,16 @@ class HomeDashboardScreen extends StatelessWidget {
             BloomTopHeader(streakDays: appState.streakDays),
             const SizedBox(height: BloomSpacing.xl),
             Text(
-              'Welcome back, future teacher!',
+              isFresh
+                  ? 'Welcome, ${appState.learnerName}!'
+                  : 'Welcome back, ${appState.learnerName}!',
               style: BloomTypography.displayLgMobile(
                 color: BloomColors.secondary,
               ),
             ),
             const SizedBox(height: BloomSpacing.xs),
             Text(
-              '${appState.daysUntilExam} days until your LPT exam — keep blooming one drill at a time.',
+              '${appState.daysUntilExam} days until your LPT exam • ${appState.trackSummary}',
               style: BloomTypography.bodyMd(
                 color: BloomColors.onSurfaceVariant,
               ),
@@ -68,22 +72,26 @@ class HomeDashboardScreen extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Study Progress',
-                            style: BloomTypography.titleLg(),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'ProfEd & GenEd Readiness',
-                            style: BloomTypography.bodyMd(),
-                          ),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Study Progress',
+                              style: BloomTypography.titleLg(),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              isFresh
+                                  ? 'Take your first drill to unlock readiness'
+                                  : appState.level.weightSummary,
+                              style: BloomTypography.bodyMd(),
+                            ),
+                          ],
+                        ),
                       ),
                       Text(
-                        '$readiness%',
+                        isFresh ? '--' : '$readiness%',
                         style: BloomTypography.metricLg(
                           color: BloomColors.secondary,
                         ),
@@ -105,21 +113,26 @@ class HomeDashboardScreen extends StatelessWidget {
                       const SizedBox(width: BloomSpacing.md),
                       Expanded(
                         child: _MiniStatBox(
-                          label: 'Avg. mock score',
-                          value: '${appState.avgMockScore}%',
+                          label: 'Avg. drill score',
+                          value: avgMock == null ? '--' : '$avgMock%',
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: BloomSpacing.lg),
                   BloomPrimaryButton(
-                    label: 'Start Daily 15-Item Drill',
+                    label: isFresh
+                        ? 'Start First Daily Drill'
+                        : 'Start Daily Drill',
                     icon: Icons.play_arrow,
-                    onPressed: () => onStartDrill(
-                      title: 'Daily 15-Item Drill',
-                      subtitle: 'ProfEd & GenEd Mixed',
-                      questions: appState.allQuestions,
-                    ),
+                    onPressed: () {
+                      final pool = appState.allQuestions.take(15).toList();
+                      onStartDrill(
+                        title: 'Daily ${pool.length}-Item Drill',
+                        subtitle: appState.level.label,
+                        questions: pool,
+                      );
+                    },
                   ),
                 ],
               ),
@@ -141,25 +154,25 @@ class HomeDashboardScreen extends StatelessWidget {
                 _HubTile(
                   icon: Icons.menu_book,
                   title: 'Study Materials',
-                  subtitle: '${appState.modules.length} review notes',
+                  subtitle: '${appState.modules.length} PRC reviewers',
                   highlighted: false,
                   onTap: () => onNavigateTab(1),
                 ),
                 _HubTile(
                   icon: Icons.quiz,
                   title: 'Practice Quiz',
-                  subtitle: 'Topic drills',
+                  subtitle: '${appState.allQuestions.length} LPT items',
                   highlighted: true,
                   onTap: () => onNavigateTab(2),
                 ),
                 _HubTile(
                   icon: Icons.assignment,
                   title: 'Mock Examination',
-                  subtitle: 'Timed 150-item',
+                  subtitle: 'Timed simulation',
                   highlighted: false,
                   onTap: () => onStartDrill(
                     title: 'Mock Examination',
-                    subtitle: 'Timed 150-Item LPT Simulation',
+                    subtitle: 'Timed PRC LET Simulation',
                     questions: appState.allQuestions,
                     isTimedExam: true,
                   ),
@@ -167,7 +180,7 @@ class HomeDashboardScreen extends StatelessWidget {
                 _HubTile(
                   icon: Icons.trending_up,
                   title: 'My Progress',
-                  subtitle: 'Subject mastery',
+                  subtitle: 'PRC weighted score',
                   highlighted: false,
                   onTap: () => onNavigateTab(3),
                 ),
@@ -178,11 +191,12 @@ class HomeDashboardScreen extends StatelessWidget {
             Text('Quick Review', style: BloomTypography.headlineMd()),
             const SizedBox(height: BloomSpacing.md),
 
-            // Quick Review Rows
             _QuickReviewRow(
               icon: Icons.history_edu,
               title: 'Review Incorrect Answers',
-              subtitle: 'Revisit missed drills',
+              subtitle: appState.incorrectCount == 0
+                  ? 'Missed items appear here after drills'
+                  : 'Revisit missed drills',
               count: appState.incorrectCount,
               onTap: () {
                 final missed = appState.incorrectQuestions;
@@ -190,7 +204,7 @@ class HomeDashboardScreen extends StatelessWidget {
                   ScaffoldMessenger.of(context).showSnackBar(
                     const SnackBar(
                       content: Text(
-                        'No missed items left! Great mastery, future teacher.',
+                        'No missed items yet! Complete a drill to track items to review.',
                       ),
                     ),
                   );
@@ -207,7 +221,9 @@ class HomeDashboardScreen extends StatelessWidget {
             _QuickReviewRow(
               icon: Icons.bookmark,
               title: 'Bookmarked Questions',
-              subtitle: 'Saved high-yield items',
+              subtitle: appState.bookmarkedCount == 0
+                  ? 'Tap bookmark on any question to save'
+                  : 'Saved high-yield items',
               count: appState.bookmarkedCount,
               onTap: () {
                 final saved = appState.bookmarkedQuestions;

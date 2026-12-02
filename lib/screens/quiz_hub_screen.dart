@@ -4,7 +4,7 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Launcher tab for Practice Quizzes & Timed Mock Examinations.
+/// Launcher tab for Practice Quizzes & Timed PRC Mock Examinations.
 class QuizHubScreen extends StatelessWidget {
   const QuizHubScreen({
     super.key,
@@ -23,6 +23,8 @@ class QuizHubScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dailyPool = appState.allQuestions.take(15).toList();
+
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
@@ -40,12 +42,11 @@ class QuizHubScreen extends StatelessWidget {
             Text('Practice & Mock Exams', style: BloomTypography.headlineLg()),
             const SizedBox(height: BloomSpacing.xs),
             Text(
-              'Choose a focused topic drill or simulate the timed LPT exam.',
+              'Choose a focused topic drill or simulate the timed PRC LET exam.',
               style: BloomTypography.bodyMd(),
             ),
             const SizedBox(height: BloomSpacing.xl),
 
-            // Featured Daily Drill Card
             BloomCard(
               radius: BloomRadius.xl,
               child: Column(
@@ -54,19 +55,21 @@ class QuizHubScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Daily 15-Item Drill',
-                            style: BloomTypography.titleLg(),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'Mixed ProfEd, GenEd & Specialization',
-                            style: BloomTypography.bodyMd(),
-                          ),
-                        ],
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Daily ${dailyPool.length}-Item Drill',
+                              style: BloomTypography.titleLg(),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              appState.level.weightSummary,
+                              style: BloomTypography.bodyMd(),
+                            ),
+                          ],
+                        ),
                       ),
                       Container(
                         width: 40,
@@ -84,7 +87,9 @@ class QuizHubScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: BloomSpacing.md),
                   Text(
-                    'Keep your ${appState.streakDays}-day study streak blooming with a quick focused session.',
+                    appState.streakDays == 0
+                        ? 'Complete your first drill today to start your study streak!'
+                        : 'Keep your ${appState.streakDays}-day study streak blooming with a quick focused session.',
                     style: BloomTypography.bodyMd(),
                   ),
                   const SizedBox(height: BloomSpacing.lg),
@@ -92,9 +97,9 @@ class QuizHubScreen extends StatelessWidget {
                     label: 'Start Daily Drill',
                     icon: Icons.play_arrow,
                     onPressed: () => onStartDrill(
-                      title: 'Daily 15-Item Drill',
-                      subtitle: 'Mixed Bloom Drill',
-                      questions: appState.allQuestions,
+                      title: 'Daily ${dailyPool.length}-Item Drill',
+                      subtitle: appState.level.label,
+                      questions: dailyPool,
                     ),
                   ),
                 ],
@@ -105,8 +110,11 @@ class QuizHubScreen extends StatelessWidget {
             Text('Practice by Subject', style: BloomTypography.headlineMd()),
             const SizedBox(height: BloomSpacing.md),
 
-            ...LptSubject.values.map((subject) {
+            ...appState.activeSubjects.map((subject) {
               final qs = appState.questionsForSubject(subject);
+              final mastery = appState.masteryFor(subject);
+              final weightPct =
+                  (appState.level.weightFor(subject) * 100).round();
               return Padding(
                 padding: const EdgeInsets.only(bottom: BloomSpacing.md),
                 child: BloomCard(
@@ -142,7 +150,7 @@ class QuizHubScreen extends StatelessWidget {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${qs.length} items ready • Mastery ${appState.masteryFor(subject)}%',
+                              '${qs.length} items • Weight $weightPct% • ${mastery == null ? 'Not started' : 'Mastery $mastery%'}',
                               style: BloomTypography.bodyMd()
                                   .copyWith(fontSize: 13),
                             ),
@@ -166,7 +174,7 @@ class QuizHubScreen extends StatelessWidget {
             BloomCard(
               onTap: () => onStartDrill(
                 title: 'Mock Examination',
-                subtitle: 'Timed 150-Item Simulation',
+                subtitle: 'Timed PRC LET Simulation',
                 questions: appState.allQuestions,
                 isTimedExam: true,
               ),
@@ -196,7 +204,7 @@ class QuizHubScreen extends StatelessWidget {
                         ),
                         const SizedBox(height: 2),
                         Text(
-                          '75% passing benchmark • Up to 2 retakes allowed',
+                          '${appState.allQuestions.length} items • 75% benchmark • Max 2 retakes',
                           style: BloomTypography.bodyMd().copyWith(fontSize: 13),
                         ),
                       ],

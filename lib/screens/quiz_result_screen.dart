@@ -171,7 +171,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                           Text(
                             passed
                                 ? 'You passed the 75% LPT readiness benchmark.'
-                                : 'Target is 75% LPT readiness. Try a retake or review your answers.',
+                                : _result.belowFloor
+                                    ? 'Below the 50% PRC floor! Under LET rules, any subject under 50% fails the exam.'
+                                    : 'Target is 75% LPT readiness. Try a retake or review your answers.',
                             style: BloomTypography.bodyMd(
                               color: passed
                                   ? BloomColors.onSuccessContainer

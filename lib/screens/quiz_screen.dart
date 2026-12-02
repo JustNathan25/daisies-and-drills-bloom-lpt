@@ -207,7 +207,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                         ),
                         const SizedBox(width: 4),
                         Text(
-                          'Bloom Drill',
+                          'Bloom • ${question.bloomLevel.label}',
                           style: BloomTypography.labelSm(
                             color: BloomColors.onPrimaryContainer,
                           ).copyWith(fontWeight: FontWeight.w600),

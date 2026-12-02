@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'models/bloom_models.dart';
 import 'screens/home_screen.dart';
 import 'screens/materials_screen.dart';
+import 'screens/onboarding_screen.dart';
 import 'screens/profile_screen.dart';
 import 'screens/progress_screen.dart';
 import 'screens/quiz_hub_screen.dart';
@@ -12,13 +13,19 @@ import 'theme/bloom_theme.dart';
 import 'widgets/bloom_components.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   runApp(const BloomLptApp());
 }
 
 class BloomLptApp extends StatefulWidget {
-  const BloomLptApp({super.key, this.showSplash = true});
+  const BloomLptApp({
+    super.key,
+    this.showSplash = true,
+    this.skipOnboardingForTest = false,
+  });
 
   final bool showSplash;
+  final bool skipOnboardingForTest;
 
   @override
   State<BloomLptApp> createState() => _BloomLptAppState();
@@ -29,6 +36,12 @@ class _BloomLptAppState extends State<BloomLptApp> {
   late bool _showingSplash = widget.showSplash;
 
   @override
+  void initState() {
+    super.initState();
+    _appState.loadFromStorage();
+  }
+
+  @override
   void dispose() {
     _appState.dispose();
     super.dispose();
@@ -36,18 +49,41 @@ class _BloomLptAppState extends State<BloomLptApp> {
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Daisies&Drills',
-      debugShowCheckedModeBanner: false,
-      theme: buildBloomTheme(),
-      home: _showingSplash
-          ? IntroSplashScreen(
-              onContinue: () => setState(() => _showingSplash = false),
-            )
-          : BloomMainShell(
-              appState: _appState,
-              onReplaySplash: () => setState(() => _showingSplash = true),
+    return ListenableBuilder(
+      listenable: _appState,
+      builder: (context, _) {
+        final Widget home;
+        if (_showingSplash) {
+          home = IntroSplashScreen(
+            onContinue: () => setState(() => _showingSplash = false),
+          );
+        } else if (!_appState.isLoaded) {
+          home = const Scaffold(
+            backgroundColor: BloomColors.surface,
+            body: Center(
+              child: CircularProgressIndicator(color: BloomColors.primary),
             ),
+          );
+        } else if (!_appState.onboardingCompleted &&
+            !widget.skipOnboardingForTest) {
+          home = OnboardingScreen(
+            appState: _appState,
+            onCompleted: () => setState(() {}),
+          );
+        } else {
+          home = BloomMainShell(
+            appState: _appState,
+            onReplaySplash: () => setState(() => _showingSplash = true),
+          );
+        }
+
+        return MaterialApp(
+          title: 'Daisies&Drills',
+          debugShowCheckedModeBanner: false,
+          theme: buildBloomTheme(),
+          home: home,
+        );
+      },
     );
   }
 }
