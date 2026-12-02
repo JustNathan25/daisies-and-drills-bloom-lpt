@@ -20,3 +20,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 ### Updated
 - Synced `docs/DESIGN_SYSTEM.md`, `docs/PRD.md`, `docs/ARCHITECTURE.md`, and `docs/ROADMAP.md` with the official Google Stitch design (**Bloom LPT Review App**), including exact color/typography/spacing tokens, 5-tab navigation, 6 designed screens, 75% LPT passing benchmark, and the 2-retake / review-lock quiz rule.
 - Locked in **Flutter** as the frontend framework in `docs/ARCHITECTURE.md` and added Flutter/Dart ignore rules to `.gitignore`.
+- Expanded `test/widget_test.dart` to 6 end-to-end widget tests covering Intro Splash, all 5 tabs, Study Materials filters/reader, Practice Quiz -> Result (75% benchmark, 2-retake decrement, review-locks-retakes), bookmarking, and Progress weak-topic drills.
+- Polished retake badge singular/plural grammar (`1 retake left` vs `2 retakes left`) in `lib/screens/quiz_result_screen.dart`.

@@ -112,7 +112,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                         Text(
                           _result.isReviewLocked
                               ? 'Retakes locked'
-                              : '${_result.retakesRemaining} retakes left',
+                              : '${_result.retakesRemaining} ${_result.retakesRemaining == 1 ? 'retake' : 'retakes'} left',
                           style: BloomTypography.labelMd(
                             color: _result.isReviewLocked
                                 ? BloomColors.onSurfaceVariant
