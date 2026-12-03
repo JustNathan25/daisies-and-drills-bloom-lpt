@@ -165,6 +165,7 @@ class _AuthScreenState extends State<AuthScreen> {
       final needsOtp = await widget.appState.signUpWithEmail(
         email: email,
         password: password,
+        fullName: fullName,
       );
       if (!mounted) return;
       if (needsOtp) {
@@ -635,16 +636,25 @@ class _AuthScreenState extends State<AuthScreen> {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              'Password',
-              style: BloomTypography.labelMd(color: cs.secondary),
-            ),
-            InkWell(
-              borderRadius: BorderRadius.circular(4),
-              onTap: _submitting ? null : _handleForgotPassword,
+            Flexible(
               child: Text(
-                'Forgot password?',
-                style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
+                'Password',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BloomTypography.labelMd(color: cs.secondary),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Flexible(
+              child: InkWell(
+                borderRadius: BorderRadius.circular(4),
+                onTap: _submitting ? null : _handleForgotPassword,
+                child: Text(
+                  'Forgot password?',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
+                ),
               ),
             ),
           ],

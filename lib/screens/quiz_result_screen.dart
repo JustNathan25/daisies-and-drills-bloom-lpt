@@ -248,9 +248,13 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text(
-                    'Answer Explanations',
-                    style: BloomTypography.headlineMd(color: cs.onSurface),
+                  Expanded(
+                    child: Text(
+                      'Answer Explanations',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BloomTypography.headlineMd(color: cs.onSurface),
+                    ),
                   ),
                   TextButton(
                     onPressed: () =>

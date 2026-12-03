@@ -237,6 +237,7 @@ class BloomTopHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final compact = MediaQuery.sizeOf(context).width < 360;
     final Color pillBg = studiedToday
         ? BloomColors.primary
         : (streakDays > 0 ? cs.primaryContainer : cs.surfaceContainer);
@@ -247,99 +248,125 @@ class BloomTopHeader extends StatelessWidget {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Row(
-          children: [
-            Container(
-              width: 38,
-              height: 38,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: cs.surfaceContainerLowest,
-                border: Border.all(color: BloomColors.primary, width: 1.5),
-              ),
-              child: ClipOval(
-                child: Image.asset(
-                  'assets/images/app_logo.jpg',
-                  fit: BoxFit.cover,
-                  cacheWidth: 96,
-                  cacheHeight: 96,
+        Expanded(
+          child: Row(
+            children: [
+              Container(
+                width: compact ? 34 : 38,
+                height: compact ? 34 : 38,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: cs.surfaceContainerLowest,
+                  border: Border.all(color: BloomColors.primary, width: 1.5),
                 ),
-              ),
-            ),
-            const SizedBox(width: BloomSpacing.sm),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'Daisies&Drills',
-                  style: BloomTypography.titleMd(color: cs.secondary),
-                ),
-                Text(
-                  isPreviewMode
-                      ? 'Sample Preview'
-                      : (hasPendingSync ? 'Offline • Sync pending' : 'Bloom LPT'),
-                  style: BloomTypography.labelSm(
-                    color: hasPendingSync
-                        ? cs.error
-                        : cs.onSurfaceVariant,
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/app_logo.jpg',
+                    fit: BoxFit.cover,
+                    cacheWidth: 96,
+                    cacheHeight: 96,
                   ),
                 ),
-              ],
-            ),
-          ],
-        ),
-        Row(
-          children: [
-            InkWell(
-              borderRadius: BorderRadius.circular(BloomRadius.full),
-              onTap: () => _openStreakSheet(context),
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: pillBg,
-                  borderRadius: BorderRadius.circular(BloomRadius.full),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
+              ),
+              SizedBox(width: compact ? 6 : BloomSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
-                      studiedToday
-                          ? Icons.local_florist
-                          : Icons.local_florist_outlined,
-                      size: 14,
-                      color: pillFg,
-                    ),
-                    const SizedBox(width: 4),
                     Text(
-                      '$streakDays-day streak',
-                      style: BloomTypography.labelMd(color: pillFg),
+                      'Daisies&Drills',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BloomTypography.titleMd(color: cs.secondary),
+                    ),
+                    Text(
+                      isPreviewMode
+                          ? 'Sample Preview'
+                          : (hasPendingSync
+                              ? 'Offline • Sync pending'
+                              : 'Bloom LPT'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BloomTypography.labelSm(
+                        color: hasPendingSync
+                            ? cs.error
+                            : cs.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
-            ),
-            if (onOpenProfile != null) ...[
-              const SizedBox(width: BloomSpacing.sm),
-              IconButton(
-                tooltip: 'Profile & Settings',
-                onPressed: onOpenProfile,
-                style: IconButton.styleFrom(
-                  backgroundColor: cs.surfaceContainerLowest,
-                  side: BorderSide(color: cs.outlineVariant),
-                  minimumSize: const Size(38, 38),
-                  padding: EdgeInsets.zero,
+            ],
+          ),
+        ),
+        SizedBox(width: compact ? 4 : BloomSpacing.xs),
+        Flexible(
+          flex: 0,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxWidth: compact ? 116 : 165,
                 ),
-                icon: Icon(
-                  Icons.person_outline,
-                  size: 20,
-                  color: cs.secondary,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(BloomRadius.full),
+                  onTap: () => _openStreakSheet(context),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: compact ? 8 : 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: pillBg,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            studiedToday
+                                ? Icons.local_florist
+                                : Icons.local_florist_outlined,
+                            size: 14,
+                            color: pillFg,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            '$streakDays-day streak',
+                            style: BloomTypography.labelMd(color: pillFg),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
+              if (onOpenProfile != null) ...[
+                SizedBox(width: compact ? 4 : BloomSpacing.sm),
+                IconButton(
+                  tooltip: 'Profile & Settings',
+                  onPressed: onOpenProfile,
+                  visualDensity: compact
+                      ? VisualDensity.compact
+                      : VisualDensity.standard,
+                  style: IconButton.styleFrom(
+                    backgroundColor: cs.surfaceContainerLowest,
+                    side: BorderSide(color: cs.outlineVariant),
+                    minimumSize: const Size(38, 38),
+                    padding: EdgeInsets.zero,
+                  ),
+                  icon: Icon(
+                    Icons.person_outline,
+                    size: 20,
+                    color: cs.secondary,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ],
     );

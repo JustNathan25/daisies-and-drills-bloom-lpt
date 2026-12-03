@@ -127,7 +127,6 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
         } else {
           home = BloomMainShell(
             appState: _appState,
-            onReplaySplash: () => setState(() => _showingSplash = true),
           );
         }
 
@@ -160,11 +159,9 @@ class BloomMainShell extends StatefulWidget {
   const BloomMainShell({
     super.key,
     required this.appState,
-    required this.onReplaySplash,
   });
 
   final BloomAppState appState;
-  final VoidCallback onReplaySplash;
 
   @override
   State<BloomMainShell> createState() => _BloomMainShellState();
@@ -281,7 +278,6 @@ class _BloomMainShellState extends State<BloomMainShell> {
       MaterialPageRoute<void>(
         builder: (_) => ProfileScreen(
           appState: widget.appState,
-          onReplaySplash: widget.onReplaySplash,
           onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
           onOpenHome: () => _selectTab(0),
           onOpenProgress: () => _selectTab(3),

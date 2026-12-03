@@ -460,9 +460,13 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Text(
-                          subCat,
-                          style: BloomTypography.labelMd(color: cs.secondary),
+                        Flexible(
+                          child: Text(
+                            subCat,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BloomTypography.labelMd(color: cs.secondary),
+                          ),
                         ),
                         const SizedBox(width: 6),
                         Container(

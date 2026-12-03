@@ -307,7 +307,6 @@ void main() {
         theme: buildBloomTheme(),
         home: ProfileScreen(
           appState: state,
-          onReplaySplash: () {},
           onExitPreviewToAuth: () {},
           onOpenProgress: () => openedProgress = true,
           onOpenSavedQuestions: () => openedSaved = true,
@@ -893,14 +892,23 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
   @override
   String? get userEmail => _email;
 
+  final Map<String, String> _fullNameByUid = {};
+
+  @override
+  String? get userFullName => _uid != null ? _fullNameByUid[_uid!] : null;
+
   @override
   Future<AuthResponse> signUp({
     required String email,
     required String password,
+    String? fullName,
   }) async {
     final uid = _uidByEmail.putIfAbsent(email, () => 'uid_${_uidByEmail.length + 1}');
     _uid = uid;
     _email = email;
+    if (fullName != null && fullName.trim().isNotEmpty) {
+      _fullNameByUid[uid] = fullName.trim();
+    }
     return AuthResponse(
       session: Session(
         accessToken: 'fake_token',
@@ -908,7 +916,9 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
         user: User(
           id: uid,
           appMetadata: const {},
-          userMetadata: const {},
+          userMetadata: fullName != null && fullName.trim().isNotEmpty
+              ? {'full_name': fullName.trim()}
+              : const {},
           aud: 'authenticated',
           createdAt: DateTime.now().toIso8601String(),
           email: email,

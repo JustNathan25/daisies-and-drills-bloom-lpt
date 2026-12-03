@@ -14,13 +14,12 @@ import 'widget_settings_screen.dart';
 /// - Study Preferences (Daily Study Reminder + custom time picker, Dark Mode,
 ///   Display & Accessibility bottom sheet for Text Size, Language, Reduced Motion)
 /// - Account (Specialization & Exam Date, Saved Questions launcher, Cloud Sync with
-///   real status feedback, Replay Intro Splash, Reset All Progress)
+///   real status feedback, Reset All Progress)
 /// - Clean outlined crimson Log Out button with confirmation dialog
 class ProfileScreen extends StatelessWidget {
   const ProfileScreen({
     super.key,
     required this.appState,
-    required this.onReplaySplash,
     required this.onExitPreviewToAuth,
     this.onOpenSavedQuestions,
     this.onOpenProgress,
@@ -28,7 +27,6 @@ class ProfileScreen extends StatelessWidget {
   });
 
   final BloomAppState appState;
-  final VoidCallback onReplaySplash;
   final VoidCallback onExitPreviewToAuth;
   final VoidCallback? onOpenSavedQuestions;
   final VoidCallback? onOpenProgress;
@@ -999,18 +997,6 @@ class ProfileScreen extends StatelessWidget {
                               )
                             : null,
                         onTap: () => _handleCloudSync(context),
-                      ),
-                      const Divider(height: 1),
-                      _AccountRow(
-                        icon: Icons.replay,
-                        label: appState.tr(
-                          'Replay Intro Splash',
-                          'I-replay ang Intro Splash',
-                        ),
-                        onTap: () {
-                          Navigator.of(context).pop();
-                          onReplaySplash();
-                        },
                       ),
                       const Divider(height: 1),
                       _AccountRow(

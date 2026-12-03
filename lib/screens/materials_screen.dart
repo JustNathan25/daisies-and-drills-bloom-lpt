@@ -486,22 +486,28 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer,
-                          borderRadius: BorderRadius.circular(BloomRadius.full),
-                        ),
-                        child: Text(
-                          continueModule.moduleLabel,
-                          style: BloomTypography.labelMd(
-                            color: cs.onPrimaryContainer,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Text(
+                            continueModule.moduleLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BloomTypography.labelMd(
+                              color: cs.onPrimaryContainer,
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: BloomSpacing.xs),
                       Text(
                         '${(continueModule.progress * 100).round()}%',
                         style: BloomTypography.metricMd(color: cs.secondary),
@@ -536,10 +542,15 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'All Reviewers',
-                  style: BloomTypography.titleLg(color: cs.onSurface),
+                Expanded(
+                  child: Text(
+                    'All Reviewers',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.titleLg(color: cs.onSurface),
+                  ),
                 ),
+                const SizedBox(width: BloomSpacing.xs),
                 Text(
                   '${filtered.length} shown',
                   style: BloomTypography.labelMd(color: cs.onSurfaceVariant),

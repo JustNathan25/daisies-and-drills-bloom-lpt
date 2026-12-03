@@ -393,9 +393,13 @@ class _StitchWidgetLivePreview extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: BloomSpacing.sm),
-              Text(
-                "Today's Mini Drill",
-                style: BloomTypography.titleMd(color: titleColor),
+              Expanded(
+                child: Text(
+                  "Today's Mini Drill",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BloomTypography.titleMd(color: titleColor),
+                ),
               ),
             ],
           ),

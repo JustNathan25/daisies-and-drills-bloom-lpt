@@ -206,22 +206,28 @@ class HomeDashboardScreen extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer,
-                          borderRadius: BorderRadius.circular(BloomRadius.full),
-                        ),
-                        child: Text(
-                          'Recommended • ~${rec.estimatedMinutes} min',
-                          style: BloomTypography.labelMd(
-                            color: cs.onPrimaryContainer,
+                      Flexible(
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Text(
+                            'Recommended • ~${rec.estimatedMinutes} min',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BloomTypography.labelMd(
+                              color: cs.onPrimaryContainer,
+                            ),
                           ),
                         ),
                       ),
+                      const SizedBox(width: BloomSpacing.xs),
                       Icon(
                         Icons.auto_awesome,
                         size: 18,

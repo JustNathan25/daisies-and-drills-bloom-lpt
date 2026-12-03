@@ -199,9 +199,13 @@ class BloomAppState extends ChangeNotifier {
     return '$hour12:$min $period';
   }
 
-  String get learnerName => _learnerName.trim().isEmpty
-      ? (isFilipino ? 'Guro' : 'Future Teacher')
-      : _learnerName.trim();
+  String get learnerName {
+    final local = _learnerName.trim();
+    if (local.isNotEmpty) return local;
+    final registered = _sync.userFullName;
+    if (registered != null && registered.isNotEmpty) return registered;
+    return isFilipino ? 'Guro' : 'Future Teacher';
+  }
   LptLevel get level => _level;
   String get major => _major;
   String get trackSummary => _level == LptLevel.elementary
@@ -1129,12 +1133,23 @@ class BloomAppState extends ChangeNotifier {
   Future<bool> signUpWithEmail({
     required String email,
     required String password,
+    String? fullName,
   }) async {
-    final res = await _sync.signUp(email: email, password: password);
+    final trimmedName = fullName?.trim();
+    final res = await _sync.signUp(
+      email: email,
+      password: password,
+      fullName: trimmedName,
+    );
     if (res.session != null) {
       _isPreviewMode = false;
       _clearAccountLocalState();
       _accountUserId = _sync.userId;
+      if (trimmedName != null && trimmedName.isNotEmpty) {
+        _learnerName = trimmedName;
+      } else if (_sync.userFullName != null) {
+        _learnerName = _sync.userFullName!;
+      }
       await _saveToStorage();
       await syncWithCloud();
       notifyListeners();
@@ -1151,6 +1166,9 @@ class BloomAppState extends ChangeNotifier {
     _isPreviewMode = false;
     _clearAccountLocalState();
     _accountUserId = _sync.userId;
+    if (_sync.userFullName != null) {
+      _learnerName = _sync.userFullName!;
+    }
     await _saveToStorage();
     await syncWithCloud();
     notifyListeners();
@@ -1178,6 +1196,9 @@ class BloomAppState extends ChangeNotifier {
     if (uid != null && uid != _accountUserId) {
       _clearAccountLocalState();
       _accountUserId = uid;
+    }
+    if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
+      _learnerName = _sync.userFullName!;
     }
     await syncWithCloud();
     notifyListeners();
@@ -1258,7 +1279,13 @@ class BloomAppState extends ChangeNotifier {
         if (snapshot.hasAnyData) {
           final profile = snapshot.profile;
           if (profile != null) {
-            _learnerName = profile['learner_name'] as String? ?? _learnerName;
+            final cloudName = (profile['learner_name'] as String?)?.trim();
+            if (cloudName != null && cloudName.isNotEmpty) {
+              _learnerName = cloudName;
+            } else if (_learnerName.trim().isEmpty &&
+                _sync.userFullName != null) {
+              _learnerName = _sync.userFullName!;
+            }
             final levelStr = profile['lpt_level'] as String?;
             _level = LptLevel.values.firstWhere(
               (l) => l.name == levelStr,

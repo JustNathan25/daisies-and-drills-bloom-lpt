@@ -492,66 +492,77 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
               const SizedBox(height: BloomSpacing.md),
 
               // Question progress + Bloom cognitive level
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Text(
-                    'Question ${_currentIndex + 1} of ${widget.questions.length}',
-                    style: BloomTypography.metricMd(
-                      color: cs.onSurfaceVariant,
-                    ).copyWith(fontSize: 13),
-                  ),
-                  Row(
-                    children: [
-                      if (!_isTimed) ...[
-                        InkWell(
-                          borderRadius: BorderRadius.circular(BloomRadius.full),
-                          onTap: () => setState(
-                            () => _instantFeedback = !_instantFeedback,
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 9,
-                              vertical: 4,
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 6,
+                  children: [
+                    Text(
+                      'Question ${_currentIndex + 1} of ${widget.questions.length}',
+                      style: BloomTypography.metricMd(
+                        color: cs.onSurfaceVariant,
+                      ).copyWith(fontSize: 13),
+                    ),
+                    Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (!_isTimed)
+                          InkWell(
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                            onTap: () => setState(
+                              () => _instantFeedback = !_instantFeedback,
                             ),
-                            decoration: BoxDecoration(
-                              color: _instantFeedback
-                                  ? BloomColors.successContainer
-                                  : cs.surfaceContainer,
-                              borderRadius:
-                                  BorderRadius.circular(BloomRadius.full),
-                            ),
-                            child: Text(
-                              _instantFeedback ? 'Instant: ON' : 'Instant: OFF',
-                              style: BloomTypography.labelSm(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 9,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
                                 color: _instantFeedback
-                                    ? BloomColors.onSuccessContainer
-                                    : cs.onSurfaceVariant,
-                              ).copyWith(fontWeight: FontWeight.w600),
+                                    ? BloomColors.successContainer
+                                    : cs.surfaceContainer,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.full),
+                              ),
+                              child: Text(
+                                _instantFeedback
+                                    ? 'Instant: ON'
+                                    : 'Instant: OFF',
+                                style: BloomTypography.labelSm(
+                                  color: _instantFeedback
+                                      ? BloomColors.onSuccessContainer
+                                      : cs.onSurfaceVariant,
+                                ).copyWith(fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Text(
+                            'Bloom • ${question.bloomLevel.label}',
+                            style: BloomTypography.labelSm(
+                              color: cs.onPrimaryContainer,
+                            ).copyWith(fontWeight: FontWeight.w600),
+                          ),
                         ),
-                        const SizedBox(width: 6),
                       ],
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.primaryContainer,
-                          borderRadius: BorderRadius.circular(BloomRadius.full),
-                        ),
-                        child: Text(
-                          'Bloom • ${question.bloomLevel.label}',
-                          style: BloomTypography.labelSm(
-                            color: cs.onPrimaryContainer,
-                          ).copyWith(fontWeight: FontWeight.w600),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
+                    ),
+                  ],
+                ),
               ),
               const SizedBox(height: BloomSpacing.sm),
               BloomProgressBar(value: progress, height: 8),

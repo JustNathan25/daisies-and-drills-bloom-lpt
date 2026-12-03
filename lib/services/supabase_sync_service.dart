@@ -99,19 +99,33 @@ class SupabaseSyncService {
 
   String? get userEmail => currentUser?.email;
 
+  /// Full name registered via Email Sign-Up metadata or Google OAuth.
+  String? get userFullName {
+    final meta = currentUser?.userMetadata;
+    if (meta == null) return null;
+    final raw = (meta['full_name'] ?? meta['name']) as String?;
+    final trimmed = raw?.trim();
+    return (trimmed != null && trimmed.isNotEmpty) ? trimmed : null;
+  }
+
   Stream<AuthState>? get authStateChanges => _client?.auth.onAuthStateChange;
 
   Future<AuthResponse> signUp({
     required String email,
     required String password,
+    String? fullName,
   }) async {
     final client = _client;
     if (client == null) {
       throw StateError('Supabase is not initialized.');
     }
+    final trimmedName = fullName?.trim();
     return client.auth.signUp(
       email: email.trim(),
       password: password,
+      data: (trimmedName != null && trimmedName.isNotEmpty)
+          ? {'full_name': trimmedName, 'name': trimmedName}
+          : null,
     );
   }
 
