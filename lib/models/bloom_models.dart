@@ -437,16 +437,19 @@ class QuizSessionRecord {
   }
 
   String get dateLabel {
-    final parsed = DateTime.tryParse(timestampIso);
+    final parsed = DateTime.tryParse(timestampIso)?.toLocal();
     if (parsed == null) return '$totalItems items';
     final now = DateTime.now();
     final diff = now.difference(parsed);
+    final today = DateTime(now.year, now.month, now.day);
+    final sessionDay = DateTime(parsed.year, parsed.month, parsed.day);
+    final dayDiff = today.difference(sessionDay).inDays;
     final String when;
-    if (diff.inMinutes < 1) {
+    if (diff.inMinutes < 1 && !diff.isNegative) {
       when = 'Just now';
-    } else if (diff.inHours < 24 && parsed.day == now.day) {
+    } else if (dayDiff == 0) {
       when = 'Today';
-    } else if (diff.inHours < 48) {
+    } else if (dayDiff == 1) {
       when = 'Yesterday';
     } else {
       const months = [

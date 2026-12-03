@@ -386,58 +386,70 @@ class ProfileScreen extends StatelessWidget {
                       style: BloomTypography.headlineMd(color: cs.onSurface),
                     ),
                     const SizedBox(height: BloomSpacing.lg),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          appState.tr('Text Size', 'Laki ng Teksto'),
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                        Row(
-                          children: [
-                            for (final opt in [
-                              (label: 'Small', scale: 0.9),
-                              (label: 'Normal', scale: 1.0),
-                              (label: 'Large', scale: 1.15),
-                            ])
-                              Padding(
-                                padding: const EdgeInsets.only(left: 6),
-                                child: _ChoicePill(
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Text(
+                            appState.tr('Text Size', 'Laki ng Teksto'),
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              for (final opt in [
+                                (label: 'Small', scale: 0.9),
+                                (label: 'Normal', scale: 1.0),
+                                (label: 'Large', scale: 1.15),
+                              ])
+                                _ChoicePill(
                                   label: opt.label,
                                   selected:
                                       (appState.textScale - opt.scale).abs() <
                                           0.05,
                                   onTap: () => appState.setTextScale(opt.scale),
                                 ),
-                              ),
-                          ],
-                        ),
-                      ],
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: BloomSpacing.lg),
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          appState.tr('Language', 'Wika'),
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                        Row(
-                          children: [
-                            _ChoicePill(
-                              label: 'English',
-                              selected: !appState.isFilipino,
-                              onTap: () => appState.setLanguageCode('en'),
-                            ),
-                            const SizedBox(width: 6),
-                            _ChoicePill(
-                              label: 'Filipino',
-                              selected: appState.isFilipino,
-                              onTap: () => appState.setLanguageCode('fil'),
-                            ),
-                          ],
-                        ),
-                      ],
+                    SizedBox(
+                      width: double.infinity,
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          Text(
+                            appState.tr('Language', 'Wika'),
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              _ChoicePill(
+                                label: 'English',
+                                selected: !appState.isFilipino,
+                                onTap: () => appState.setLanguageCode('en'),
+                              ),
+                              _ChoicePill(
+                                label: 'Filipino',
+                                selected: appState.isFilipino,
+                                onTap: () => appState.setLanguageCode('fil'),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
                     const SizedBox(height: BloomSpacing.md),
                     SwitchListTile(
@@ -867,12 +879,35 @@ class ProfileScreen extends StatelessWidget {
                               ),
                             ),
                             Switch(
-                              activeThumbColor:
-                                  BloomColors.surfaceContainerLowest,
+                              activeThumbColor: BloomColors.onPrimary,
                               activeTrackColor: BloomColors.primary,
                               value: appState.studyRemindersEnabled,
                               onChanged: (v) async {
                                 await appState.setStudyRemindersEnabled(v);
+                                if (v) {
+                                  final hasPerm = await HomeWidgetBridge
+                                      .checkNotificationPermission();
+                                  if (hasPerm == false) {
+                                    final granted = await HomeWidgetBridge
+                                        .requestNotificationPermission();
+                                    if (!granted) {
+                                      await appState
+                                          .setStudyRemindersEnabled(false);
+                                      if (context.mounted) {
+                                        _showSnack(
+                                          context,
+                                          appState.tr(
+                                            'Please allow notifications in Android Settings to enable daily study reminders.',
+                                            'Payagan ang notifications sa Android Settings para gumana ang paalala.',
+                                          ),
+                                        );
+                                      }
+                                      return;
+                                    }
+                                    await appState
+                                        .setStudyRemindersEnabled(true);
+                                  }
+                                }
                                 if (context.mounted) {
                                   _showSnack(
                                     context,
@@ -900,7 +935,7 @@ class ProfileScreen extends StatelessWidget {
                         ),
                         child: SwitchListTile(
                           contentPadding: EdgeInsets.zero,
-                          activeThumbColor: BloomColors.surfaceContainerLowest,
+                          activeThumbColor: BloomColors.onPrimary,
                           activeTrackColor: BloomColors.primary,
                           title: Text(
                             appState.tr('Dark Mode', 'Dark Mode'),

@@ -1821,9 +1821,14 @@ class BloomAppState extends ChangeNotifier {
     DateTime? targetExamDate,
     bool clearExamDate = false,
   }) async {
+    final trackChanged =
+        (level != null && level != _level) || (major != null && major != _major);
     if (learnerName != null) _learnerName = learnerName.trim();
     if (level != null) _level = level;
     if (major != null) _major = major;
+    if (trackChanged) {
+      _inProgressDraft = null;
+    }
     if (clearExamDate) {
       _targetExamDate = null;
     } else if (targetExamDate != null) {

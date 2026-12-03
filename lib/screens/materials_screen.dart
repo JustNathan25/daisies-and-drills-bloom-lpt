@@ -326,9 +326,16 @@ class StudyMaterialsScreen extends StatefulWidget {
 }
 
 class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
+  final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   LptSubject? _selectedSubject;
   bool _savedOnly = false;
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
 
   IconData _iconFor(String name) {
     switch (name) {
@@ -424,6 +431,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             const SizedBox(height: BloomSpacing.lg),
 
             TextField(
+              controller: _searchController,
               onChanged: (value) => setState(() => _searchQuery = value),
               decoration: const InputDecoration(
                 hintText: 'Search reviewers, theories, or laws...',
@@ -473,7 +481,11 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
             const SizedBox(height: BloomSpacing.xl),
             Text(
-              hasStartedReading ? 'Continue Reviewing' : 'Suggested First Lesson',
+              continueModule.isCompleted
+                  ? 'All Reviewers Completed'
+                  : (hasStartedReading
+                      ? 'Continue Reviewing'
+                      : 'Suggested First Lesson'),
               style: BloomTypography.titleLg(color: cs.onSurface),
             ),
             const SizedBox(height: BloomSpacing.md),
@@ -528,9 +540,11 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   BloomProgressBar(value: continueModule.progress),
                   const SizedBox(height: BloomSpacing.lg),
                   BloomPrimaryButton(
-                    label: hasStartedReading
-                        ? 'Resume Reviewer'
-                        : 'Start Reviewer',
+                    label: continueModule.isCompleted
+                        ? 'Review Again'
+                        : (hasStartedReading
+                            ? 'Resume Reviewer'
+                            : 'Start Reviewer'),
                     icon: Icons.menu_book,
                     onPressed: () => _openModuleReader(continueModule),
                   ),
@@ -558,6 +572,49 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
               ],
             ),
             const SizedBox(height: BloomSpacing.md),
+
+            if (filtered.isEmpty)
+              BloomCard(
+                radius: BloomRadius.xl,
+                child: Column(
+                  children: [
+                    Icon(
+                      _savedOnly
+                          ? Icons.bookmark_border
+                          : Icons.menu_book_outlined,
+                      size: 32,
+                      color: cs.outline,
+                    ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      _savedOnly
+                          ? 'No saved reviewers yet'
+                          : 'No reviewers match your filter',
+                      style: BloomTypography.titleMd(color: cs.onSurface),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      _savedOnly
+                          ? 'Tap the bookmark icon inside any reviewer to save it here.'
+                          : 'Try clearing your search or switching subject filters.',
+                      textAlign: TextAlign.center,
+                      style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    BloomSecondaryButton(
+                      label: 'Show All Reviewers',
+                      onPressed: () {
+                        _searchController.clear();
+                        setState(() {
+                          _selectedSubject = null;
+                          _savedOnly = false;
+                          _searchQuery = '';
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
 
             ...filtered.map(
               (module) => Padding(

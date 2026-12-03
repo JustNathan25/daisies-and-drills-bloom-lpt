@@ -367,17 +367,24 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
               return Padding(
                 padding: const EdgeInsets.only(bottom: BloomSpacing.md),
                 child: BloomCard(
-                  onTap: () => widget.onStartQuiz(
-                    quizKey: quizKey,
-                    title: '$displayTitle Quiz',
-                    subtitle: subject.shortLabel,
-                    questions: _pickQuestions(qs, shuffle: false),
-                    mode: _selectedMode == QuizMode.mockExam
-                        ? QuizMode.timedDrill
-                        : _selectedMode,
-                    subject: subject,
-                    customDurationSeconds: durationSecs,
-                  ),
+                  onTap: qs.isEmpty
+                      ? null
+                      : () => widget.onStartQuiz(
+                            quizKey: quizKey,
+                            title: '$displayTitle Quiz',
+                            subtitle: subject.shortLabel,
+                            questions: _selectedMode == QuizMode.mockExam
+                                ? qs
+                                : _pickQuestions(qs, shuffle: false),
+                            mode: _selectedMode == QuizMode.mockExam
+                                ? QuizMode.practice
+                                : _selectedMode,
+                            subject: subject,
+                            customDurationSeconds:
+                                _selectedMode == QuizMode.timedDrill
+                                    ? durationSecs
+                                    : null,
+                          ),
                   child: Row(
                     children: [
                       Container(
@@ -436,17 +443,22 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                 final topicQs = appState.questionsForSubCategory(subCat);
                 return InkWell(
                   borderRadius: BorderRadius.circular(BloomRadius.md),
-                  onTap: () => widget.onStartQuiz(
-                    quizKey: 'topic_$subCat',
-                    title: '$subCat Practice',
-                    subtitle: 'PRC TOS Competency',
-                    questions: topicQs,
-                    mode: _selectedMode == QuizMode.mockExam
-                        ? QuizMode.timedDrill
-                        : _selectedMode,
-                    subject: topicQs.first.subject,
-                    customDurationSeconds: durationSecs,
-                  ),
+                  onTap: topicQs.isEmpty
+                      ? null
+                      : () => widget.onStartQuiz(
+                            quizKey: 'topic_$subCat',
+                            title: '$subCat Practice',
+                            subtitle: 'PRC TOS Competency',
+                            questions: topicQs,
+                            mode: _selectedMode == QuizMode.mockExam
+                                ? QuizMode.practice
+                                : _selectedMode,
+                            subject: topicQs.first.subject,
+                            customDurationSeconds:
+                                _selectedMode == QuizMode.timedDrill
+                                    ? durationSecs
+                                    : null,
+                          ),
                   child: Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,

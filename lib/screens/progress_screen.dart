@@ -22,10 +22,14 @@ class MyProgressScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final successBarColor =
+        isDark ? const Color(0xFF8BE24F) : BloomColors.success;
     final weightedPractice = appState.overallPracticePerformance;
     final mockPerf = appState.mockExamPerformance;
     final weakest = appState.weakestSubject;
-    final hasHistory = appState.drillsCompleted > 0;
+    final hasHistory =
+        appState.activeSubjects.any((s) => appState.attemptsFor(s) > 0);
     final belowFifty = appState.hasSubjectBelowFifty;
 
     return SafeArea(
@@ -101,7 +105,7 @@ class MyProgressScreen extends StatelessWidget {
                   BloomProgressBar(
                     value: hasHistory ? weightedPractice / 100 : 0,
                     fillColor: hasHistory && weightedPractice >= 75 && !belowFifty
-                        ? BloomColors.success
+                        ? successBarColor
                         : BloomColors.primary,
                   ),
                   if (belowFifty) ...[
@@ -183,9 +187,9 @@ class MyProgressScreen extends StatelessWidget {
                   if (score == null || !reliable) {
                     barColor = BloomColors.primary;
                   } else if (score < 50) {
-                    barColor = BloomColors.error;
+                    barColor = cs.error;
                   } else if (score >= 75) {
-                    barColor = BloomColors.success;
+                    barColor = successBarColor;
                   } else {
                     barColor = BloomColors.primary;
                   }

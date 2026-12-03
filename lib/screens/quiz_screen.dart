@@ -41,7 +41,8 @@ class PracticeQuizScreen extends StatefulWidget {
   State<PracticeQuizScreen> createState() => _PracticeQuizScreenState();
 }
 
-class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
+class _PracticeQuizScreenState extends State<PracticeQuizScreen>
+    with WidgetsBindingObserver {
   late int _currentIndex;
   late final Map<String, int> _selectedAnswers;
   final Set<String> _checkedQuestionIds = {};
@@ -50,6 +51,8 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _timer;
   late final ValueNotifier<int> _remainingSecondsNotifier;
+  DateTime? _backgroundedAt;
+  bool _isPausedForDialog = false;
   bool _hasSubmitted = false;
 
   bool get _isTimed => widget.mode.isTimed;
@@ -57,6 +60,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     final draft = widget.initialDraft;
     _currentIndex = (draft != null && widget.questions.isNotEmpty)
         ? draft.currentIndex.clamp(0, widget.questions.length - 1)
@@ -76,21 +80,47 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
 
     _stopwatch.start();
     if (_isTimed && widget.questions.isNotEmpty) {
-      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-        if (!mounted || _hasSubmitted) return;
-        final current = _remainingSecondsNotifier.value;
-        if (current <= 1) {
+      _startCountdown();
+    }
+  }
+
+  void _startCountdown() {
+    _timer?.cancel();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted || _hasSubmitted || _isPausedForDialog) return;
+      final current = _remainingSecondsNotifier.value;
+      if (current <= 1) {
+        _remainingSecondsNotifier.value = 0;
+        _finishQuiz(autoSubmitted: true);
+      } else {
+        _remainingSecondsNotifier.value = current - 1;
+      }
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!_isTimed || _hasSubmitted || _isPausedForDialog) return;
+    if (state == AppLifecycleState.paused) {
+      _backgroundedAt = DateTime.now();
+    } else if (state == AppLifecycleState.resumed && _backgroundedAt != null) {
+      final elapsed = DateTime.now().difference(_backgroundedAt!).inSeconds;
+      _backgroundedAt = null;
+      if (elapsed > 0) {
+        final next = _remainingSecondsNotifier.value - elapsed;
+        if (next <= 0) {
           _remainingSecondsNotifier.value = 0;
           _finishQuiz(autoSubmitted: true);
         } else {
-          _remainingSecondsNotifier.value = current - 1;
+          _remainingSecondsNotifier.value = next;
         }
-      });
+      }
     }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _remainingSecondsNotifier.dispose();
     _stopwatch.stop();
@@ -98,16 +128,22 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   }
 
   String _formatTimer(int totalSeconds) {
-    final mins = (totalSeconds ~/ 60).toString().padLeft(2, '0');
-    final secs = (totalSeconds % 60).toString().padLeft(2, '0');
+    final safe = totalSeconds < 0 ? 0 : totalSeconds;
+    final hours = safe ~/ 3600;
+    final mins = ((safe % 3600) ~/ 60).toString().padLeft(2, '0');
+    final secs = (safe % 60).toString().padLeft(2, '0');
+    if (hours > 0) return '$hours:$mins:$secs';
     return '$mins:$secs';
   }
 
   Future<void> _handleExit() async {
     if (_selectedAnswers.isEmpty) {
-      if (mounted) Navigator.of(context).maybePop();
+      if (mounted) Navigator.of(context).pop();
       return;
     }
+    _isPausedForDialog = true;
+    _stopwatch.stop();
+    final pausedRemaining = _remainingSecondsNotifier.value;
     final cs = Theme.of(context).colorScheme;
     final action = await showDialog<String>(
       context: context,
@@ -141,7 +177,8 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
       ),
     );
 
-    if (action == 'save' && mounted) {
+    if (!mounted) return;
+    if (action == 'save') {
       widget.appState.saveQuizDraft(
         InProgressQuizDraft(
           quizKey: widget.quizKey,
@@ -151,14 +188,21 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
           questionIds: widget.questions.map((q) => q.id).toList(),
           selectedAnswers: Map<String, int>.from(_selectedAnswers),
           currentIndex: _currentIndex,
-          remainingSeconds: _remainingSecondsNotifier.value,
+          remainingSeconds: pausedRemaining,
           subjectName: widget.subject?.name,
         ),
       );
       Navigator.of(context).pop();
-    } else if (action == 'discard' && mounted) {
+    } else if (action == 'discard') {
       widget.appState.clearQuizDraft();
       Navigator.of(context).pop();
+    } else {
+      // User stayed: resume countdown from exact paused second
+      _isPausedForDialog = false;
+      _stopwatch.start();
+      if (_isTimed && !_hasSubmitted) {
+        _startCountdown();
+      }
     }
   }
 

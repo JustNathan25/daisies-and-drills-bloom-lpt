@@ -69,11 +69,10 @@ class HomeDashboardScreen extends StatelessWidget {
         final subj = rec.subject ?? LptSubject.profEd;
         final count = appState.recommendedDrillCount;
         final mode = appState.studyStyle == 'timed' ||
-                appState.studyPhase == ExamStudyPhase.reinforcement
+                appState.studyPhase == ExamStudyPhase.reinforcement ||
+                appState.studyPhase == ExamStudyPhase.finalCrunch
             ? QuizMode.timedDrill
-            : (appState.studyPhase == ExamStudyPhase.finalCrunch
-                ? QuizMode.mockExam
-                : QuizMode.practice);
+            : QuizMode.practice;
         onStartQuiz(
           quizKey: 'subject_${subj.name}',
           title: '${subj.shortLabel} Focus Practice',
