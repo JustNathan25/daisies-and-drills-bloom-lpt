@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
+import '../services/device_performance_service.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
@@ -55,16 +56,22 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
     return Scaffold(
       backgroundColor: cs.surface,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(
-            BloomSpacing.pageMargin,
-            BloomSpacing.lg,
-            BloomSpacing.pageMargin,
-            BloomSpacing.section,
+        child: CustomScrollView(
+          scrollCacheExtent: ScrollCacheExtent.pixels(
+            DevicePerformanceService.profile.listCacheExtent,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+          slivers: [
+            SliverPadding(
+              padding: EdgeInsets.fromLTRB(
+                BloomSpacing.pageMargin,
+                BloomSpacing.lg,
+                BloomSpacing.pageMargin,
+                _showAnswerReview ? BloomSpacing.sm : BloomSpacing.section,
+              ),
+              sliver: SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
               // Header
               Text(
                 'Session Result',
@@ -256,101 +263,113 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                 ],
               ),
 
-              if (_showAnswerReview) ...[
-                const SizedBox(height: BloomSpacing.sm),
-                ...List.generate(res.questions.length, (index) {
-                  final q = res.questions[index];
-                  final userIdx = res.selectedAnswers[q.id];
-                  final isCorrect = userIdx == q.correctIndex;
-                  final userAnswerText = userIdx != null
-                      ? q.choices[userIdx]
-                      : 'No answer selected';
+              ],
+            ),
+          ),
+        ),
+        if (_showAnswerReview)
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              BloomSpacing.pageMargin,
+              0,
+              BloomSpacing.pageMargin,
+              BloomSpacing.section,
+            ),
+            sliver: SliverList.builder(
+              itemCount: res.questions.length,
+              itemBuilder: (context, index) {
+                final q = res.questions[index];
+                final userIdx = res.selectedAnswers[q.id];
+                final isCorrect = userIdx == q.correctIndex;
+                final userAnswerText = userIdx != null
+                    ? q.choices[userIdx]
+                    : 'No answer selected';
 
-                  return Padding(
-                    padding: const EdgeInsets.only(bottom: BloomSpacing.md),
-                    child: BloomCard(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Text(
-                                'Question ${index + 1}',
-                                style: BloomTypography.labelLg(
-                                  color: cs.onSurface,
-                                ),
-                              ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 3,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: isCorrect
-                                      ? BloomColors.successContainer
-                                      : cs.errorContainer,
-                                  borderRadius:
-                                      BorderRadius.circular(BloomRadius.full),
-                                ),
-                                child: Text(
-                                  isCorrect ? 'Correct' : 'Incorrect',
-                                  style: BloomTypography.labelSm(
-                                    color: isCorrect
-                                        ? BloomColors.onSuccessContainer
-                                        : cs.onErrorContainer,
-                                  ).copyWith(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: BloomSpacing.sm),
-                          Text(
-                            q.prompt,
-                            style: BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          const SizedBox(height: BloomSpacing.sm),
-                          Text(
-                            'Your answer: $userAnswerText',
-                            style: BloomTypography.bodyMd(
-                              color: isCorrect
-                                  ? BloomColors.success
-                                  : cs.error,
-                            ),
-                          ),
-                          if (!isCorrect) ...[
-                            const SizedBox(height: 4),
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: BloomSpacing.md),
+                  child: BloomCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
                             Text(
-                              'Correct answer: ${q.correctChoiceText}',
-                              style: BloomTypography.bodyMd(
-                                color: BloomColors.success,
+                              'Question ${index + 1}',
+                              style: BloomTypography.labelLg(
+                                color: cs.onSurface,
+                              ),
+                            ),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: isCorrect
+                                    ? BloomColors.successContainer
+                                    : cs.errorContainer,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.full),
+                              ),
+                              child: Text(
+                                isCorrect ? 'Correct' : 'Incorrect',
+                                style: BloomTypography.labelSm(
+                                  color: isCorrect
+                                      ? BloomColors.onSuccessContainer
+                                      : cs.onErrorContainer,
+                                ).copyWith(fontWeight: FontWeight.w700),
                               ),
                             ),
                           ],
-                          const SizedBox(height: BloomSpacing.sm),
-                          Container(
-                            width: double.infinity,
-                            padding: const EdgeInsets.all(BloomSpacing.sm),
-                            decoration: BoxDecoration(
-                              color: cs.surfaceContainerLow,
-                              borderRadius:
-                                  BorderRadius.circular(BloomRadius.sm),
-                            ),
-                            child: Text(
-                              q.rationale,
-                              style: BloomTypography.bodyMd(
-                                color: cs.onSurfaceVariant,
-                              ).copyWith(fontSize: 13),
+                        ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        Text(
+                          q.prompt,
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        Text(
+                          'Your answer: $userAnswerText',
+                          style: BloomTypography.bodyMd(
+                            color: isCorrect
+                                ? BloomColors.success
+                                : cs.error,
+                          ),
+                        ),
+                        if (!isCorrect) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            'Correct answer: ${q.correctChoiceText}',
+                            style: BloomTypography.bodyMd(
+                              color: BloomColors.success,
                             ),
                           ),
                         ],
-                      ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(BloomSpacing.sm),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerLow,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.sm),
+                          ),
+                          child: Text(
+                            q.rationale,
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(fontSize: 13),
+                          ),
+                        ),
+                      ],
                     ),
-                  );
-                }),
-              ],
-            ],
+                  ),
+                );
+              },
+            ),
           ),
+      ],
         ),
       ),
     );

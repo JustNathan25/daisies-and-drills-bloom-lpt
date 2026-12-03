@@ -10,6 +10,7 @@ import 'screens/progress_screen.dart';
 import 'screens/quiz_hub_screen.dart';
 import 'screens/quiz_screen.dart';
 import 'screens/splash_screen.dart';
+import 'services/device_performance_service.dart';
 import 'services/home_widget_bridge.dart';
 import 'services/supabase_sync_service.dart';
 import 'state/bloom_app_state.dart';
@@ -18,6 +19,7 @@ import 'widgets/bloom_components.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await DevicePerformanceService.initialize();
   try {
     await SupabaseSyncService.initialize(
       url: SupabaseConfig.url,
@@ -74,7 +76,16 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
       if (_appState.isSignedIn && _appState.hasPendingSync) {
         _appState.syncWithCloud();
       }
+    } else if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused) {
+      _appState.flushPendingSave();
     }
+  }
+
+  @override
+  void didHaveMemoryPressure() {
+    DevicePerformanceService.handleMemoryPressure();
+    _appState.trimRuntimeCaches();
   }
 
   @override

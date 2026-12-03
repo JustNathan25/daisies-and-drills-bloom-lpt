@@ -49,7 +49,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
 
   final Stopwatch _stopwatch = Stopwatch();
   Timer? _timer;
-  late int _remainingSeconds;
+  late final ValueNotifier<int> _remainingSecondsNotifier;
   bool _hasSubmitted = false;
 
   bool get _isTimed => widget.mode.isTimed;
@@ -69,19 +69,21 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
       _checkedQuestionIds.addAll(_selectedAnswers.keys);
     }
 
-    _remainingSeconds = draft != null && draft.remainingSeconds > 0
+    final initialSeconds = draft != null && draft.remainingSeconds > 0
         ? draft.remainingSeconds
         : (widget.customDurationSeconds ?? widget.questions.length * 60);
+    _remainingSecondsNotifier = ValueNotifier<int>(initialSeconds);
 
     _stopwatch.start();
     if (_isTimed) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _hasSubmitted) return;
-        if (_remainingSeconds <= 1) {
-          setState(() => _remainingSeconds = 0);
+        final current = _remainingSecondsNotifier.value;
+        if (current <= 1) {
+          _remainingSecondsNotifier.value = 0;
           _finishQuiz(autoSubmitted: true);
         } else {
-          setState(() => _remainingSeconds--);
+          _remainingSecondsNotifier.value = current - 1;
         }
       });
     }
@@ -90,6 +92,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   @override
   void dispose() {
     _timer?.cancel();
+    _remainingSecondsNotifier.dispose();
     _stopwatch.stop();
     super.dispose();
   }
@@ -148,7 +151,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
           questionIds: widget.questions.map((q) => q.id).toList(),
           selectedAnswers: Map<String, int>.from(_selectedAnswers),
           currentIndex: _currentIndex,
-          remainingSeconds: _remainingSeconds,
+          remainingSeconds: _remainingSecondsNotifier.value,
           subjectName: widget.subject?.name,
         ),
       );
@@ -370,7 +373,6 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
     final isLast = _currentIndex == widget.questions.length - 1;
     final progress = (_currentIndex + 1) / widget.questions.length;
     final bookmarked = widget.appState.isBookmarked(question.id);
-    final lowTime = _isTimed && _remainingSeconds <= 60;
     const optionLetters = ['A', 'B', 'C', 'D'];
 
     return Scaffold(
@@ -416,34 +418,41 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                     ),
                   ),
                   if (_isTimed) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: lowTime
-                            ? cs.errorContainer
-                            : cs.surfaceContainer,
-                        borderRadius: BorderRadius.circular(BloomRadius.full),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.timer_outlined,
-                            size: 14,
-                            color: lowTime ? cs.error : cs.secondary,
+                    ValueListenableBuilder<int>(
+                      valueListenable: _remainingSecondsNotifier,
+                      builder: (context, remainingSeconds, _) {
+                        final lowTime = remainingSeconds <= 60;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
                           ),
-                          const SizedBox(width: 4),
-                          Text(
-                            _formatTimer(_remainingSeconds),
-                            style: BloomTypography.metricMd(
-                              color: lowTime ? cs.error : cs.secondary,
-                            ).copyWith(fontSize: 13),
+                          decoration: BoxDecoration(
+                            color: lowTime
+                                ? cs.errorContainer
+                                : cs.surfaceContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
                           ),
-                        ],
-                      ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.timer_outlined,
+                                size: 14,
+                                color: lowTime ? cs.error : cs.secondary,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                _formatTimer(remainingSeconds),
+                                style: BloomTypography.metricMd(
+                                  color: lowTime ? cs.error : cs.secondary,
+                                ).copyWith(fontSize: 13),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     ),
                     const SizedBox(width: BloomSpacing.xs),
                   ],

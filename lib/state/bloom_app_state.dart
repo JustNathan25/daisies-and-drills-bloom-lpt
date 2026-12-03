@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/device_performance_service.dart';
 import '../services/home_widget_bridge.dart';
 import '../services/lpt_study_algorithm.dart';
 import '../services/supabase_sync_service.dart';
@@ -73,15 +74,62 @@ class BloomAppState extends ChangeNotifier {
   final List<LptQuestion> _remoteCmsQuestions = [];
   InProgressQuizDraft? _inProgressDraft;
 
-  // Memoized content lists (invalidated whenever notifyListeners() runs)
+  // Memoized content lists & O(1) question index
   List<StudyModule>? _cachedModules;
   List<LptQuestion>? _cachedAllQuestions;
+  Map<String, LptQuestion>? _cachedQuestionsById;
+  LptLevel? _qCacheLevel;
+  String? _qCacheMajor;
+  bool? _qCachePreview;
+  int _remoteCmsVersion = 0;
+  int _qCacheRemoteVersion = -1;
+  Timer? _saveDebounceTimer;
+  bool _hasPendingLocalSave = false;
 
   @override
   void notifyListeners() {
     _cachedModules = null;
-    _cachedAllQuestions = null;
     super.notifyListeners();
+  }
+
+  /// Releases memoized runtime lists when the OS signals low RAM pressure.
+  /// Lists rebuild lazily on next access with zero state loss.
+  void trimRuntimeCaches() {
+    _cachedModules = null;
+    _cachedAllQuestions = null;
+    _cachedQuestionsById = null;
+  }
+
+  /// Coalesces rapid background SharedPreferences writes on low-RAM CPUs.
+  void _scheduleSaveToStorage() {
+    _hasPendingLocalSave = true;
+    _saveDebounceTimer?.cancel();
+    final delayMs = DevicePerformanceService.profile.storageDebounceMs;
+    _saveDebounceTimer = Timer(Duration(milliseconds: delayMs), () {
+      _hasPendingLocalSave = false;
+      unawaited(_saveToStorage());
+    });
+  }
+
+  /// Immediately persists any debounced write (called on app pause/background).
+  Future<void> flushPendingSave() async {
+    if (_saveDebounceTimer?.isActive ?? false) {
+      _saveDebounceTimer?.cancel();
+      _hasPendingLocalSave = false;
+      await _saveToStorage();
+    } else if (_hasPendingLocalSave) {
+      _hasPendingLocalSave = false;
+      await _saveToStorage();
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_saveDebounceTimer?.isActive ?? false) {
+      _saveDebounceTimer?.cancel();
+      unawaited(_saveToStorage());
+    }
+    super.dispose();
   }
 
   // Accessibility & Comfort Preferences
@@ -272,7 +320,13 @@ class BloomAppState extends ChangeNotifier {
 
   List<LptQuestion> get allQuestions {
     final cached = _cachedAllQuestions;
-    if (cached != null) return cached;
+    if (cached != null &&
+        _qCacheLevel == _level &&
+        _qCacheMajor == _major &&
+        _qCachePreview == _isPreviewMode &&
+        _qCacheRemoteVersion == _remoteCmsVersion) {
+      return cached;
+    }
     final active = activeSubjects.toSet();
     // Merge bundled offline bank with any published remote CMS questions (deduped by id)
     final merged = <String, LptQuestion>{
@@ -287,8 +341,20 @@ class BloomAppState extends ChangeNotifier {
               (q.majorTag == null || q.majorTag == _major),
         )
         .toList(growable: false);
-    return _cachedAllQuestions =
+    final result =
         _isPreviewMode ? filtered.take(5).toList(growable: false) : filtered;
+    _qCacheLevel = _level;
+    _qCacheMajor = _major;
+    _qCachePreview = _isPreviewMode;
+    _qCacheRemoteVersion = _remoteCmsVersion;
+    _cachedAllQuestions = result;
+    _cachedQuestionsById = {for (final q in result) q.id: q};
+    return result;
+  }
+
+  Map<String, LptQuestion> get _questionsById {
+    allQuestions; // ensures cache is valid & populated
+    return _cachedQuestionsById ?? const {};
   }
 
   List<String> subCategoriesFor(LptSubject? subject) {
@@ -320,7 +386,7 @@ class BloomAppState extends ChangeNotifier {
   }
 
   List<LptQuestion> questionsByIds(List<String> ids) {
-    final map = {for (final q in allQuestions) q.id: q};
+    final map = _questionsById;
     return ids.map((id) => map[id]).whereType<LptQuestion>().toList();
   }
 
@@ -457,7 +523,7 @@ class BloomAppState extends ChangeNotifier {
       updateModuleProgress(moduleId, 0.35);
     } else {
       notifyListeners();
-      _saveToStorage();
+      _scheduleSaveToStorage();
     }
   }
 
@@ -1186,6 +1252,7 @@ class BloomAppState extends ChangeNotifier {
           _remoteCmsQuestions
             ..clear()
             ..addAll(snapshot.cmsQuestions);
+          _remoteCmsVersion++;
         }
 
         if (snapshot.hasAnyData) {
@@ -1676,7 +1743,7 @@ class BloomAppState extends ChangeNotifier {
     _moduleProgress[moduleId] = clamped;
     if (clamped > 0) _touchDailyStreak();
     notifyListeners();
-    _saveToStorage();
+    _scheduleSaveToStorage();
 
     if (_sync.isSignedIn && !_isPreviewMode) {
       _syncProfileInBackground();
@@ -1702,7 +1769,7 @@ class BloomAppState extends ChangeNotifier {
       _savedModuleIds.add(moduleId);
     }
     notifyListeners();
-    _saveToStorage();
+    _scheduleSaveToStorage();
 
     if (_sync.isSignedIn && !_isPreviewMode) {
       unawaited(

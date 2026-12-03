@@ -1,6 +1,7 @@
 package com.daisiesanddrills.bloom_lpt
 
 import android.Manifest
+import android.app.ActivityManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
@@ -172,6 +173,28 @@ class MainActivity : FlutterActivity() {
                                 body = "Pop-up study reminders are active! Tap to start your daily LPT drill."
                             )
                             result.success(true)
+                        }
+                    }
+
+                    "getDeviceSpecs" -> {
+                        try {
+                            val am = getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                            val memInfo = ActivityManager.MemoryInfo()
+                            am.getMemoryInfo(memInfo)
+                            val totalRamMb = (memInfo.totalMem / (1024L * 1024L)).toInt()
+                            val availRamMb = (memInfo.availMem / (1024L * 1024L)).toInt()
+                            val cpuCores = Runtime.getRuntime().availableProcessors()
+                            result.success(
+                                mapOf(
+                                    "totalRamMb" to totalRamMb,
+                                    "availRamMb" to availRamMb,
+                                    "isLowRamDevice" to am.isLowRamDevice,
+                                    "cpuCores" to cpuCores,
+                                    "sdkInt" to Build.VERSION.SDK_INT
+                                )
+                            )
+                        } catch (_: Exception) {
+                            result.success(null)
                         }
                     }
 
