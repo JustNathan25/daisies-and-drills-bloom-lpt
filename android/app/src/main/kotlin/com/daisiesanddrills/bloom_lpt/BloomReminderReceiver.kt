@@ -19,44 +19,85 @@ class BloomReminderReceiver : BroadcastReceiver() {
         private const val NOTIFICATION_ID = 7001
         private const val REQUEST_CODE = 7002
 
-        fun scheduleDaily(context: Context, hour: Int, minute: Int) {
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, BloomReminderReceiver::class.java)
-            val pending = PendingIntent.getBroadcast(
+        private const val PREFS_NAME = "bloom_reminder_prefs"
+        private const val KEY_ENABLED = "reminder_enabled"
+        private const val KEY_HOUR = "reminder_hour"
+        private const val KEY_MINUTE = "reminder_minute"
+        private const val ACTION_FIRE_REMINDER =
+            "com.daisiesanddrills.bloom_lpt.ACTION_FIRE_DAILY_REMINDER"
+
+        private fun buildReminderPendingIntent(context: Context): PendingIntent {
+            val intent = Intent(context, BloomReminderReceiver::class.java).apply {
+                action = ACTION_FIRE_REMINDER
+            }
+            return PendingIntent.getBroadcast(
                 context,
                 REQUEST_CODE,
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
+        }
+
+        fun scheduleDaily(context: Context, hour: Int, minute: Int) {
+            val safeHour = hour.coerceIn(0, 23)
+            val safeMinute = minute.coerceIn(0, 59)
+
+            // Persist schedule natively so BOOT_COMPLETED / TIME_SET can restore it.
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_ENABLED, true)
+                .putInt(KEY_HOUR, safeHour)
+                .putInt(KEY_MINUTE, safeMinute)
+                .apply()
+
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            val pending = buildReminderPendingIntent(context)
 
             val calendar = Calendar.getInstance().apply {
-                set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
-                set(Calendar.MINUTE, minute.coerceIn(0, 59))
+                set(Calendar.HOUR_OF_DAY, safeHour)
+                set(Calendar.MINUTE, safeMinute)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-                if (timeInMillis <= System.currentTimeMillis()) {
+                // Always schedule in the future (at least 60s ahead so an immediate
+                // reschedule inside onReceive always targets tomorrow).
+                if (timeInMillis <= System.currentTimeMillis() + 60_000L) {
                     add(Calendar.DAY_OF_YEAR, 1)
                 }
             }
 
-            alarmManager.setInexactRepeating(
-                AlarmManager.RTC_WAKEUP,
-                calendar.timeInMillis,
-                AlarmManager.INTERVAL_DAY,
-                pending
-            )
+            // setAndAllowWhileIdle delivers reliably even in Doze mode without
+            // requiring SCHEDULE_EXACT_ALARM restricted permission.
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                alarmManager.setAndAllowWhileIdle(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pending
+                )
+            } else {
+                alarmManager.set(
+                    AlarmManager.RTC_WAKEUP,
+                    calendar.timeInMillis,
+                    pending
+                )
+            }
         }
 
         fun cancel(context: Context) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_ENABLED, false)
+                .apply()
+
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            val intent = Intent(context, BloomReminderReceiver::class.java)
-            val pending = PendingIntent.getBroadcast(
-                context,
-                REQUEST_CODE,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
-            alarmManager.cancel(pending)
+            alarmManager.cancel(buildReminderPendingIntent(context))
+        }
+
+        fun rescheduleIfEnabled(context: Context) {
+            val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+            if (!prefs.getBoolean(KEY_ENABLED, false)) return
+            val hour = prefs.getInt(KEY_HOUR, 19)
+            val minute = prefs.getInt(KEY_MINUTE, 0)
+            scheduleDaily(context, hour, minute)
         }
 
         fun showHeadsUpNotification(
@@ -113,6 +154,18 @@ class BloomReminderReceiver : BroadcastReceiver() {
     }
 
     override fun onReceive(context: Context, intent: Intent) {
-        showHeadsUpNotification(context)
+        when (intent.action) {
+            Intent.ACTION_BOOT_COMPLETED,
+            Intent.ACTION_MY_PACKAGE_REPLACED,
+            Intent.ACTION_TIME_CHANGED,
+            Intent.ACTION_TIMEZONE_CHANGED -> {
+                rescheduleIfEnabled(context)
+            }
+            ACTION_FIRE_REMINDER -> {
+                showHeadsUpNotification(context)
+                // Chain tomorrow's Doze-safe reminder automatically
+                rescheduleIfEnabled(context)
+            }
+        }
     }
 }

@@ -56,6 +56,13 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     _appState.loadFromStorage().then((_) async {
       await _appState.syncPendingWidgetAnswer();
       await _appState.syncHomeWidget();
+      if (_appState.studyRemindersEnabled) {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: true,
+          hour: _appState.studyReminderHour,
+          minute: _appState.studyReminderMinute,
+        );
+      }
     });
   }
 

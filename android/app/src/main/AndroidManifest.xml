@@ -1,6 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="Daisies&amp;Drills"
         android:name="${applicationName}"
@@ -27,10 +28,18 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
-        <!-- Native Android Daily Study Reminder Receiver -->
+        <!-- Native Android Daily Study Reminder Receiver (survives reboots & time changes) -->
         <receiver
             android:name=".BloomReminderReceiver"
-            android:exported="false" />
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="com.daisiesanddrills.bloom_lpt.ACTION_FIRE_DAILY_REMINDER" />
+            </intent-filter>
+        </receiver>
         <!-- Native Android Home Screen Daily Quiz Widget -->
         <receiver
             android:name=".BloomDailyQuizWidgetProvider"

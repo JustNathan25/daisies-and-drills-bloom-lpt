@@ -90,3 +90,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - **Direct Continue Reviewing & Unfinished Module Reader:** Extracted shared `showStudyModuleReader(...)` with duplicate-sheet guard, live bookmark toggle (no longer closes the reader), scroll-offset restoration, and `lastOpenedModuleId` tracking so Home's **Continue Reviewing** and **Unfinished Module** recommendations open the exact reviewer directly.
   - **Interactive Widget Preview `"Open App"`:** Wired `"Open App"` inside the in-app **Today's Mini Drill** Live Preview to navigate cleanly back to the Home Dashboard without stacking routes.
   - Added rapid-tap duplicate-route debounce in `BloomMainShell` and Test 11 in `test/widget_test.dart`.
+- **Hardened Android Notification Reliability** (`BloomReminderReceiver.kt`, `AndroidManifest.xml`, `lib/main.dart`):
+  - Switched from `setInexactRepeating` to self-chaining `setAndAllowWhileIdle` for reliable Doze-mode delivery without restricted exact-alarm permissions.
+  - Added `RECEIVE_BOOT_COMPLETED` and native schedule persistence so daily study reminders automatically reschedule after phone reboots, app updates (`MY_PACKAGE_REPLACED`), clock changes (`TIME_SET`), timezone shifts (`TIMEZONE_CHANGED`), and app launches.
