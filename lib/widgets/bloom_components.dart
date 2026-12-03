@@ -563,14 +563,23 @@ class BloomProgressBar extends StatelessWidget {
         width: double.infinity,
         color: cs.surfaceContainer,
         alignment: Alignment.centerLeft,
-        child: FractionallySizedBox(
-          widthFactor: clamped,
-          child: Container(
-            decoration: BoxDecoration(
-              color: fillColor,
-              borderRadius: BorderRadius.circular(BloomRadius.full),
-            ),
-          ),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween<double>(end: clamped),
+          duration: MediaQuery.disableAnimationsOf(context)
+              ? Duration.zero
+              : const Duration(milliseconds: 240),
+          curve: Curves.easeOutCubic,
+          builder: (context, animatedValue, _) {
+            return FractionallySizedBox(
+              widthFactor: animatedValue.clamp(0.0, 1.0),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: fillColor,
+                  borderRadius: BorderRadius.circular(BloomRadius.full),
+                ),
+              ),
+            );
+          },
         ),
       ),
     );

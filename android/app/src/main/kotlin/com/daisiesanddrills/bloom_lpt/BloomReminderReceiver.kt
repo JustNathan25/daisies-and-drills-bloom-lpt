@@ -58,9 +58,9 @@ class BloomReminderReceiver : BroadcastReceiver() {
                 set(Calendar.MINUTE, safeMinute)
                 set(Calendar.SECOND, 0)
                 set(Calendar.MILLISECOND, 0)
-                // Always schedule in the future (at least 60s ahead so an immediate
-                // reschedule inside onReceive always targets tomorrow).
-                if (timeInMillis <= System.currentTimeMillis() + 60_000L) {
+                // Always schedule in the future (at least 5 min ahead so an early
+                // OEM alarm fire inside onReceive always rolls cleanly to tomorrow).
+                if (timeInMillis <= System.currentTimeMillis() + 5 * 60_000L) {
                     add(Calendar.DAY_OF_YEAR, 1)
                 }
             }

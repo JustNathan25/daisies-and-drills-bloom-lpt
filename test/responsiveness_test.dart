@@ -125,6 +125,7 @@ Future<BloomAppState> _buildPopulatedState() async {
   );
   state.updateModuleProgress(state.modules.first.id, 0.45);
   state.toggleBookmark(state.allQuestions.first.id);
+  state.setOfflineForTest(true);
   return state;
 }
 

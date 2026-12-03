@@ -197,6 +197,16 @@ abstract final class BloomTypography {
       color == null ? _metricMdBase : _metricMdBase.copyWith(color: color);
 }
 
+const _bloomPageTransitionsTheme = PageTransitionsTheme(
+  builders: {
+    TargetPlatform.android: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.iOS: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.macOS: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.windows: FadeUpwardsPageTransitionsBuilder(),
+    TargetPlatform.linux: FadeUpwardsPageTransitionsBuilder(),
+  },
+);
+
 ThemeData? _cachedLightTheme;
 ThemeData? _cachedDarkTheme;
 
@@ -230,6 +240,7 @@ ThemeData buildBloomTheme() {
   return _cachedLightTheme = ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
+    pageTransitionsTheme: _bloomPageTransitionsTheme,
     scaffoldBackgroundColor: BloomColors.surface,
     cardColor: BloomColors.surfaceContainerLowest,
     dividerColor: BloomColors.outlineVariant,
@@ -294,6 +305,7 @@ ThemeData buildBloomDarkTheme() {
   return _cachedDarkTheme = ThemeData(
     useMaterial3: true,
     colorScheme: colorScheme,
+    pageTransitionsTheme: _bloomPageTransitionsTheme,
     scaffoldBackgroundColor: BloomColors.darkSurface,
     cardColor: BloomColors.darkSurfaceCard,
     dividerColor: BloomColors.darkOutlineVariant,

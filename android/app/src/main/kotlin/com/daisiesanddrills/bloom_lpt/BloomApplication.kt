@@ -32,7 +32,7 @@ class BloomApplication : Application() {
             addAction(Intent.ACTION_USER_PRESENT)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            registerReceiver(screenWakeReceiver, filter, Context.RECEIVER_EXPORTED)
+            registerReceiver(screenWakeReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
         } else {
             @Suppress("DEPRECATION")
             registerReceiver(screenWakeReceiver, filter)

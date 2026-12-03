@@ -27,6 +27,15 @@
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
+            <!-- Supabase OAuth / Google Sign-In Deep Link Callback -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="io.supabase.bloomlpt"
+                    android:host="login-callback" />
+            </intent-filter>
         </activity>
         <!-- Native Android Daily Study Reminder Receiver (survives reboots & time changes) -->
         <receiver
@@ -60,7 +69,6 @@
             android:label="Bloom LPT Motivation">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
-                <action android:name="android.intent.action.USER_PRESENT" />
                 <action android:name="com.daisiesanddrills.bloom_lpt.ACTION_NEXT_MOTIVATION_QUOTE" />
             </intent-filter>
             <meta-data

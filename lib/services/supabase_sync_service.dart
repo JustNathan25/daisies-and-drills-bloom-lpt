@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/bloom_models.dart';
 import 'lpt_study_algorithm.dart';
@@ -182,7 +183,10 @@ class SupabaseSyncService {
     if (client == null) {
       throw StateError('Supabase is not initialized.');
     }
-    return client.auth.signInWithOAuth(OAuthProvider.google);
+    return client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: kIsWeb ? null : 'io.supabase.bloomlpt://login-callback/',
+    );
   }
 
   Future<void> signOut() async {

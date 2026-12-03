@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/connectivity_probe.dart';
 import '../services/device_performance_service.dart';
 import '../services/home_widget_bridge.dart';
 import '../services/lpt_study_algorithm.dart';
@@ -21,6 +23,7 @@ class BloomAppState extends ChangeNotifier {
         _now = nowProvider ?? DateTime.now;
 
   static const String _storageKey = 'bloom_lpt_user_state_v2';
+  static const String _cmsCacheKey = 'bloom_lpt_cms_cache_v1';
 
   final SupabaseSyncService _sync;
   final DateTime Function() _now;
@@ -33,6 +36,7 @@ class BloomAppState extends ChangeNotifier {
   bool _syncQueuedAfterCurrent = false;
   Future<void>? _activeSyncFuture;
   bool _hasPendingSync = false;
+  bool _isOffline = false;
   String? _lastSyncError;
 
   // Profile & PRC Track
@@ -85,11 +89,65 @@ class BloomAppState extends ChangeNotifier {
   int _qCacheRemoteVersion = -1;
   Timer? _saveDebounceTimer;
   bool _hasPendingLocalSave = false;
+  bool _isDisposed = false;
+  StreamSubscription<AuthState>? _authSub;
 
   @override
   void notifyListeners() {
+    if (_isDisposed) return;
     _cachedModules = null;
     super.notifyListeners();
+  }
+
+  void _ensureAuthListener() {
+    if (_authSub != null) return;
+    final stream = _sync.authStateChanges;
+    if (stream == null) return;
+    _authSub = stream.listen((authState) {
+      if (_isDisposed) return;
+      if (authState.event == AuthChangeEvent.signedIn) {
+        final uid = _sync.userId;
+        if (uid != null && uid != _accountUserId) {
+          _clearAccountLocalState();
+          _accountUserId = uid;
+        }
+        _isPreviewMode = false;
+        if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
+          _learnerName = _sync.userFullName!;
+        }
+        notifyListeners();
+        unawaited(syncWithCloud());
+      } else if (authState.event == AuthChangeEvent.signedOut) {
+        _isPreviewMode = false;
+        _accountUserId = null;
+        _clearAccountLocalState();
+        unawaited(_saveToStorage());
+        notifyListeners();
+      }
+    });
+  }
+
+  /// Lightweight reachability check for the Home Dashboard offline banner.
+  Future<bool> checkConnectivity({bool syncIfOnline = true}) async {
+    if (_isPreviewMode) return true;
+    final online = await hasInternetReachability();
+    if (_isDisposed) return online;
+    final wasOffline = _isOffline;
+    _isOffline = !online;
+    if (wasOffline != _isOffline) {
+      notifyListeners();
+    }
+    if (online && syncIfOnline && _sync.isSignedIn && hasPendingSync) {
+      unawaited(syncWithCloud());
+    }
+    return online;
+  }
+
+  @visibleForTesting
+  void setOfflineForTest(bool offline) {
+    if (_isOffline == offline) return;
+    _isOffline = offline;
+    notifyListeners();
   }
 
   /// Releases memoized runtime lists when the OS signals low RAM pressure.
@@ -125,6 +183,9 @@ class BloomAppState extends ChangeNotifier {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _authSub?.cancel();
+    _authSub = null;
     if (_saveDebounceTimer?.isActive ?? false) {
       _saveDebounceTimer?.cancel();
       unawaited(_saveToStorage());
@@ -155,6 +216,7 @@ class BloomAppState extends ChangeNotifier {
   bool get isPreviewMode => _isPreviewMode;
   bool get isSignedIn => _sync.isSignedIn;
   bool get isSyncing => _isSyncing;
+  bool get isOffline => _isOffline;
   bool get hasPendingSync => _hasPendingSync || _dirtyQuestionStateIds.isNotEmpty;
   bool get sm2CloudMigrated => _sm2CloudMigrated;
   Set<String> get dirtyQuestionStateIds =>
@@ -1082,10 +1144,30 @@ class BloomAppState extends ChangeNotifier {
           }
         }
       }
+      // Hydrate offline cache of any newly published remote CMS questions
+      final rawCms = prefs.getString(_cmsCacheKey);
+      if (rawCms != null && rawCms.isNotEmpty) {
+        try {
+          final list = jsonDecode(rawCms) as List<dynamic>;
+          final parsed = list
+              .whereType<Map>()
+              .map((m) => LptQuestion.fromCmsJson(Map<String, dynamic>.from(m)))
+              .toList();
+          if (parsed.isNotEmpty) {
+            _remoteCmsQuestions
+              ..clear()
+              ..addAll(parsed);
+            _remoteCmsVersion++;
+          }
+        } catch (_) {
+          // Ignore malformed CMS cache
+        }
+      }
     } catch (_) {
       // Fallback safely to zero-state
     } finally {
       _isLoaded = true;
+      _ensureAuthListener();
       reconcileStreakForToday();
       notifyListeners();
     }
@@ -1205,12 +1287,18 @@ class BloomAppState extends ChangeNotifier {
   }
 
   Future<void> signOut() async {
-    await _sync.signOut();
-    _isPreviewMode = false;
-    _accountUserId = null;
-    _clearAccountLocalState();
-    await _saveToStorage();
-    notifyListeners();
+    try {
+      await _sync.signOut();
+    } catch (_) {
+      // Allow clean local logout even when offline
+    } finally {
+      _isPreviewMode = false;
+      _accountUserId = null;
+      _syncQueuedAfterCurrent = false;
+      _clearAccountLocalState();
+      await _saveToStorage();
+      notifyListeners();
+    }
   }
 
   List<QuestionStateSyncPayload> _buildQuestionStatePayloads(
@@ -1266,6 +1354,10 @@ class BloomAppState extends ChangeNotifier {
 
       // Pull cloud state first so we never blindly overwrite newer cloud SM-2 data
       final snapshot = await _sync.pullCloudState();
+      // Abort if user signed out or switched accounts while pull was in flight
+      if (_isDisposed || !_sync.isSignedIn || _sync.userId != uid) {
+        return;
+      }
       final idsToUpload = <String>{..._dirtyQuestionStateIds};
 
       if (snapshot != null) {
@@ -1274,6 +1366,7 @@ class BloomAppState extends ChangeNotifier {
             ..clear()
             ..addAll(snapshot.cmsQuestions);
           _remoteCmsVersion++;
+          unawaited(_saveCmsCacheToStorage(snapshot.cmsQuestions));
         }
 
         if (snapshot.hasAnyData) {
@@ -1489,21 +1582,36 @@ class BloomAppState extends ChangeNotifier {
         }
       }
 
-      _dirtyQuestionStateIds.clear();
+      // Abort commit if user signed out while upload was in flight
+      if (_isDisposed || !_sync.isSignedIn || _sync.userId != uid) {
+        return;
+      }
+      _dirtyQuestionStateIds.removeAll(idsToUpload);
       _sm2CloudMigrated = true;
-      _hasPendingSync = false;
+      _hasPendingSync = _dirtyQuestionStateIds.isNotEmpty;
+      _isOffline = false;
       await _saveToStorage();
     } catch (e) {
       _hasPendingSync = true;
       _lastSyncError = e.toString();
+      final lower = _lastSyncError!.toLowerCase();
+      if (lower.contains('socket') ||
+          lower.contains('host lookup') ||
+          lower.contains('network') ||
+          lower.contains('timed out') ||
+          lower.contains('timeout') ||
+          lower.contains('clientexception')) {
+        _isOffline = true;
+      }
       await _saveToStorage();
     } finally {
       _isSyncing = false;
       notifyListeners();
-      if (_syncQueuedAfterCurrent) {
+      if (_syncQueuedAfterCurrent && _sync.isSignedIn && !_isDisposed) {
         _syncQueuedAfterCurrent = false;
         await _runSyncWithCloud();
       } else {
+        _syncQueuedAfterCurrent = false;
         _activeSyncFuture = null;
       }
     }
@@ -1557,6 +1665,32 @@ class BloomAppState extends ChangeNotifier {
     final payloads = _buildQuestionStatePayloads(allQuestionStateIds);
     if (payloads.isNotEmpty) {
       await _sync.upsertQuestionStatesBatch(payloads);
+    }
+  }
+
+  Future<void> _saveCmsCacheToStorage(List<LptQuestion> questions) async {
+    try {
+      // Only persist remote questions not already identical to bundled IDs
+      // (or newly added/updated CMS questions) to keep disk usage minimal.
+      final bundledIds = {for (final q in LptContentBank.questions) q.id};
+      final extraOrUpdated = questions
+          .where(
+            (q) =>
+                q.reviewStatus == QuestionReviewStatus.published &&
+                !bundledIds.contains(q.id),
+          )
+          .toList();
+      final prefs = await SharedPreferences.getInstance();
+      if (extraOrUpdated.isEmpty) {
+        await prefs.remove(_cmsCacheKey);
+      } else {
+        await prefs.setString(
+          _cmsCacheKey,
+          jsonEncode(extraOrUpdated.map((q) => q.toCmsJson()).toList()),
+        );
+      }
+    } catch (_) {
+      // Ignore cache write errors in non-persistent environments
     }
   }
 
@@ -1783,9 +1917,12 @@ class BloomAppState extends ChangeNotifier {
             )
             .catchError((_) {
           _hasPendingSync = true;
+          _scheduleSaveToStorage();
           notifyListeners();
         }),
       );
+    } else if (!_isPreviewMode) {
+      _hasPendingSync = true;
     }
   }
 
@@ -1808,9 +1945,12 @@ class BloomAppState extends ChangeNotifier {
             )
             .catchError((_) {
           _hasPendingSync = true;
+          _scheduleSaveToStorage();
           notifyListeners();
         }),
       );
+    } else if (!_isPreviewMode) {
+      _hasPendingSync = true;
     }
   }
 

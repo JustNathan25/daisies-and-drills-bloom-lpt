@@ -178,6 +178,28 @@ class LptQuestion {
       rationale: json['rationale'] as String? ?? '',
     );
   }
+
+  Map<String, dynamic> toCmsJson() => {
+        'id': id,
+        'subject_name': subject.name,
+        'sub_category': subCategory,
+        'major_tag': majorTag,
+        'topic': topic,
+        'bloom_level': bloomLevel.name,
+        'difficulty': difficulty.name,
+        'tos_competency': tosCompetencyOverride,
+        'source_author': source,
+        'review_status': switch (reviewStatus) {
+          QuestionReviewStatus.draft => 'draft',
+          QuestionReviewStatus.inReview => 'in_review',
+          QuestionReviewStatus.archived => 'archived',
+          QuestionReviewStatus.published => 'published',
+        },
+        'prompt': prompt,
+        'choices': choices,
+        'correct_index': correctIndex,
+        'rationale': rationale,
+      };
 }
 
 class StudyModule {

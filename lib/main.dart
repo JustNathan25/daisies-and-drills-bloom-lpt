@@ -1,3 +1,5 @@
+import 'dart:ui';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'config/supabase_config.dart';
 import 'models/bloom_models.dart';
@@ -19,14 +21,31 @@ import 'widgets/bloom_components.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Global live error & warning tracker for terminal / Android logcat
+  FlutterError.onError = (FlutterErrorDetails details) {
+    FlutterError.presentError(details);
+    debugPrint('[BLOOM_ERROR][FLUTTER] ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+    debugPrint('[BLOOM_ERROR][ASYNC] $error\n$stack');
+    return true;
+  };
+
   await DevicePerformanceService.initialize();
+  final perf = DevicePerformanceService.profile;
+  debugPrint(
+    '[BLOOM_PERF] tier=${perf.tier.name} ram=${perf.totalRamMb}MB '
+    'lowRam=${perf.isLowRamDevice} cores=${perf.cpuCores} '
+    'imgCache=${perf.imageCacheMaxBytes >> 20}MB',
+  );
   try {
     await SupabaseSyncService.initialize(
       url: SupabaseConfig.url,
       publishableKey: SupabaseConfig.publishableKey,
     );
-  } catch (_) {
-    // Allow offline mode even if cloud initialization fails
+  } catch (e) {
+    debugPrint('[BLOOM_WARN][SUPABASE] Offline startup fallback: $e');
   }
   runApp(const BloomLptApp());
 }
@@ -56,14 +75,21 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _appState.loadFromStorage().then((_) async {
+      if (!mounted) return;
       await _appState.syncPendingWidgetAnswer();
+      if (!mounted) return;
       await _appState.syncHomeWidget();
+      if (!mounted) return;
       if (_appState.studyRemindersEnabled) {
         await HomeWidgetBridge.scheduleDailyReminder(
           enabled: true,
           hour: _appState.studyReminderHour,
           minute: _appState.studyReminderMinute,
         );
+      }
+      if (!mounted) return;
+      if (!widget.bypassAuthForTest) {
+        _appState.checkConnectivity(syncIfOnline: false);
       }
     });
   }
@@ -73,9 +99,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _appState.reconcileStreakForToday();
       _appState.syncPendingWidgetAnswer();
-      if (_appState.isSignedIn && _appState.hasPendingSync) {
-        _appState.syncWithCloud();
-      }
+      _appState.checkConnectivity();
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
       _appState.flushPendingSave();
@@ -103,10 +127,12 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
         final Widget home;
         if (_showingSplash) {
           home = IntroSplashScreen(
+            key: const ValueKey('root_splash'),
             onContinue: () => setState(() => _showingSplash = false),
           );
         } else if (!_appState.isLoaded) {
           home = const Scaffold(
+            key: ValueKey('root_loading'),
             body: Center(
               child: CircularProgressIndicator(color: BloomColors.primary),
             ),
@@ -115,17 +141,20 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
             !_appState.isPreviewMode &&
             !widget.bypassAuthForTest) {
           home = AuthScreen(
+            key: const ValueKey('root_auth'),
             appState: _appState,
             onAuthenticated: () => setState(() {}),
           );
         } else if (!_appState.onboardingCompleted &&
             !widget.skipOnboardingForTest) {
           home = OnboardingScreen(
+            key: const ValueKey('root_onboarding'),
             appState: _appState,
             onCompleted: () => setState(() {}),
           );
         } else {
           home = BloomMainShell(
+            key: const ValueKey('root_shell'),
             appState: _appState,
           );
         }
@@ -146,7 +175,14 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
               child: child ?? const SizedBox.shrink(),
             );
           },
-          home: home,
+          home: AnimatedSwitcher(
+            duration: _appState.reducedMotion
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: home,
+          ),
         );
       },
     );

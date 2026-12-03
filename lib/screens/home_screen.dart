@@ -131,6 +131,75 @@ class HomeDashboardScreen extends StatelessWidget {
               onOpenProfile: onOpenProfile,
             ),
 
+            // Slim Messenger-style Offline Mode indicator (Home Dashboard only)
+            AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 200),
+              curve: Curves.easeOutCubic,
+              child: (appState.isOffline && !appState.isPreviewMode)
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: BloomSpacing.sm),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerHigh,
+                          borderRadius:
+                              BorderRadius.circular(BloomRadius.md),
+                          border: Border.all(
+                            color: cs.outlineVariant.withValues(alpha: 0.7),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.cloud_off_rounded,
+                              size: 15,
+                              color: cs.onSurfaceVariant,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                appState.tr(
+                                  'Offline mode • Progress saves locally',
+                                  'Offline mode • Naka-save sa device ang progreso',
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: BloomTypography.labelSm(
+                                  color: cs.onSurfaceVariant,
+                                ).copyWith(fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                            const SizedBox(width: 8),
+                            InkWell(
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.full),
+                              onTap: () => appState.checkConnectivity(),
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                child: Text(
+                                  appState.tr('Retry', 'Subukan'),
+                                  style: BloomTypography.labelSm(
+                                    color: cs.secondary,
+                                  ).copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+
             if (appState.isPreviewMode) ...[
               const SizedBox(height: BloomSpacing.md),
               BloomCard(

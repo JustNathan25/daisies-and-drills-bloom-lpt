@@ -15,6 +15,7 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.daisiesanddrills.bloom_lpt/home_widget"
         private const val NOTIF_PERMISSION_REQ = 7101
+        private const val NOTIF_REMINDER_REQ = 7102
     }
 
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -32,8 +33,22 @@ class MainActivity : FlutterActivity() {
                                 Context.MODE_PRIVATE
                             )
                             val editor = prefs.edit()
-                            (args["questionId"] as? String)?.let {
-                                editor.putString(BloomDailyQuizWidgetProvider.KEY_QUESTION_ID, it)
+                            val prevQuestionId = prefs.getString(
+                                BloomDailyQuizWidgetProvider.KEY_QUESTION_ID,
+                                null
+                            )
+                            val incomingQuestionId = args["questionId"] as? String
+                            if (incomingQuestionId != null) {
+                                editor.putString(
+                                    BloomDailyQuizWidgetProvider.KEY_QUESTION_ID,
+                                    incomingQuestionId
+                                )
+                                if (incomingQuestionId != prevQuestionId) {
+                                    editor.putInt(
+                                        BloomDailyQuizWidgetProvider.KEY_SELECTED_INDEX,
+                                        -1
+                                    )
+                                }
                             }
                             (args["questionText"] as? String)?.let {
                                 editor.putString(BloomDailyQuizWidgetProvider.KEY_QUESTION_TEXT, it)
@@ -170,7 +185,7 @@ class MainActivity : FlutterActivity() {
                             ) {
                                 requestPermissions(
                                     arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                    NOTIF_PERMISSION_REQ
+                                    NOTIF_REMINDER_REQ
                                 )
                             }
                             BloomReminderReceiver.scheduleDaily(this, hour, minute)

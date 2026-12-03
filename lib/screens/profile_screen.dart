@@ -202,7 +202,14 @@ class ProfileScreen extends StatelessWidget {
                           borderColor: selected
                               ? BloomColors.primary
                               : cs.outlineVariant,
-                          onTap: () => setModalState(() => level = l),
+                          onTap: () => setModalState(() {
+                            level = l;
+                            if (l == LptLevel.secondary &&
+                                !LptContentBank.secondaryMajors
+                                    .contains(major)) {
+                              major = LptContentBank.secondaryMajors.first;
+                            }
+                          }),
                           child: Row(
                             children: [
                               Icon(
@@ -239,7 +246,10 @@ class ProfileScreen extends StatelessWidget {
                     if (level == LptLevel.secondary) ...[
                       const SizedBox(height: BloomSpacing.sm),
                       DropdownButtonFormField<String>(
-                        initialValue: major,
+                        initialValue:
+                            LptContentBank.secondaryMajors.contains(major)
+                                ? major
+                                : LptContentBank.secondaryMajors.first,
                         decoration: const InputDecoration(
                           labelText: 'Area of Specialization (Major)',
                         ),
@@ -256,15 +266,23 @@ class ProfileScreen extends StatelessWidget {
                     const SizedBox(height: BloomSpacing.md),
                     BloomCard(
                       onTap: () async {
+                        final now = DateTime.now();
+                        final firstDate = DateTime(now.year, now.month, now.day);
+                        final lastDate = firstDate.add(const Duration(days: 730));
+                        final candidate =
+                            examDate ?? firstDate.add(const Duration(days: 60));
+                        final safeInitial = candidate.isBefore(firstDate)
+                            ? firstDate
+                            : (candidate.isAfter(lastDate)
+                                ? lastDate
+                                : candidate);
                         final picked = await showDatePicker(
                           context: modalContext,
-                          initialDate: examDate ??
-                              DateTime.now().add(const Duration(days: 60)),
-                          firstDate: DateTime.now(),
-                          lastDate:
-                              DateTime.now().add(const Duration(days: 730)),
+                          initialDate: safeInitial,
+                          firstDate: firstDate,
+                          lastDate: lastDate,
                         );
-                        if (picked != null) {
+                        if (picked != null && modalContext.mounted) {
                           setModalState(() => examDate = picked);
                         }
                       },
@@ -533,10 +551,10 @@ class ProfileScreen extends StatelessWidget {
       ),
     );
     if (confirmed == true) {
-      if (context.mounted) {
-        Navigator.of(context).pop();
-      }
       await appState.signOut();
+      if (context.mounted) {
+        Navigator.of(context).popUntil((route) => route.isFirst);
+      }
     }
   }
 

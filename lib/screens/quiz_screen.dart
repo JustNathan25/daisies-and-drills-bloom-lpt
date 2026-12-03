@@ -58,7 +58,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   void initState() {
     super.initState();
     final draft = widget.initialDraft;
-    _currentIndex = draft != null
+    _currentIndex = (draft != null && widget.questions.isNotEmpty)
         ? draft.currentIndex.clamp(0, widget.questions.length - 1)
         : 0;
     _selectedAnswers = draft != null
@@ -75,7 +75,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
     _remainingSecondsNotifier = ValueNotifier<int>(initialSeconds);
 
     _stopwatch.start();
-    if (_isTimed) {
+    if (_isTimed && widget.questions.isNotEmpty) {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (!mounted || _hasSubmitted) return;
         final current = _remainingSecondsNotifier.value;
@@ -231,7 +231,11 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
     );
 
     if (!mounted) return;
-    Navigator.of(context).pushReplacement(
+    final navigator = Navigator.of(context);
+    if (autoSubmitted && ModalRoute.of(context)?.isCurrent == false) {
+      navigator.popUntil((route) => route == ModalRoute.of(context));
+    }
+    navigator.pushReplacement(
       MaterialPageRoute<void>(
         builder: (_) => QuizResultScreen(
           appState: widget.appState,
@@ -367,6 +371,35 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    if (widget.questions.isEmpty) {
+      return Scaffold(
+        backgroundColor: cs.surface,
+        appBar: AppBar(title: Text(widget.title)),
+        body: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(BloomSpacing.xl),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.quiz_outlined, size: 44, color: cs.outline),
+                const SizedBox(height: BloomSpacing.md),
+                Text(
+                  'No practice items available for this filter yet.',
+                  textAlign: TextAlign.center,
+                  style: BloomTypography.titleMd(color: cs.onSurface),
+                ),
+                const SizedBox(height: BloomSpacing.lg),
+                BloomPrimaryButton(
+                  label: 'Go Back',
+                  onPressed: () => Navigator.of(context).maybePop(),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
     final question = widget.questions[_currentIndex];
     final selected = _selectedAnswers[question.id];
     final isChecked = _checkedQuestionIds.contains(question.id);
@@ -375,7 +408,14 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
     final bookmarked = widget.appState.isBookmarked(question.id);
     const optionLetters = ['A', 'B', 'C', 'D'];
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleExit();
+        }
+      },
+      child: Scaffold(
       backgroundColor: cs.surface,
       body: SafeArea(
         child: Padding(
@@ -568,10 +608,17 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
               BloomProgressBar(value: progress, height: 8),
               const SizedBox(height: BloomSpacing.lg),
 
-              // Prompt + choices + rationale
+              // Prompt + choices + rationale (subtle 180ms fade between questions)
               Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
+                child: AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context)
+                      ? Duration.zero
+                      : const Duration(milliseconds: 180),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: SingleChildScrollView(
+                    key: ValueKey(question.id),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       BloomCard(
@@ -628,7 +675,11 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                           child: InkWell(
                             borderRadius: BorderRadius.circular(BloomRadius.md),
                             onTap: () => _selectOption(question, i),
-                            child: Container(
+                            child: AnimatedContainer(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 150),
+                              curve: Curves.easeOut,
                               padding: const EdgeInsets.all(BloomSpacing.md),
                               decoration: BoxDecoration(
                                 color: bgColor,
@@ -641,7 +692,12 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                               ),
                               child: Row(
                                 children: [
-                                  Container(
+                                  AnimatedContainer(
+                                    duration:
+                                        MediaQuery.disableAnimationsOf(context)
+                                            ? Duration.zero
+                                            : const Duration(milliseconds: 150),
+                                    curve: Curves.easeOut,
                                     width: 32,
                                     height: 32,
                                     decoration: BoxDecoration(
@@ -734,6 +790,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
                     ],
                   ),
                 ),
+                ),
               ),
 
               const SizedBox(height: BloomSpacing.md),
@@ -774,6 +831,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen> {
           ),
         ),
       ),
+    ),
     );
   }
 }
