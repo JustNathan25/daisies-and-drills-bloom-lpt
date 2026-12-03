@@ -177,17 +177,28 @@ class SupabaseSyncService {
     await client.auth.signOut();
   }
 
-  Future<List<LptQuestion>> fetchPublishedCmsQuestions() async {
+  Future<List<LptQuestion>> fetchPublishedCmsQuestions({
+    LptLevel? level,
+    String? major,
+  }) async {
     final client = _client;
     if (client == null || !isSignedIn) return const [];
     try {
-      final rows = await client
+      var query = client
           .from('lpt_questions')
           .select()
           .eq('review_status', 'published');
+      // Avoid downloading unrelated Secondary specializations
+      if (level == LptLevel.elementary) {
+        query = query.isFilter('major_tag', null);
+      } else if (major != null && major.isNotEmpty) {
+        final escaped = major.replaceAll('"', '\\"');
+        query = query.or('major_tag.is.null,major_tag.eq."$escaped"');
+      }
+      final rows = await query;
       return rows
           .map((r) => LptQuestion.fromCmsJson(Map<String, dynamic>.from(r)))
-          .toList();
+          .toList(growable: false);
     } catch (_) {
       return const [];
     }
@@ -226,12 +237,22 @@ class SupabaseSyncService {
         .select()
         .eq('user_id', user.id);
 
-    final cmsQuestions = await fetchPublishedCmsQuestions();
+    final profile = profileRows.isNotEmpty
+        ? Map<String, dynamic>.from(profileRows.first)
+        : null;
+    final profileLevel = LptLevel.values.firstWhere(
+      (l) => l.name == (profile?['lpt_level'] as String?),
+      orElse: () => LptLevel.secondary,
+    );
+    final profileMajor = profile?['major'] as String?;
+
+    final cmsQuestions = await fetchPublishedCmsQuestions(
+      level: profileLevel,
+      major: profileMajor,
+    );
 
     return CloudUserSnapshot(
-      profile: profileRows.isNotEmpty
-          ? Map<String, dynamic>.from(profileRows.first)
-          : null,
+      profile: profile,
       sessions: sessionRows.map((e) => Map<String, dynamic>.from(e)).toList(),
       questionStates:
           questionRows.map((e) => Map<String, dynamic>.from(e)).toList(),

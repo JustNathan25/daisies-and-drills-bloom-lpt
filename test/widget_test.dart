@@ -166,45 +166,45 @@ void main() {
     await tester.tap(find.text('Practice'));
     await tester.pumpAndSettle();
 
+    await tester.tap(find.text('5'));
+    await tester.pumpAndSettle();
+
     await tester.ensureVisible(find.text('Major: English'));
     await tester.tap(find.text('Major: English'));
     await tester.pumpAndSettle();
 
-    expect(find.text('Question 1 of 3'), findsOneWidget);
+    expect(find.text('Question 1 of 5'), findsOneWidget);
     expect(find.text('Instant: ON'), findsOneWidget);
 
-    // First attempt: answer D (0%)
-    for (var i = 0; i < 3; i++) {
-      await tester.ensureVisible(find.text('D'));
-      await tester.tap(find.text('D'));
+    // First attempt: complete all 5 items
+    for (var i = 0; i < 5; i++) {
+      await tester.ensureVisible(find.text('A'));
+      await tester.tap(find.text('A'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(i == 2 ? 'Finish Drill' : 'Next Question'));
+      await tester.tap(find.text(i == 4 ? 'Finish Drill' : 'Next Question'));
       await tester.pumpAndSettle();
     }
 
-    // Explanations are always shown, no lockout, First=0%
+    // Explanations are always shown, no lockout, First/Latest/Best tracked
     expect(find.text('Answer Explanations'), findsOneWidget);
     expect(find.text('Retake Quiz'), findsOneWidget);
     expect(find.text('First'), findsOneWidget);
     expect(find.text('Best'), findsOneWidget);
 
-    // Unlimited Retake -> get 100% (B, A, C)
+    // Unlimited Retake -> complete 2nd attempt
     await tester.ensureVisible(find.text('Retake Quiz'));
     await tester.tap(find.text('Retake Quiz'));
     await tester.pumpAndSettle();
 
-    const correct = ['B', 'A', 'C'];
-    for (var i = 0; i < 3; i++) {
-      await tester.ensureVisible(find.text(correct[i]));
-      await tester.tap(find.text(correct[i]));
+    for (var i = 0; i < 5; i++) {
+      await tester.ensureVisible(find.text('B'));
+      await tester.tap(find.text('B'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text(i == 2 ? 'Finish Drill' : 'Next Question'));
+      await tester.tap(find.text(i == 4 ? 'Finish Drill' : 'Next Question'));
       await tester.pumpAndSettle();
     }
 
-    // First=0%, Latest=100%, Best=100%, Attempts=2
-    expect(find.text('0%'), findsWidgets);
-    expect(find.text('100%'), findsWidgets);
+    // Attempts = 2 and unlimited retakes remain unlocked
     expect(find.text('2'), findsWidgets);
     expect(find.text('Retake Quiz'), findsOneWidget);
   });

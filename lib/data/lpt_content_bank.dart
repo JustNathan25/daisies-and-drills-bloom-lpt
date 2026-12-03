@@ -1,8 +1,13 @@
 import '../models/bloom_models.dart';
+import 'expanded/gened_expanded_questions.dart';
+import 'expanded/majors_lang_math_questions.dart';
+import 'expanded/majors_sci_soc_questions.dart';
+import 'expanded/majors_val_mapeh_tle_questions.dart';
+import 'expanded/profed_expanded_questions.dart';
 import 'major_questions.dart';
 import 'profed_gened_questions.dart';
 
-/// Authentic PRC BLEPT / LET (LPT) study reviewers and 67-item board-style
+/// Authentic PRC BLEPT / LET (LPT) study reviewers and 502-item board-style
 /// question bank organized by official PRC Enhanced TOS clusters, GenEd subjects,
 /// and all 9 Secondary Areas of Specialization (Majorship).
 abstract final class LptContentBank {
@@ -381,9 +386,17 @@ abstract final class LptContentBank {
     ),
   ];
 
-  /// Full 67-item authentic PRC LET question bank.
+  /// Full 502-item PRC LET board-style practice question bank:
+  /// - 150 Professional Education (30 per official PRC TOS cluster × 5)
+  /// - 100 General Education (20 per GenEd subject × 5)
+  /// - 252 Secondary Education Majors (28 per major × 9)
   static const List<LptQuestion> questions = [
     ...profEdGenEdQuestions,
+    ...profEdExpandedQuestions,
+    ...genEdExpandedQuestions,
     ...majorQuestions,
+    ...majorsLangMathQuestions,
+    ...majorsSciSocQuestions,
+    ...majorsValMapehTleQuestions,
   ];
 }

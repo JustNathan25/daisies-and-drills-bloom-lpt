@@ -54,39 +54,70 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
     );
   }
 
-  /// Builds a true PRC-weighted Mock Examination pool enforcing exact
-  /// Elementary (40% GenEd / 60% ProfEd) or Secondary (20% GenEd / 40% ProfEd /
-  /// 40% Specialization) proportions up to the largest balanced total supported
-  /// by the available question bank.
-  List<LptQuestion> _buildMockExamPool() {
-    final appState = widget.appState;
+  /// Computes the exact PRC-weighted Mock Examination breakdown supported by
+  /// the available question bank (capped at a standard 150-item PRC session).
+  ({int totalItems, Map<LptSubject, int> breakdown, bool isFullLength})
+      _mockExamSpec(BloomAppState appState) {
     final subjects = appState.activeSubjects;
-    final rng = Random();
-
-    final bySubject = <LptSubject, List<LptQuestion>>{};
     double maxBalancedTotal = double.infinity;
 
     for (final subject in subjects) {
-      final qs = List<LptQuestion>.from(appState.questionsForSubject(subject))
-        ..shuffle(rng);
-      bySubject[subject] = qs;
+      final count = appState.questionsForSubject(subject).length;
       final weight = appState.level.weightFor(subject);
       if (weight > 0) {
-        final possible = qs.length / weight;
+        final possible = count / weight;
         if (possible < maxBalancedTotal) {
           maxBalancedTotal = possible;
         }
       }
     }
 
-    final total = maxBalancedTotal.isFinite ? maxBalancedTotal.floor() : 0;
-    final pool = <LptQuestion>[];
+    final balancedCap = maxBalancedTotal.isFinite
+        ? maxBalancedTotal.floor().clamp(0, 150)
+        : 0;
+
+    final breakdown = <LptSubject, int>{};
+    var total = 0;
     for (final subject in subjects) {
-      final qs = bySubject[subject] ?? const <LptQuestion>[];
-      final target = total > 0
-          ? (total * appState.level.weightFor(subject)).round().clamp(1, qs.length)
-          : qs.length;
-      pool.addAll(qs.take(target));
+      final available = appState.questionsForSubject(subject).length;
+      if (available == 0) continue;
+      final target = balancedCap > 0
+          ? (balancedCap * appState.level.weightFor(subject))
+              .round()
+              .clamp(1, available)
+          : available;
+      breakdown[subject] = target;
+      total += target;
+    }
+
+    return (
+      totalItems: total,
+      breakdown: breakdown,
+      isFullLength: total >= 150,
+    );
+  }
+
+  /// Builds a deduplicated PRC-weighted Mock Examination pool enforcing exact
+  /// Elementary (40% GenEd / 60% ProfEd) or Secondary (20% GenEd / 40% ProfEd /
+  /// 40% Specialization) proportions.
+  List<LptQuestion> _buildMockExamPool() {
+    final appState = widget.appState;
+    final spec = _mockExamSpec(appState);
+    final rng = Random();
+    final pool = <LptQuestion>[];
+    final seenIds = <String>{};
+
+    for (final entry in spec.breakdown.entries) {
+      final qs = List<LptQuestion>.from(appState.questionsForSubject(entry.key))
+        ..shuffle(rng);
+      var added = 0;
+      for (final q in qs) {
+        if (added >= entry.value) break;
+        if (seenIds.add(q.id)) {
+          pool.add(q);
+          added++;
+        }
+      }
     }
     return pool;
   }
@@ -96,6 +127,10 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
     final cs = Theme.of(context).colorScheme;
     final appState = widget.appState;
     final durationSecs = _selectedMode.isTimed ? _timedMinutes * 60 : null;
+    final mockSpec = _mockExamSpec(appState);
+    final mockBreakdownText = mockSpec.breakdown.entries
+        .map((e) => '${e.value} ${e.key.shortLabel}')
+        .join(' • ');
 
     return SafeArea(
       bottom: false,
@@ -193,7 +228,7 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(
                         children: [
-                          for (final count in [5, 10, 15, 0])
+                          for (final count in [5, 10, 15, 30, 0])
                             Padding(
                               padding: const EdgeInsets.only(right: 8),
                               child: _SmallChip(
@@ -267,7 +302,7 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                         ? 'Untimed with immediate answer explanations. Ideal for learning.'
                         : (_selectedMode == QuizMode.timedDrill
                             ? 'Clear countdown timer with answers reviewed after submission.'
-                            : 'PRC-aligned ${appState.level.weightSummary} simulation with navigator and full review after finishing.'),
+                            : '${mockSpec.totalItems}-item PRC-weighted (${appState.level.weightSummary}) simulation ($mockBreakdownText)${mockSpec.isFullLength ? '' : ' — scaled to current available bank'}.'),
                     style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: BloomSpacing.lg),
@@ -276,13 +311,17 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                         ? 'Start Mock Examination'
                         : 'Start ${_selectedMode.label}',
                     icon: Icons.play_arrow,
-                    onPressed: () {
+                    onPressed: _selectedMode == QuizMode.mockExam &&
+                            mockSpec.totalItems == 0
+                        ? null
+                        : () {
                       if (_selectedMode == QuizMode.mockExam) {
                         final mockPool = _buildMockExamPool();
+                        if (mockPool.isEmpty) return;
                         widget.onStartQuiz(
                           quizKey: 'mock_${appState.level.name}_${appState.major}',
                           title: 'Mock Examination',
-                          subtitle: appState.level.label,
+                          subtitle: '${appState.level.label} • ${mockPool.length} items',
                           questions: mockPool,
                           mode: QuizMode.mockExam,
                           customDurationSeconds: durationSecs,
