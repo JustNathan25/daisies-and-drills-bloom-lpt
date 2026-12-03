@@ -40,7 +40,6 @@ abstract final class BloomColors {
 
   // Semantic Status
   static const Color success = Color(0xFF2B5000);
-  static const Color onSuccess = Color(0xFFFFFFFF);
   static const Color successContainer = Color(0xFFD1FFA2);
   static const Color onSuccessContainer = Color(0xFF0E2000);
 
@@ -69,12 +68,6 @@ abstract final class BloomRadius {
   static const double lg = 16;
   static const double xl = 20;
   static const double full = 9999;
-}
-
-abstract final class BloomMotion {
-  static const Duration stateChange = Duration(milliseconds: 120);
-  static const Duration surfaceEnter = Duration(milliseconds: 250);
-  static const Curve surfaceCurve = Cubic(0.2, 0.0, 0.0, 1.0);
 }
 
 abstract final class BloomTypography {

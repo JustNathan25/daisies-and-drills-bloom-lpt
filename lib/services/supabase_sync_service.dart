@@ -76,8 +76,6 @@ class CloudUserSnapshot {
 class SupabaseSyncService {
   static bool _initialized = false;
 
-  static bool get isInitialized => _initialized;
-
   static Future<void> initialize({
     required String url,
     required String publishableKey,

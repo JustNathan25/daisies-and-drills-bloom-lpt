@@ -74,13 +74,10 @@ enum QuestionDifficulty {
 }
 
 enum QuestionReviewStatus {
-  draft('Draft'),
-  inReview('In Review'),
-  published('Published'),
-  archived('Archived');
-
-  const QuestionReviewStatus(this.label);
-  final String label;
+  draft,
+  inReview,
+  published,
+  archived,
 }
 
 enum QuizMode {
@@ -214,7 +211,6 @@ class StudyModule {
     required this.readMinutes,
     required this.iconName,
     required this.keyPoints,
-    this.examples = const [],
     this.majorTag,
     this.progress = 0.0,
     this.isSaved = false,
@@ -230,7 +226,6 @@ class StudyModule {
   final int readMinutes;
   final String iconName;
   final List<String> keyPoints;
-  final List<String> examples;
   final String? majorTag;
   final double progress; // 0.0 to 1.0
   final bool isSaved;
@@ -259,7 +254,6 @@ class StudyModule {
       readMinutes: readMinutes,
       iconName: iconName,
       keyPoints: keyPoints,
-      examples: examples,
       majorTag: majorTag,
       progress: progress ?? this.progress,
       isSaved: isSaved ?? this.isSaved,
@@ -398,7 +392,6 @@ class StudyRecommendation {
     required this.estimatedMinutes,
     this.moduleId,
     this.subject,
-    this.subCategory,
   });
 
   final RecommendationType type;
@@ -408,7 +401,6 @@ class StudyRecommendation {
   final int estimatedMinutes;
   final String? moduleId;
   final LptSubject? subject;
-  final String? subCategory;
 }
 
 class QuizSessionRecord {
@@ -531,7 +523,6 @@ class QuizAttemptResult {
   final LptSubject? subject;
   final QuizAttemptStats? attemptStats;
 
-  bool get isTimedExam => mode.isTimed;
   int get totalItems => questions.length;
 
   int get correctCount {

@@ -171,11 +171,8 @@ class BloomAppState extends ChangeNotifier {
 
   /// Immediately persists any debounced write (called on app pause/background).
   Future<void> flushPendingSave() async {
-    if (_saveDebounceTimer?.isActive ?? false) {
+    if ((_saveDebounceTimer?.isActive ?? false) || _hasPendingLocalSave) {
       _saveDebounceTimer?.cancel();
-      _hasPendingLocalSave = false;
-      await _saveToStorage();
-    } else if (_hasPendingLocalSave) {
       _hasPendingLocalSave = false;
       await _saveToStorage();
     }
@@ -238,18 +235,19 @@ class BloomAppState extends ChangeNotifier {
   bool get widgetDarkTheme => _widgetDarkTheme;
   int get widgetRefreshHours => _widgetRefreshHours;
 
+  LptSubject? get _widgetSubject {
+    if (_widgetSubjectFilter == 'genEd') return LptSubject.genEd;
+    if (_widgetSubjectFilter == 'profEd') return LptSubject.profEd;
+    if (_widgetSubjectFilter == 'specialization' &&
+        _level == LptLevel.secondary) {
+      return LptSubject.specialization;
+    }
+    return null;
+  }
+
   /// Active LPT question currently displayed on the phone's Home Screen Widget.
   LptQuestion get currentWidgetQuestion {
-    LptSubject? subj;
-    if (_widgetSubjectFilter == 'genEd') {
-      subj = LptSubject.genEd;
-    } else if (_widgetSubjectFilter == 'profEd') {
-      subj = LptSubject.profEd;
-    } else if (_widgetSubjectFilter == 'specialization' &&
-        _level == LptLevel.secondary) {
-      subj = LptSubject.specialization;
-    }
-    final adaptive = buildAdaptiveDrill(subject: subj, count: 12);
+    final adaptive = buildAdaptiveDrill(subject: _widgetSubject, count: 12);
     final pool = adaptive.isNotEmpty ? adaptive : LptContentBank.questions;
     return pool[_widgetQuestionOffset % pool.length];
   }
@@ -289,7 +287,6 @@ class BloomAppState extends ChangeNotifier {
   int get bestStreakDays => _bestStreakDays;
   int get drillsCompleted => _drillsCompleted;
   int get dailyQuestionGoal => _dailyQuestionGoal;
-  int get weeklyDrillGoal => _dailyQuestionGoal * 7;
   String get educationCourse => _educationCourse;
   String get priorityFocus => _priorityFocus;
   String get studyStyle => _studyStyle;
@@ -684,7 +681,6 @@ class BloomAppState extends ChangeNotifier {
         estimatedMinutes: unfinished.readMinutes,
         moduleId: unfinished.id,
         subject: unfinished.subject,
-        subCategory: unfinished.subCategory,
       );
     }
 
@@ -707,7 +703,6 @@ class BloomAppState extends ChangeNotifier {
         estimatedMinutes: targetModule.readMinutes,
         moduleId: targetModule.id,
         subject: targetModule.subject,
-        subCategory: targetModule.subCategory,
       );
     }
 
@@ -882,19 +877,15 @@ class BloomAppState extends ChangeNotifier {
   }
 
   Future<void> syncHomeWidget({bool resetAnswer = false}) async {
-    LptSubject? subj;
-    if (_widgetSubjectFilter == 'genEd') {
-      subj = LptSubject.genEd;
-    } else if (_widgetSubjectFilter == 'profEd') {
-      subj = LptSubject.profEd;
-    } else if (_widgetSubjectFilter == 'specialization' &&
-        _level == LptLevel.secondary) {
-      subj = LptSubject.specialization;
-    }
-    final rotationPool = buildAdaptiveDrill(subject: subj, count: 12);
+    final adaptive = buildAdaptiveDrill(subject: _widgetSubject, count: 12);
+    final rotationPool = adaptive.isNotEmpty
+        ? adaptive
+        : LptContentBank.questions.take(12).toList();
+    final activeQuestion =
+        rotationPool[_widgetQuestionOffset % rotationPool.length];
     await HomeWidgetBridge.updateWidget(
-      question: currentWidgetQuestion,
-      rotationPool: rotationPool.isNotEmpty ? rotationPool : LptContentBank.questions.take(12).toList(),
+      question: activeQuestion,
+      rotationPool: rotationPool,
       refreshHours: _widgetRefreshHours,
       streakDays: _streakDays,
       showStreak: _widgetShowStreak,
@@ -1537,12 +1528,7 @@ class BloomAppState extends ChangeNotifier {
           // Reconstruct per-subject accuracy counters on fresh devices / re-login
           if (_subjectAttempted.isEmpty && _sessions.isNotEmpty) {
             for (final s in _sessions) {
-              final subjName = s.subjectName;
-              if (subjName == null) continue;
-              final subj = LptSubject.values.cast<LptSubject?>().firstWhere(
-                    (e) => e?.name == subjName,
-                    orElse: () => null,
-                  );
+              final subj = s.subject;
               if (subj != null) {
                 _subjectAttempted[subj] =
                     (_subjectAttempted[subj] ?? 0) + s.totalItems;
@@ -1566,19 +1552,13 @@ class BloomAppState extends ChangeNotifier {
           // Push any pending offline/migrated/merged changes after pulling & resolving
           if (_hasPendingSync && _onboardingCompleted) {
             await _pushFullStateToCloud(questionStateIdsOverride: idsToUpload);
-          } else if (idsToUpload.isNotEmpty) {
-            final payloads = _buildQuestionStatePayloads(idsToUpload);
-            if (payloads.isNotEmpty) {
-              await _sync.upsertQuestionStatesBatch(payloads);
-            }
+          } else {
+            await _uploadQuestionStates(idsToUpload);
           }
         } else if (_onboardingCompleted) {
           await _pushFullStateToCloud();
-        } else if (idsToUpload.isNotEmpty) {
-          final payloads = _buildQuestionStatePayloads(idsToUpload);
-          if (payloads.isNotEmpty) {
-            await _sync.upsertQuestionStatesBatch(payloads);
-          }
+        } else {
+          await _uploadQuestionStates(idsToUpload);
         }
       }
 
@@ -1617,27 +1597,37 @@ class BloomAppState extends ChangeNotifier {
     }
   }
 
+  Future<void> _uploadQuestionStates(Set<String> questionIds) async {
+    if (questionIds.isEmpty) return;
+    final payloads = _buildQuestionStatePayloads(questionIds);
+    if (payloads.isNotEmpty) {
+      await _sync.upsertQuestionStatesBatch(payloads);
+    }
+  }
+
+  Future<void> _upsertCurrentProfile() => _sync.upsertProfile(
+        learnerName: _learnerName,
+        level: _level,
+        major: _major,
+        targetExamDate: _targetExamDate,
+        streakDays: _streakDays,
+        bestStreakDays: _bestStreakDays,
+        lastStudyDateYmd: _lastStudyDateYmd,
+        studyDates: _studyDatesYmd.toList()..sort(),
+        drillsCompleted: _drillsCompleted,
+        surveyCompleted: _onboardingCompleted,
+        educationCourse: _educationCourse,
+        priorityFocus: _priorityFocus,
+        dailyQuestionGoal: _dailyQuestionGoal,
+        studyStyle: _studyStyle,
+        confidenceLevel: _confidenceLevel,
+      );
+
   Future<void> _pushFullStateToCloud({
     Set<String>? questionStateIdsOverride,
   }) async {
     if (!_sync.isSignedIn || _isPreviewMode) return;
-    await _sync.upsertProfile(
-      learnerName: _learnerName,
-      level: _level,
-      major: _major,
-      targetExamDate: _targetExamDate,
-      streakDays: _streakDays,
-      bestStreakDays: _bestStreakDays,
-      lastStudyDateYmd: _lastStudyDateYmd,
-      studyDates: _studyDatesYmd.toList()..sort(),
-      drillsCompleted: _drillsCompleted,
-      surveyCompleted: _onboardingCompleted,
-      educationCourse: _educationCourse,
-      priorityFocus: _priorityFocus,
-      dailyQuestionGoal: _dailyQuestionGoal,
-      studyStyle: _studyStyle,
-      confidenceLevel: _confidenceLevel,
-    );
+    await _upsertCurrentProfile();
     for (final s in _sessions.take(25)) {
       await _sync.upsertSession(s);
     }
@@ -1787,26 +1777,9 @@ class BloomAppState extends ChangeNotifier {
   void _syncProfileInBackground() {
     if (!_sync.isSignedIn || _isPreviewMode) return;
     unawaited(
-      _sync
-          .upsertProfile(
-            learnerName: _learnerName,
-            level: _level,
-            major: _major,
-            targetExamDate: _targetExamDate,
-            streakDays: _streakDays,
-            bestStreakDays: _bestStreakDays,
-            lastStudyDateYmd: _lastStudyDateYmd,
-            studyDates: _studyDatesYmd.toList()..sort(),
-            drillsCompleted: _drillsCompleted,
-            surveyCompleted: _onboardingCompleted,
-            educationCourse: _educationCourse,
-            priorityFocus: _priorityFocus,
-            dailyQuestionGoal: _dailyQuestionGoal,
-            studyStyle: _studyStyle,
-            confidenceLevel: _confidenceLevel,
-          )
-          .catchError((_) {
+      _upsertCurrentProfile().catchError((_) {
         _hasPendingSync = true;
+        _scheduleSaveToStorage();
         notifyListeners();
       }),
     );
