@@ -124,3 +124,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Fixed Home Final-Crunch drills polluting Mock Exam stats and cleared stale quiz drafts on track/major switch.
   - Added Learn empty-filter state with reset button and `"All Reviewers Completed"` / `"Review Again"` state at 100%; stopped Practice Mock Exam timer from leaking into Subject/TOS drills and guarded 0-item cards.
   - Fixed Progress showing `0%` instead of `--` after track switch, improved Dark Mode progress bar contrast, fixed calendar-day `"Yesterday"` date labels, fixed Profile Display & Accessibility `Text Size` wrap overflow, added Android 13+ notification permission check on the Daily Reminder switch, and improved Switch thumb contrast.
+- **iOS Build Pipeline & OAuth Deep Link** (`ios/Runner/Info.plist`, `.github/workflows/ios-build.yml`):
+  - Added `io.supabase.bloomlpt` `CFBundleURLTypes` deep-link scheme to `ios/Runner/Info.plist` for Supabase OAuth / Google Sign-In on iOS.
+  - Added GitHub Actions `macos-latest` workflow to automatically build and upload `BloomLPT-unsigned.ipa` for Sideloadly testing on iPhone.
