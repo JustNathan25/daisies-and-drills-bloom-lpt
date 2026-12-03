@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application
         android:label="Daisies&amp;Drills"
-        android:name="${applicationName}"
+        android:name=".BloomApplication"
         android:icon="@mipmap/ic_launcher">
         <activity
             android:name=".MainActivity"
@@ -52,6 +52,20 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/bloom_daily_quiz_widget_info" />
+        </receiver>
+        <!-- Native Android Lock Screen & Home Screen LPT Motivation Widget -->
+        <receiver
+            android:name=".BloomMotivationWidgetProvider"
+            android:exported="true"
+            android:label="Bloom LPT Motivation">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.USER_PRESENT" />
+                <action android:name="com.daisiesanddrills.bloom_lpt.ACTION_NEXT_MOTIVATION_QUOTE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/bloom_motivation_widget_info" />
         </receiver>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->

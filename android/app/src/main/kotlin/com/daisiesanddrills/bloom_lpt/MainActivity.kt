@@ -70,6 +70,7 @@ class MainActivity : FlutterActivity() {
                             }
                             editor.apply()
                             BloomDailyQuizWidgetProvider.updateAllWidgets(this)
+                            BloomMotivationWidgetProvider.syncThemeOnAllWidgets(this)
                         }
                         result.success(true)
                     }
@@ -80,6 +81,24 @@ class MainActivity : FlutterActivity() {
                             val provider = ComponentName(
                                 this,
                                 BloomDailyQuizWidgetProvider::class.java
+                            )
+                            if (manager.isRequestPinAppWidgetSupported) {
+                                val requested = manager.requestPinAppWidget(provider, null, null)
+                                result.success(requested)
+                            } else {
+                                result.success(false)
+                            }
+                        } else {
+                            result.success(false)
+                        }
+                    }
+
+                    "requestPinMotivationWidget" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            val manager = AppWidgetManager.getInstance(this)
+                            val provider = ComponentName(
+                                this,
+                                BloomMotivationWidgetProvider::class.java
                             )
                             if (manager.isRequestPinAppWidgetSupported) {
                                 val requested = manager.requestPinAppWidget(provider, null, null)

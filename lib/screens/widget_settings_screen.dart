@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
+import '../services/home_widget_bridge.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
@@ -119,6 +120,21 @@ class _HomeWidgetSettingsScreenState extends State<HomeWidgetSettingsScreen> {
                     setState(() => _previewSelectedIndex = null);
                     await appState.cycleNextWidgetQuestion();
                     _showSnack('Home screen widget updated with a new LPT question.');
+                  },
+                ),
+                const SizedBox(height: BloomSpacing.sm),
+                BloomSecondaryButton(
+                  label: 'Add Lock / Home Motivation Widget',
+                  icon: Icons.format_quote_rounded,
+                  onPressed: () async {
+                    final pinned =
+                        await HomeWidgetBridge.requestPinMotivationWidget();
+                    if (!mounted) return;
+                    _showSnack(
+                      pinned
+                          ? 'Bloom LPT Motivation widget ready — confirm on your launcher (or add from your Lock Screen widget picker).'
+                          : 'Add "Bloom LPT Motivation" from your phone’s Lock Screen or Home Screen widget picker.',
+                    );
                   },
                 ),
 

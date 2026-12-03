@@ -61,6 +61,19 @@ class HomeWidgetBridge {
     }
   }
 
+  /// Requests Android's native pin dialog for the 50-quote Lock/Home Screen
+  /// Motivation Widget (API 26+).
+  static Future<bool> requestPinMotivationWidget() async {
+    try {
+      final result = await _channel.invokeMethod<bool>(
+        'requestPinMotivationWidget',
+      );
+      return result ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Checks if the user answered a question directly on the phone's Home Screen Widget
   /// while outside the app, returning `{questionId, isCorrect}` once and clearing it.
   static Future<({String questionId, bool isCorrect})?>
