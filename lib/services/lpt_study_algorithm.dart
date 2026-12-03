@@ -28,6 +28,7 @@ class QuestionMemoryState {
     this.lapses = 0,
     this.lastAttemptIso,
     this.nextReviewIso,
+    this.updatedAtIso,
   });
 
   final String questionId;
@@ -37,6 +38,18 @@ class QuestionMemoryState {
   final int lapses;
   final String? lastAttemptIso;
   final String? nextReviewIso;
+  final String? updatedAtIso;
+
+  /// Whether this record contains actual SM-2 review history (not default zeros).
+  bool get hasSm2History =>
+      repetitions > 0 ||
+      intervalDays > 0 ||
+      lapses > 0 ||
+      lastAttemptIso != null;
+
+  DateTime? get effectiveUpdatedAt =>
+      DateTime.tryParse(updatedAtIso ?? '') ??
+      DateTime.tryParse(lastAttemptIso ?? '');
 
   bool isDue(DateTime now) {
     if (nextReviewIso == null) return false;
@@ -71,6 +84,7 @@ class QuestionMemoryState {
         lapses: lapses + 1,
         lastAttemptIso: now.toIso8601String(),
         nextReviewIso: nextDue.toIso8601String(),
+        updatedAtIso: now.toUtc().toIso8601String(),
       );
     }
 
@@ -99,6 +113,7 @@ class QuestionMemoryState {
       lapses: lapses,
       lastAttemptIso: now.toIso8601String(),
       nextReviewIso: nextDue.toIso8601String(),
+      updatedAtIso: now.toUtc().toIso8601String(),
     );
   }
 
@@ -110,6 +125,7 @@ class QuestionMemoryState {
         'lapses': lapses,
         'lastAttemptIso': lastAttemptIso,
         'nextReviewIso': nextReviewIso,
+        'updatedAtIso': updatedAtIso,
       };
 
   factory QuestionMemoryState.fromJson(Map<String, dynamic> json) =>
@@ -121,7 +137,127 @@ class QuestionMemoryState {
         lapses: (json['lapses'] as num?)?.toInt() ?? 0,
         lastAttemptIso: json['lastAttemptIso'] as String?,
         nextReviewIso: json['nextReviewIso'] as String?,
+        updatedAtIso: json['updatedAtIso'] as String?,
       );
+
+  /// Reconstructs exact SM-2 state from a Supabase `public.user_question_states` row.
+  factory QuestionMemoryState.fromCloudRow(Map<String, dynamic> row) =>
+      QuestionMemoryState(
+        questionId: row['question_id'] as String? ?? '',
+        repetitions: (row['repetitions'] as num?)?.toInt() ?? 0,
+        intervalDays: (row['interval_days'] as num?)?.toInt() ?? 0,
+        easeFactor:
+            ((row['ease_factor'] as num?)?.toDouble() ?? 2.5).clamp(1.3, 3.0),
+        lapses: (row['lapses'] as num?)?.toInt() ?? 0,
+        lastAttemptIso: row['last_attempt_at'] as String?,
+        nextReviewIso: row['next_review_at'] as String?,
+        updatedAtIso: row['updated_at'] as String?,
+      );
+
+  /// Deterministic multi-device conflict resolution between local and cloud SM-2 state:
+  /// 1. Never overwrite real SM-2 history with an unreviewed/legacy default row.
+  /// 2. Compare `effectiveUpdatedAt` (`updatedAtIso ?? lastAttemptIso`); the newer
+  ///    review wins for repetitions/interval/ease/nextReview, while preserving
+  ///    `max(local.lapses, cloud.lapses)` so simultaneous offline misses aren't lost.
+  /// 3. If timestamps tie or are missing, pending local edits win when they carry
+  ///    equal or greater review depth (`repetitions + lapses`).
+  static ({QuestionMemoryState merged, bool shouldUploadMerged}) resolveConflict({
+    required QuestionMemoryState local,
+    required QuestionMemoryState cloud,
+    required bool hasLocalPendingSync,
+  }) {
+    final maxLapses = local.lapses > cloud.lapses ? local.lapses : cloud.lapses;
+
+    // 1. Preserve rich SM-2 history over legacy/unreviewed default rows
+    if (local.hasSm2History && !cloud.hasSm2History) {
+      return (
+        merged: QuestionMemoryState(
+          questionId: local.questionId,
+          repetitions: local.repetitions,
+          intervalDays: local.intervalDays,
+          easeFactor: local.easeFactor,
+          lapses: maxLapses,
+          lastAttemptIso: local.lastAttemptIso,
+          nextReviewIso: local.nextReviewIso ?? cloud.nextReviewIso,
+          updatedAtIso: local.updatedAtIso ?? cloud.updatedAtIso,
+        ),
+        shouldUploadMerged: true,
+      );
+    }
+    if (cloud.hasSm2History && !local.hasSm2History) {
+      return (
+        merged: QuestionMemoryState(
+          questionId: cloud.questionId,
+          repetitions: cloud.repetitions,
+          intervalDays: cloud.intervalDays,
+          easeFactor: cloud.easeFactor,
+          lapses: maxLapses,
+          lastAttemptIso: cloud.lastAttemptIso,
+          nextReviewIso: cloud.nextReviewIso ?? local.nextReviewIso,
+          updatedAtIso: cloud.updatedAtIso,
+        ),
+        shouldUploadMerged: false,
+      );
+    }
+
+    // 2. Compare timestamps (with 1-second tolerance for clock/serialization skew)
+    final localAt = local.effectiveUpdatedAt;
+    final cloudAt = cloud.effectiveUpdatedAt;
+
+    if (localAt != null && cloudAt != null) {
+      final diffMs = localAt.difference(cloudAt).inMilliseconds;
+      if (diffMs > 1000) {
+        return (
+          merged: QuestionMemoryState(
+            questionId: local.questionId,
+            repetitions: local.repetitions,
+            intervalDays: local.intervalDays,
+            easeFactor: local.easeFactor,
+            lapses: maxLapses,
+            lastAttemptIso: local.lastAttemptIso,
+            nextReviewIso: local.nextReviewIso,
+            updatedAtIso: local.updatedAtIso ?? localAt.toUtc().toIso8601String(),
+          ),
+          shouldUploadMerged: true,
+        );
+      }
+      if (diffMs < -1000) {
+        final lapsesMerged = maxLapses > cloud.lapses;
+        return (
+          merged: QuestionMemoryState(
+            questionId: cloud.questionId,
+            repetitions: cloud.repetitions,
+            intervalDays: cloud.intervalDays,
+            easeFactor: cloud.easeFactor,
+            lapses: maxLapses,
+            lastAttemptIso: cloud.lastAttemptIso,
+            nextReviewIso: cloud.nextReviewIso,
+            updatedAtIso: cloud.updatedAtIso ?? cloudAt.toUtc().toIso8601String(),
+          ),
+          shouldUploadMerged: lapsesMerged,
+        );
+      }
+    }
+
+    // 3. Tie-breaker: prefer pending local edit if depth >= cloud, else cloud
+    final localDepth = local.repetitions + local.lapses;
+    final cloudDepth = cloud.repetitions + cloud.lapses;
+    final chooseLocal = hasLocalPendingSync && localDepth >= cloudDepth;
+    final winner = chooseLocal ? local : cloud;
+    return (
+      merged: QuestionMemoryState(
+        questionId: winner.questionId,
+        repetitions: winner.repetitions,
+        intervalDays: winner.intervalDays,
+        easeFactor: winner.easeFactor,
+        lapses: maxLapses,
+        lastAttemptIso: winner.lastAttemptIso,
+        nextReviewIso: winner.nextReviewIso,
+        updatedAtIso: winner.updatedAtIso,
+      ),
+      shouldUploadMerged: chooseLocal || maxLapses > cloud.lapses,
+    );
+  }
 }
 
 /// Smart LPT Adaptive Study Algorithm (offline-first, deterministic, zero-cost).

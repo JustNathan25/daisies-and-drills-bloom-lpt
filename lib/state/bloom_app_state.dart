@@ -29,6 +29,8 @@ class BloomAppState extends ChangeNotifier {
   String? _accountUserId;
   bool _isPreviewMode = false;
   bool _isSyncing = false;
+  bool _syncQueuedAfterCurrent = false;
+  Future<void>? _activeSyncFuture;
   bool _hasPendingSync = false;
   String? _lastSyncError;
 
@@ -61,6 +63,8 @@ class BloomAppState extends ChangeNotifier {
   final Set<String> _incorrectIds = {};
   final Map<String, String> _nextReviewAtIso = {};
   final Map<String, QuestionMemoryState> _memoryStates = {};
+  final Set<String> _dirtyQuestionStateIds = {};
+  bool _sm2CloudMigrated = false;
   final Map<LptSubject, String> _lastSubjectPracticeIso = {};
   final List<QuizSessionRecord> _sessions = [];
   final Map<String, QuizAttemptStats> _attemptStats = {};
@@ -103,7 +107,10 @@ class BloomAppState extends ChangeNotifier {
   bool get isPreviewMode => _isPreviewMode;
   bool get isSignedIn => _sync.isSignedIn;
   bool get isSyncing => _isSyncing;
-  bool get hasPendingSync => _hasPendingSync;
+  bool get hasPendingSync => _hasPendingSync || _dirtyQuestionStateIds.isNotEmpty;
+  bool get sm2CloudMigrated => _sm2CloudMigrated;
+  Set<String> get dirtyQuestionStateIds =>
+      Set.unmodifiable(_dirtyQuestionStateIds);
   String? get userEmail => _sync.userEmail;
   String? get lastSyncError => _lastSyncError;
 
@@ -796,6 +803,7 @@ class BloomAppState extends ChangeNotifier {
       confidenceLevel: _confidenceLevel,
     );
     _memoryStates[q.id] = updatedMem;
+    _dirtyQuestionStateIds.add(q.id);
     _lastSubjectPracticeIso[q.subject] = now.toIso8601String();
     if (updatedMem.nextReviewIso != null) {
       _nextReviewAtIso[q.id] = updatedMem.nextReviewIso!;
@@ -811,12 +819,19 @@ class BloomAppState extends ChangeNotifier {
               subject: q.subject,
               isBookmarked: _bookmarkedIds.contains(q.id),
               isIncorrect: _incorrectIds.contains(q.id),
-              nextReviewAt: DateTime.tryParse(updatedMem.nextReviewIso ?? ''),
+              memoryState: updatedMem,
             )
-            .catchError((_) {
+            .then((_) {
+          _dirtyQuestionStateIds.remove(q.id);
+          _saveToStorage();
+        }).catchError((_) {
           _hasPendingSync = true;
+          _saveToStorage();
         }),
       );
+    } else {
+      _hasPendingSync = true;
+      await _saveToStorage();
     }
     await syncHomeWidget();
   }
@@ -934,6 +949,13 @@ class BloomAppState extends ChangeNotifier {
             );
         }
 
+        _dirtyQuestionStateIds
+          ..clear()
+          ..addAll(
+            ((map['dirtyQuestionStateIds'] as List?) ?? []).cast<String>(),
+          );
+        _sm2CloudMigrated = map['sm2CloudMigrated'] as bool? ?? false;
+
         final rawLastSubj =
             map['lastSubjectPracticeIso'] as Map<String, dynamic>?;
         if (rawLastSubj != null) {
@@ -1028,6 +1050,8 @@ class BloomAppState extends ChangeNotifier {
     _incorrectIds.clear();
     _nextReviewAtIso.clear();
     _memoryStates.clear();
+    _dirtyQuestionStateIds.clear();
+    _sm2CloudMigrated = false;
     _lastSubjectPracticeIso.clear();
     _sessions.clear();
     _attemptStats.clear();
@@ -1102,10 +1126,46 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Deduplicated two-way cloud sync. Never loses offline local sessions
-  /// and never duplicates sessions already present in Supabase.
+  List<QuestionStateSyncPayload> _buildQuestionStatePayloads(
+    Iterable<String> questionIds,
+  ) {
+    final questionById = <String, LptQuestion>{
+      for (final q in LptContentBank.questions) q.id: q,
+      for (final q in _remoteCmsQuestions) q.id: q,
+    };
+    final payloads = <QuestionStateSyncPayload>[];
+    for (final qId in questionIds) {
+      final q = questionById[qId];
+      if (q == null) continue;
+      final mem = _memoryStates[qId];
+      payloads.add(
+        QuestionStateSyncPayload(
+          questionId: qId,
+          subject: q.subject,
+          isBookmarked: _bookmarkedIds.contains(qId),
+          isIncorrect: _incorrectIds.contains(qId),
+          memoryState: mem,
+          nextReviewAt: DateTime.tryParse(_nextReviewAtIso[qId] ?? ''),
+        ),
+      );
+    }
+    return payloads;
+  }
+
+  /// Deduplicated two-way cloud sync with pull-first SM-2 conflict resolution,
+  /// batched upserts, and safe local-to-cloud migration.
   Future<void> syncWithCloud() async {
     if (!_sync.isSignedIn || _isPreviewMode) return;
+    if (_isSyncing) {
+      _syncQueuedAfterCurrent = true;
+      await _activeSyncFuture;
+      return;
+    }
+    _activeSyncFuture = _runSyncWithCloud();
+    await _activeSyncFuture;
+  }
+
+  Future<void> _runSyncWithCloud() async {
     _isSyncing = true;
     _lastSyncError = null;
     notifyListeners();
@@ -1117,12 +1177,10 @@ class BloomAppState extends ChangeNotifier {
       }
       if (uid != null) _accountUserId = uid;
 
-      // First push any pending offline local changes so nothing is lost
-      if (_hasPendingSync && _onboardingCompleted) {
-        await _pushFullStateToCloud();
-      }
-
+      // Pull cloud state first so we never blindly overwrite newer cloud SM-2 data
       final snapshot = await _sync.pullCloudState();
+      final idsToUpload = <String>{..._dirtyQuestionStateIds};
+
       if (snapshot != null) {
         if (snapshot.cmsQuestions.isNotEmpty) {
           _remoteCmsQuestions
@@ -1167,8 +1225,6 @@ class BloomAppState extends ChangeNotifier {
             _studyStyle = profile['study_style'] as String? ?? _studyStyle;
             _confidenceLevel =
                 profile['confidence_level'] as String? ?? _confidenceLevel;
-            // Only mark survey done if this account has survey_completed = true in Supabase
-            // (all legacy pre-survey accounts were backfilled to true).
             final cloudSurveyDone = profile['survey_completed'] as bool?;
             if (cloudSurveyDone != null) {
               _onboardingCompleted = cloudSurveyDone || _onboardingCompleted;
@@ -1177,7 +1233,6 @@ class BloomAppState extends ChangeNotifier {
             }
             reconcileStreakForToday();
           } else {
-            // Returning account with existing sessions/progress but no profile row yet
             _onboardingCompleted = true;
           }
 
@@ -1227,23 +1282,68 @@ class BloomAppState extends ChangeNotifier {
             }
           }
 
+          // Merge full SM-2 question states with deterministic conflict resolution
+          final cloudSeenIds = <String>{};
           for (final row in snapshot.questionStates) {
             final qId = row['question_id'] as String?;
-            if (qId == null) continue;
-            if (row['is_bookmarked'] == true) _bookmarkedIds.add(qId);
-            if (row['is_incorrect'] == true) _incorrectIds.add(qId);
-            final nextIso = row['next_review_at'] as String?;
-            if (nextIso != null) {
-              _nextReviewAtIso[qId] = nextIso;
-              _memoryStates.putIfAbsent(
-                qId,
-                () => QuestionMemoryState(
-                  questionId: qId,
-                  nextReviewIso: nextIso,
-                  lapses: row['is_incorrect'] == true ? 1 : 0,
-                  repetitions: row['is_incorrect'] == true ? 0 : 1,
-                ),
+            if (qId == null || qId.isEmpty) continue;
+            cloudSeenIds.add(qId);
+
+            final cloudMem = QuestionMemoryState.fromCloudRow(row);
+            final localMem = _memoryStates[qId];
+            final hasLocalDirty = _dirtyQuestionStateIds.contains(qId);
+
+            if (localMem == null) {
+              // Fresh device or unseen locally -> restore exact cloud SM-2 state
+              if (row['is_bookmarked'] == true) _bookmarkedIds.add(qId);
+              if (row['is_incorrect'] == true) _incorrectIds.add(qId);
+              if (cloudMem.hasSm2History || cloudMem.nextReviewIso != null) {
+                _memoryStates[qId] = cloudMem;
+                if (cloudMem.nextReviewIso != null) {
+                  _nextReviewAtIso[qId] = cloudMem.nextReviewIso!;
+                }
+              }
+            } else {
+              // Both local and cloud exist -> resolve conflict safely
+              final resolved = QuestionMemoryState.resolveConflict(
+                local: localMem,
+                cloud: cloudMem,
+                hasLocalPendingSync: hasLocalDirty,
               );
+              _memoryStates[qId] = resolved.merged;
+              if (resolved.merged.nextReviewIso != null) {
+                _nextReviewAtIso[qId] = resolved.merged.nextReviewIso!;
+              }
+              if (resolved.shouldUploadMerged) {
+                idsToUpload.add(qId);
+                if (!hasLocalDirty && row['is_bookmarked'] == true) {
+                  _bookmarkedIds.add(qId);
+                }
+              } else {
+                // Cloud won -> align bookmark/incorrect flags unless locally dirty
+                if (!hasLocalDirty) {
+                  if (row['is_bookmarked'] == true) {
+                    _bookmarkedIds.add(qId);
+                  } else {
+                    _bookmarkedIds.remove(qId);
+                  }
+                  if (row['is_incorrect'] == true) {
+                    _incorrectIds.add(qId);
+                  } else {
+                    _incorrectIds.remove(qId);
+                  }
+                }
+              }
+            }
+          }
+
+          // Safe migration: any local SM-2 records not yet in cloud get queued for upload
+          if (!_sm2CloudMigrated) {
+            for (final qId in _memoryStates.keys) {
+              if (!cloudSeenIds.contains(qId) &&
+                  (_memoryStates[qId]?.hasSm2History ?? false)) {
+                idsToUpload.add(qId);
+              }
             }
           }
 
@@ -1275,11 +1375,28 @@ class BloomAppState extends ChangeNotifier {
                 cloudProg > localProg ? cloudProg : localProg;
             if (row['is_saved'] == true) _savedModuleIds.add(mId);
           }
+
+          // Push any pending offline/migrated/merged changes after pulling & resolving
+          if (_hasPendingSync && _onboardingCompleted) {
+            await _pushFullStateToCloud(questionStateIdsOverride: idsToUpload);
+          } else if (idsToUpload.isNotEmpty) {
+            final payloads = _buildQuestionStatePayloads(idsToUpload);
+            if (payloads.isNotEmpty) {
+              await _sync.upsertQuestionStatesBatch(payloads);
+            }
+          }
         } else if (_onboardingCompleted) {
           await _pushFullStateToCloud();
+        } else if (idsToUpload.isNotEmpty) {
+          final payloads = _buildQuestionStatePayloads(idsToUpload);
+          if (payloads.isNotEmpty) {
+            await _sync.upsertQuestionStatesBatch(payloads);
+          }
         }
       }
 
+      _dirtyQuestionStateIds.clear();
+      _sm2CloudMigrated = true;
       _hasPendingSync = false;
       await _saveToStorage();
     } catch (e) {
@@ -1289,10 +1406,18 @@ class BloomAppState extends ChangeNotifier {
     } finally {
       _isSyncing = false;
       notifyListeners();
+      if (_syncQueuedAfterCurrent) {
+        _syncQueuedAfterCurrent = false;
+        await _runSyncWithCloud();
+      } else {
+        _activeSyncFuture = null;
+      }
     }
   }
 
-  Future<void> _pushFullStateToCloud() async {
+  Future<void> _pushFullStateToCloud({
+    Set<String>? questionStateIdsOverride,
+  }) async {
     if (!_sync.isSignedIn || _isPreviewMode) return;
     await _sync.upsertProfile(
       learnerName: _learnerName,
@@ -1328,22 +1453,16 @@ class BloomAppState extends ChangeNotifier {
         isSaved: _savedModuleIds.contains(mId),
       );
     }
-    final questionById = {for (final q in allQuestions) q.id: q};
-    final allQuestionStateIds = <String>{
-      ..._bookmarkedIds,
-      ..._incorrectIds,
-      ..._nextReviewAtIso.keys,
-    };
-    for (final qId in allQuestionStateIds) {
-      final q = questionById[qId];
-      if (q == null) continue;
-      await _sync.upsertQuestionState(
-        questionId: qId,
-        subject: q.subject,
-        isBookmarked: _bookmarkedIds.contains(qId),
-        isIncorrect: _incorrectIds.contains(qId),
-        nextReviewAt: DateTime.tryParse(_nextReviewAtIso[qId] ?? ''),
-      );
+    final allQuestionStateIds = questionStateIdsOverride ??
+        <String>{
+          ..._bookmarkedIds,
+          ..._incorrectIds,
+          ..._nextReviewAtIso.keys,
+          ..._memoryStates.keys,
+        };
+    final payloads = _buildQuestionStatePayloads(allQuestionStateIds);
+    if (payloads.isNotEmpty) {
+      await _sync.upsertQuestionStatesBatch(payloads);
     }
   }
 
@@ -1390,6 +1509,8 @@ class BloomAppState extends ChangeNotifier {
         'memoryStates': {
           for (final e in _memoryStates.entries) e.key: e.value.toJson(),
         },
+        'dirtyQuestionStateIds': _dirtyQuestionStateIds.toList(),
+        'sm2CloudMigrated': _sm2CloudMigrated,
         'lastSubjectPracticeIso': {
           for (final e in _lastSubjectPracticeIso.entries) e.key.name: e.value,
         },
@@ -1518,6 +1639,7 @@ class BloomAppState extends ChangeNotifier {
     } else {
       _bookmarkedIds.add(questionId);
     }
+    _dirtyQuestionStateIds.add(questionId);
     notifyListeners();
     _saveToStorage();
 
@@ -1533,12 +1655,18 @@ class BloomAppState extends ChangeNotifier {
               subject: q.subject,
               isBookmarked: _bookmarkedIds.contains(questionId),
               isIncorrect: _incorrectIds.contains(questionId),
+              memoryState: _memoryStates[questionId],
             )
-            .catchError((_) {
+            .then((_) {
+          _dirtyQuestionStateIds.remove(questionId);
+          _saveToStorage();
+        }).catchError((_) {
           _hasPendingSync = true;
           notifyListeners();
         }),
       );
+    } else {
+      _hasPendingSync = true;
     }
   }
 
@@ -1600,6 +1728,7 @@ class BloomAppState extends ChangeNotifier {
     _touchDailyStreak();
 
     final now = _now();
+    final batchPayloads = <QuestionStateSyncPayload>[];
     for (final q in result.questions) {
       final selected = result.selectedAnswers[q.id];
       final isCorrect = selected == q.correctIndex;
@@ -1613,6 +1742,7 @@ class BloomAppState extends ChangeNotifier {
         confidenceLevel: _confidenceLevel,
       );
       _memoryStates[q.id] = updatedMem;
+      _dirtyQuestionStateIds.add(q.id);
       _lastSubjectPracticeIso[q.subject] = now.toIso8601String();
       final nextReview = DateTime.tryParse(updatedMem.nextReviewIso ?? '') ??
           now.add(const Duration(days: 1));
@@ -1625,21 +1755,31 @@ class BloomAppState extends ChangeNotifier {
         _incorrectIds.add(q.id);
       }
 
-      if (_sync.isSignedIn && !_isPreviewMode) {
-        unawaited(
-          _sync
-              .upsertQuestionState(
-                questionId: q.id,
-                subject: q.subject,
-                isBookmarked: _bookmarkedIds.contains(q.id),
-                isIncorrect: _incorrectIds.contains(q.id),
-                nextReviewAt: nextReview,
-              )
-              .catchError((_) {
-            _hasPendingSync = true;
-          }),
-        );
-      }
+      batchPayloads.add(
+        QuestionStateSyncPayload(
+          questionId: q.id,
+          subject: q.subject,
+          isBookmarked: _bookmarkedIds.contains(q.id),
+          isIncorrect: _incorrectIds.contains(q.id),
+          memoryState: updatedMem,
+          nextReviewAt: nextReview,
+        ),
+      );
+    }
+
+    if (_sync.isSignedIn && !_isPreviewMode && batchPayloads.isNotEmpty) {
+      final syncedIds = batchPayloads.map((e) => e.questionId).toList();
+      unawaited(
+        _sync.upsertQuestionStatesBatch(batchPayloads).then((_) {
+          _dirtyQuestionStateIds.removeAll(syncedIds);
+          _saveToStorage();
+        }).catchError((_) {
+          _hasPendingSync = true;
+          _saveToStorage();
+        }),
+      );
+    } else if (batchPayloads.isNotEmpty) {
+      _hasPendingSync = true;
     }
 
     final prevStats = _attemptStats[result.quizKey];
@@ -1701,6 +1841,8 @@ class BloomAppState extends ChangeNotifier {
     _incorrectIds.clear();
     _nextReviewAtIso.clear();
     _memoryStates.clear();
+    _dirtyQuestionStateIds.clear();
+    _sm2CloudMigrated = false;
     _lastSubjectPracticeIso.clear();
     _sessions.clear();
     _attemptStats.clear();

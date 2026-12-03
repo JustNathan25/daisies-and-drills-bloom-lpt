@@ -93,3 +93,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Hardened Android Notification Reliability** (`BloomReminderReceiver.kt`, `AndroidManifest.xml`, `lib/main.dart`):
   - Switched from `setInexactRepeating` to self-chaining `setAndAllowWhileIdle` for reliable Doze-mode delivery without restricted exact-alarm permissions.
   - Added `RECEIVE_BOOT_COMPLETED` and native schedule persistence so daily study reminders automatically reschedule after phone reboots, app updates (`MY_PACKAGE_REPLACED`), clock changes (`TIME_SET`), timezone shifts (`TIMEZONE_CHANGED`), and app launches.
+- **Complete SM-2 Spaced Repetition Cloud Synchronization** (`bloom_lpt_sm2_cloud_sync` migration, `lpt_study_algorithm.dart`, `supabase_sync_service.dart`, `bloom_app_state.dart`):
+  - Extended `public.user_question_states` with `repetitions`, `interval_days`, `ease_factor`, `lapses`, `last_attempt_at`, validation constraints, and `(user_id, next_review_at)` index while preserving existing RLS policies.
+  - Added `QuestionStateSyncPayload`, batched `upsertQuestionStatesBatch(...)` (`onConflict: user_id,question_id`), offline dirty queue (`dirtyQuestionStateIds`), safe local-to-cloud migration (`sm2CloudMigrated`), and deterministic pull-first conflict resolution (`QuestionMemoryState.resolveConflict`).
+  - Added Test 12 in `test/widget_test.dart` covering Scenarios A–F (same device, cross-device restore, offline sync, multi-account isolation, legacy migration, and conflict resolution).

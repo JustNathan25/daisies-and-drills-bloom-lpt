@@ -660,13 +660,209 @@ void main() {
     await tester.pumpAndSettle();
     expect(openedAppFromPreview, isTrue);
   });
+
+  test(
+      '12. Complete SM-2 Cloud Sync: Scenarios A-F (Same Device, Cross-Device, Offline, Multi-Account, Migration, Conflict)',
+      () async {
+    final cloudDb = _FakeSupabaseSyncService();
+    cloudDb.seedExistingAccount(
+      userId: 'user_a',
+      email: 'a@lpt.ph',
+      surveyCompleted: true,
+    );
+    cloudDb.seedExistingAccount(
+      userId: 'user_b',
+      email: 'b@lpt.ph',
+      surveyCompleted: true,
+    );
+
+    final t0 = DateTime(2026, 12, 3, 9, 0);
+    final deviceA = BloomAppState(syncService: cloudDb, nowProvider: () => t0);
+    await deviceA.loadFromStorage();
+    await deviceA.signInWithEmail(email: 'a@lpt.ph', password: 'pw');
+
+    // Scenario A: Same device SM-2 update + restart persistence
+    final q1 = deviceA.allQuestions.first;
+    final q2 = deviceA.allQuestions[1];
+    deviceA.recordQuizResult(
+      QuizAttemptResult(
+        quizKey: 'sm2_test',
+        title: 'SM-2 Test',
+        subtitle: 'ProfEd',
+        mode: QuizMode.practice,
+        questions: [q1, q2],
+        selectedAnswers: {
+          q1.id: q1.correctIndex, // correct -> reps=1, interval=2, ease=2.6
+          q2.id: (q2.correctIndex + 1) % 4, // wrong -> reps=0, interval=1, lapses=1, ease=2.25
+        },
+        duration: const Duration(seconds: 30),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+
+    final mem1A = deviceA.memoryStateFor(q1.id)!;
+    final mem2A = deviceA.memoryStateFor(q2.id)!;
+    expect(mem1A.repetitions, 1);
+    expect(mem1A.intervalDays, 2);
+    expect(mem1A.easeFactor, closeTo(2.6, 0.001));
+    expect(mem2A.repetitions, 0);
+    expect(mem2A.lapses, 1);
+    expect(mem2A.easeFactor, closeTo(2.25, 0.001));
+
+    // Restart same device (reads SharedPreferences)
+    final deviceARestarted =
+        BloomAppState(syncService: cloudDb, nowProvider: () => t0);
+    await deviceARestarted.loadFromStorage();
+    expect(deviceARestarted.memoryStateFor(q1.id)?.repetitions, 1);
+    expect(deviceARestarted.memoryStateFor(q1.id)?.easeFactor, closeTo(2.6, 0.001));
+    expect(deviceARestarted.memoryStateFor(q2.id)?.lapses, 1);
+
+    // Scenario B: Different device (fresh SharedPreferences) restores EXACT SM-2 fields from cloud
+    SharedPreferences.setMockInitialValues({});
+    final deviceB = BloomAppState(syncService: cloudDb, nowProvider: () => t0);
+    await deviceB.loadFromStorage();
+    await deviceB.signInWithEmail(email: 'a@lpt.ph', password: 'pw');
+
+    final mem1B = deviceB.memoryStateFor(q1.id)!;
+    final mem2B = deviceB.memoryStateFor(q2.id)!;
+    expect(mem1B.repetitions, mem1A.repetitions);
+    expect(mem1B.intervalDays, mem1A.intervalDays);
+    expect(mem1B.easeFactor, closeTo(mem1A.easeFactor, 0.001));
+    expect(mem1B.lapses, mem1A.lapses);
+    expect(mem1B.nextReviewIso, mem1A.nextReviewIso);
+    expect(mem2B.lapses, 1);
+    expect(mem2B.easeFactor, closeTo(2.25, 0.001));
+
+    // Scenario C: Offline usage -> restart offline -> reconnect & sync
+    cloudDb.offline = true;
+    final t1 = t0.add(const Duration(days: 2));
+    final deviceBOffline =
+        BloomAppState(syncService: cloudDb, nowProvider: () => t1);
+    await deviceBOffline.loadFromStorage();
+    deviceBOffline.recordQuizResult(
+      QuizAttemptResult(
+        quizKey: 'sm2_offline',
+        title: 'Offline Drill',
+        subtitle: 'ProfEd',
+        mode: QuizMode.practice,
+        questions: [q1],
+        selectedAnswers: {q1.id: q1.correctIndex}, // reps -> 2, interval -> 4, ease -> 2.7
+        duration: const Duration(seconds: 15),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(deviceBOffline.hasPendingSync, isTrue);
+    expect(deviceBOffline.dirtyQuestionStateIds.contains(q1.id), isTrue);
+
+    // Restart while still offline
+    final deviceBStillOffline =
+        BloomAppState(syncService: cloudDb, nowProvider: () => t1);
+    await deviceBStillOffline.loadFromStorage();
+    expect(deviceBStillOffline.memoryStateFor(q1.id)?.repetitions, 2);
+    expect(deviceBStillOffline.memoryStateFor(q1.id)?.intervalDays, 4);
+    expect(deviceBStillOffline.dirtyQuestionStateIds.contains(q1.id), isTrue);
+
+    // Reconnect and sync -> batch uploads cleanly
+    cloudDb.offline = false;
+    await deviceBStillOffline.syncWithCloud();
+    expect(deviceBStillOffline.hasPendingSync, isFalse);
+    expect(deviceBStillOffline.dirtyQuestionStateIds, isEmpty);
+    expect(cloudDb.cloudQuestionRow('user_a', q1.id)?['repetitions'], 2);
+    expect(cloudDb.cloudQuestionRow('user_a', q1.id)?['interval_days'], 4);
+
+    // Scenario D: Multiple Accounts isolation (Account B never sees Account A's SM-2)
+    await deviceBStillOffline.signOut();
+    await deviceBStillOffline.signInWithEmail(email: 'b@lpt.ph', password: 'pw');
+    expect(deviceBStillOffline.memoryStateFor(q1.id), isNull);
+    expect(deviceBStillOffline.memoryStateFor(q2.id), isNull);
+
+    // Scenario E: Existing user migration (local SM-2 enriches legacy cloud row with 0s)
+    cloudDb.seedLegacyQuestionRow(
+      userId: 'user_b',
+      questionId: q1.id,
+      nextReviewIso: t0.add(const Duration(days: 1)).toIso8601String(),
+    );
+    deviceBStillOffline.recordQuizResult(
+      QuizAttemptResult(
+        quizKey: 'migrate_test',
+        title: 'Migrate',
+        subtitle: 'ProfEd',
+        mode: QuizMode.practice,
+        questions: [q1],
+        selectedAnswers: {q1.id: q1.correctIndex},
+        duration: const Duration(seconds: 10),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    await deviceBStillOffline.syncWithCloud();
+    expect(deviceBStillOffline.sm2CloudMigrated, isTrue);
+    expect(cloudDb.cloudQuestionRow('user_b', q1.id)?['repetitions'], 1);
+
+    // Scenario F: Multi-device conflict resolution preserves newer review + max(lapses)
+    final olderLocal = QuestionMemoryState(
+      questionId: q1.id,
+      repetitions: 1,
+      intervalDays: 2,
+      easeFactor: 2.35,
+      lapses: 2, // offline lapse recorded on Device 1
+      lastAttemptIso: t0.toIso8601String(),
+      nextReviewIso: t0.add(const Duration(days: 2)).toIso8601String(),
+      updatedAtIso: t0.toUtc().toIso8601String(),
+    );
+    final newerCloud = QuestionMemoryState(
+      questionId: q1.id,
+      repetitions: 3,
+      intervalDays: 8,
+      easeFactor: 2.7,
+      lapses: 1, // Device 2 didn't know about the 2nd lapse
+      lastAttemptIso: t1.toIso8601String(),
+      nextReviewIso: t1.add(const Duration(days: 8)).toIso8601String(),
+      updatedAtIso: t1.toUtc().toIso8601String(),
+    );
+    final resolved = QuestionMemoryState.resolveConflict(
+      local: olderLocal,
+      cloud: newerCloud,
+      hasLocalPendingSync: true,
+    );
+    expect(resolved.merged.repetitions, 3); // newer cloud progress kept
+    expect(resolved.merged.intervalDays, 8);
+    expect(resolved.merged.easeFactor, closeTo(2.7, 0.001));
+    expect(resolved.merged.lapses, 2); // max(lapses) preserved, not lost!
+    expect(resolved.shouldUploadMerged, isTrue);
+  });
 }
 
 class _FakeSupabaseSyncService extends SupabaseSyncService {
   String? _uid;
   String? _email;
+  bool offline = false;
   final Map<String, Map<String, dynamic>> _profilesByUid = {};
+  final Map<String, Map<String, Map<String, dynamic>>> _questionStatesByUid = {};
   final Map<String, String> _uidByEmail = {};
+
+  Map<String, dynamic>? cloudQuestionRow(String userId, String questionId) =>
+      _questionStatesByUid[userId]?[questionId];
+
+  void seedLegacyQuestionRow({
+    required String userId,
+    required String questionId,
+    required String nextReviewIso,
+  }) {
+    _questionStatesByUid.putIfAbsent(userId, () => {})[questionId] = {
+      'user_id': userId,
+      'question_id': questionId,
+      'subject_name': 'profEd',
+      'is_bookmarked': false,
+      'is_incorrect': false,
+      'repetitions': 0,
+      'interval_days': 0,
+      'ease_factor': 2.5,
+      'lapses': 0,
+      'last_attempt_at': null,
+      'next_review_at': nextReviewIso,
+      'updated_at': DateTime(2026, 12, 1).toUtc().toIso8601String(),
+    };
+  }
 
   void seedExistingAccount({
     required String userId,
@@ -740,8 +936,26 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
 
   @override
   Future<CloudUserSnapshot?> pullCloudState() async {
+    if (offline) throw Exception('Offline');
     if (_uid == null) return null;
-    return CloudUserSnapshot(profile: _profilesByUid[_uid]);
+    final qRows =
+        (_questionStatesByUid[_uid!] ?? const {}).values.toList(growable: false);
+    return CloudUserSnapshot(
+      profile: _profilesByUid[_uid],
+      questionStates: qRows,
+    );
+  }
+
+  @override
+  Future<void> upsertQuestionStatesBatch(
+    List<QuestionStateSyncPayload> items,
+  ) async {
+    if (offline) throw Exception('Offline');
+    if (_uid == null) return;
+    final bucket = _questionStatesByUid.putIfAbsent(_uid!, () => {});
+    for (final item in items) {
+      bucket[item.questionId] = item.toUpsertRow(_uid!);
+    }
   }
 
   @override

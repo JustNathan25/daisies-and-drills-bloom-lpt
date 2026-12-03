@@ -1,5 +1,49 @@
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/bloom_models.dart';
+import 'lpt_study_algorithm.dart';
+
+/// Complete payload for upserting a single question's state + SM-2 memory fields
+/// into `public.user_question_states`.
+class QuestionStateSyncPayload {
+  const QuestionStateSyncPayload({
+    required this.questionId,
+    required this.subject,
+    required this.isBookmarked,
+    required this.isIncorrect,
+    this.memoryState,
+    this.nextReviewAt,
+  });
+
+  final String questionId;
+  final LptSubject subject;
+  final bool isBookmarked;
+  final bool isIncorrect;
+  final QuestionMemoryState? memoryState;
+  final DateTime? nextReviewAt;
+
+  Map<String, dynamic> toUpsertRow(String userId) {
+    final mem = memoryState;
+    final nextIso =
+        mem?.nextReviewIso ?? nextReviewAt?.toUtc().toIso8601String();
+    final updatedIso =
+        mem?.updatedAtIso ?? DateTime.now().toUtc().toIso8601String();
+
+    return {
+      'user_id': userId,
+      'question_id': questionId,
+      'subject_name': subject.name,
+      'is_bookmarked': isBookmarked,
+      'is_incorrect': isIncorrect,
+      'repetitions': mem?.repetitions ?? 0,
+      'interval_days': mem?.intervalDays ?? 0,
+      'ease_factor': (mem?.easeFactor ?? 2.5).clamp(1.3, 3.0),
+      'lapses': mem?.lapses ?? 0,
+      'last_attempt_at': mem?.lastAttemptIso,
+      'next_review_at': nextIso,
+      'updated_at': updatedIso,
+    };
+  }
+}
 
 class CloudUserSnapshot {
   const CloudUserSnapshot({
@@ -288,21 +332,34 @@ class SupabaseSyncService {
     required LptSubject subject,
     required bool isBookmarked,
     required bool isIncorrect,
+    QuestionMemoryState? memoryState,
     DateTime? nextReviewAt,
   }) async {
+    await upsertQuestionStatesBatch([
+      QuestionStateSyncPayload(
+        questionId: questionId,
+        subject: subject,
+        isBookmarked: isBookmarked,
+        isIncorrect: isIncorrect,
+        memoryState: memoryState,
+        nextReviewAt: nextReviewAt,
+      ),
+    ]);
+  }
+
+  /// Batch-upserts multiple question states + full SM-2 memory fields in one
+  /// Supabase round-trip using the `(user_id, question_id)` primary key.
+  Future<void> upsertQuestionStatesBatch(
+    List<QuestionStateSyncPayload> items,
+  ) async {
     final client = _client;
     final user = currentUser;
-    if (client == null || user == null) return;
+    if (client == null || user == null || items.isEmpty) return;
 
-    await client.from('user_question_states').upsert({
-      'user_id': user.id,
-      'question_id': questionId,
-      'subject_name': subject.name,
-      'is_bookmarked': isBookmarked,
-      'is_incorrect': isIncorrect,
-      'next_review_at': nextReviewAt?.toUtc().toIso8601String(),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    final rows = items.map((e) => e.toUpsertRow(user.id)).toList(growable: false);
+    await client
+        .from('user_question_states')
+        .upsert(rows, onConflict: 'user_id,question_id');
   }
 
   Future<void> upsertModuleProgress({
