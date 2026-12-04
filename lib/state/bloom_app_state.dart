@@ -1287,6 +1287,13 @@ class BloomAppState extends ChangeNotifier {
       _accountUserId = null;
       _syncQueuedAfterCurrent = false;
       _clearAccountLocalState();
+      _remoteCmsQuestions.clear();
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.remove(_storageKey);
+        await prefs.remove('bloom_lpt_user_state_v1');
+        await prefs.remove(_cmsCacheKey);
+      } catch (_) {}
       await _saveToStorage();
       notifyListeners();
     }

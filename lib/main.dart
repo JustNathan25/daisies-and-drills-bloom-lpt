@@ -19,22 +19,30 @@ import 'state/bloom_app_state.dart';
 import 'theme/bloom_theme.dart';
 import 'widgets/bloom_components.dart';
 
+void _logDebug(String message) {
+  if (!kReleaseMode) {
+    debugPrint(message);
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Global live error & warning tracker for terminal / Android logcat
+  // Global live error & warning tracker for terminal / Android logcat (debug only)
   FlutterError.onError = (FlutterErrorDetails details) {
-    FlutterError.presentError(details);
-    debugPrint('[BLOOM_ERROR][FLUTTER] ${details.exceptionAsString()}');
+    if (!kReleaseMode) {
+      FlutterError.presentError(details);
+      _logDebug('[BLOOM_ERROR][FLUTTER] ${details.exceptionAsString()}');
+    }
   };
   PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
-    debugPrint('[BLOOM_ERROR][ASYNC] $error\n$stack');
+    _logDebug('[BLOOM_ERROR][ASYNC] $error\n$stack');
     return true;
   };
 
   await DevicePerformanceService.initialize();
   final perf = DevicePerformanceService.profile;
-  debugPrint(
+  _logDebug(
     '[BLOOM_PERF] tier=${perf.tier.name} ram=${perf.totalRamMb}MB '
     'lowRam=${perf.isLowRamDevice} cores=${perf.cpuCores} '
     'imgCache=${perf.imageCacheMaxBytes >> 20}MB',
@@ -45,7 +53,7 @@ Future<void> main() async {
       publishableKey: SupabaseConfig.publishableKey,
     );
   } catch (e) {
-    debugPrint('[BLOOM_WARN][SUPABASE] Offline startup fallback: $e');
+    _logDebug('[BLOOM_WARN][SUPABASE] Offline startup fallback: $e');
   }
   runApp(const BloomLptApp());
 }
@@ -98,7 +106,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
       if (!mounted) return;
       await _appState.syncHomeWidget();
     } catch (e) {
-      debugPrint('[BLOOM_WARN][INIT] Widget sync skipped: $e');
+      _logDebug('[BLOOM_WARN][INIT] Widget sync skipped: $e');
     }
     if (!mounted) return;
 
@@ -112,7 +120,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
         );
       }
     } catch (e) {
-      debugPrint('[BLOOM_WARN][INIT] Reminder schedule skipped: $e');
+      _logDebug('[BLOOM_WARN][INIT] Reminder schedule skipped: $e');
     }
     if (!mounted) return;
 
@@ -123,7 +131,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
             .checkConnectivity(syncIfOnline: false)
             .timeout(const Duration(seconds: 3));
       } catch (e) {
-        debugPrint('[BLOOM_WARN][INIT] Connectivity check skipped: $e');
+        _logDebug('[BLOOM_WARN][INIT] Connectivity check skipped: $e');
       }
       if (!mounted) return;
     }

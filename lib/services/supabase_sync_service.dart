@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../models/bloom_models.dart';
 import 'lpt_study_algorithm.dart';
+import 'secure_supabase_storage.dart';
 
 /// Complete payload for upserting a single question's state + SM-2 memory fields
 /// into `public.user_question_states`.
@@ -75,6 +76,9 @@ class CloudUserSnapshot {
 /// and deduplicated offline-first cloud sync for Daisies&Drills: Bloom LPT.
 class SupabaseSyncService {
   static bool _initialized = false;
+  static final SecureSupabaseLocalStorage _secureStorage =
+      SecureSupabaseLocalStorage();
+  static final RegExp _safeMajorTagRegex = RegExp(r'[^A-Za-z0-9\s/&-]+');
 
   static Future<void> initialize({
     required String url,
@@ -84,6 +88,9 @@ class SupabaseSyncService {
     await Supabase.initialize(
       url: url,
       publishableKey: publishableKey,
+      authOptions: FlutterAuthClientOptions(
+        localStorage: _secureStorage,
+      ),
     );
     _initialized = true;
   }
@@ -188,9 +195,14 @@ class SupabaseSyncService {
   }
 
   Future<void> signOut() async {
-    final client = _client;
-    if (client == null) return;
-    await client.auth.signOut();
+    try {
+      final client = _client;
+      if (client != null) {
+        await client.auth.signOut();
+      }
+    } finally {
+      await _secureStorage.removePersistedSession();
+    }
   }
 
   Future<List<LptQuestion>> fetchPublishedCmsQuestions({
@@ -208,8 +220,11 @@ class SupabaseSyncService {
       if (level == LptLevel.elementary) {
         query = query.isFilter('major_tag', null);
       } else if (major != null && major.isNotEmpty) {
-        final escaped = major.replaceAll('"', '\\"');
-        query = query.or('major_tag.is.null,major_tag.eq."$escaped"');
+        // Strip characters that could alter PostgREST .or() filter syntax
+        final sanitized = major.replaceAll(_safeMajorTagRegex, '').trim();
+        if (sanitized.isNotEmpty) {
+          query = query.or('major_tag.is.null,major_tag.eq."$sanitized"');
+        }
       }
       final rows = await query;
       return rows
