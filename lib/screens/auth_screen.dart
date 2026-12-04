@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../config/supabase_config.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 
@@ -25,6 +26,64 @@ class AuthScreen extends StatefulWidget {
 enum _AuthStep { credentials, verifyCode }
 
 class _AuthScreenState extends State<AuthScreen> {
+  static const int _maxFullNameLength = 36;
+  static const int _maxEmailLength = 40;
+  static const String _supportedPasswordSymbols = r'!@#$%^&*()-_=+[]{};:,.?/';
+  static const Set<String> _supportedEmailDomains = {
+    'gmail.com',
+    'googlemail.com',
+    'yahoo.com',
+    'yahoo.com.ph',
+    'ymail.com',
+    'outlook.com',
+    'hotmail.com',
+    'live.com',
+    'msn.com',
+    'icloud.com',
+    'me.com',
+    'mac.com',
+    'proton.me',
+    'protonmail.com',
+    'zoho.com',
+    'deped.gov.ph',
+  };
+  static final RegExp _emailFormatRegex =
+      RegExp(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
+  static final RegExp _uppercaseRegex = RegExp(r'[A-Z]');
+  static final RegExp _alphanumericRegex = RegExp(r'^[A-Za-z0-9]$');
+
+  bool _isSupportedEmail(String email) {
+    if (email.isEmpty || email.length > _maxEmailLength) return false;
+    if (!_emailFormatRegex.hasMatch(email)) return false;
+    final domain = email.split('@').last.toLowerCase();
+    return _supportedEmailDomains.contains(domain) ||
+        domain.endsWith('.edu.ph') ||
+        domain.endsWith('.edu');
+  }
+
+  String? _validateStrongPassword(String password) {
+    if (password.length < 8) {
+      return 'Password must be at least 8 characters long.';
+    }
+    var hasSupportedSymbol = false;
+    for (final codeUnit in password.codeUnits) {
+      final ch = String.fromCharCode(codeUnit);
+      if (_alphanumericRegex.hasMatch(ch)) continue;
+      if (_supportedPasswordSymbols.contains(ch)) {
+        hasSupportedSymbol = true;
+        continue;
+      }
+      return 'Password contains unsupported characters. Use letters, numbers, and supported symbols ($_supportedPasswordSymbols).';
+    }
+    if (!_uppercaseRegex.hasMatch(password)) {
+      return 'Password must include at least one uppercase letter.';
+    }
+    if (!hasSupportedSymbol) {
+      return 'Password must include at least one supported symbol ($_supportedPasswordSymbols).';
+    }
+    return null;
+  }
+
   // Sign In controllers
   final _signInEmailController = TextEditingController();
   final _signInPasswordController = TextEditingController();
@@ -143,14 +202,22 @@ class _AuthScreenState extends State<AuthScreen> {
       setState(() => _errorText = 'Please enter your full name.');
       return;
     }
-    if (email.isEmpty || !email.contains('@')) {
-      setState(() => _errorText = 'Please enter a valid email address.');
+    if (fullName.length > _maxFullNameLength) {
+      setState(
+        () => _errorText = 'Please enter a shorter full name.',
+      );
       return;
     }
-    if (password.length < 8) {
+    if (!_isSupportedEmail(email)) {
       setState(
-        () => _errorText = 'Password must be at least 8 characters long.',
+        () => _errorText =
+            'Please use a supported email provider (e.g., Gmail, Yahoo, Outlook, iCloud, Proton, or .edu.ph).',
       );
+      return;
+    }
+    final passwordError = _validateStrongPassword(password);
+    if (passwordError != null) {
+      setState(() => _errorText = passwordError);
       return;
     }
 
@@ -168,13 +235,20 @@ class _AuthScreenState extends State<AuthScreen> {
         fullName: fullName,
       );
       if (!mounted) return;
-      if (needsOtp) {
+      if (needsOtp && SupabaseConfig.requireEmailConfirmation) {
         setState(() {
           _pendingEmail = email;
           _pendingPassword = password;
           _step = _AuthStep.verifyCode;
           _resendSuccess = false;
           _clearOtp();
+        });
+      } else if (needsOtp && !SupabaseConfig.requireEmailConfirmation) {
+        // Server-side Supabase "Confirm email" is still enabled, so no session
+        // was returned yet. Surface a clear testing hint without deleting OTP UI.
+        setState(() {
+          _errorText =
+              'Account created, but Supabase still requires email confirmation. Turn off "Confirm email" in Supabase → Authentication → Providers → Email for instant sign-up.';
         });
       } else {
         await _saveSignUpProfileIfProvided();
@@ -627,9 +701,13 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           textInputAction: TextInputAction.next,
+          inputFormatters: [
+            LengthLimitingTextInputFormatter(_maxEmailLength),
+            FilteringTextInputFormatter.deny(RegExp(r'\s')),
+          ],
           decoration: _stitchInputDecoration(
             context,
-            hint: 'mariaclara@example.com',
+            hint: 'mariaclara@gmail.com',
           ),
         ),
         const SizedBox(height: BloomSpacing.md),
@@ -720,6 +798,9 @@ class _AuthScreenState extends State<AuthScreen> {
           controller: _signUpNameController,
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
+          inputFormatters: [
+            LengthLimitingTextInputFormatter(_maxFullNameLength),
+          ],
           decoration: _stitchInputDecoration(
             context,
             hint: 'Maria Clara Santos',
@@ -736,9 +817,13 @@ class _AuthScreenState extends State<AuthScreen> {
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           textInputAction: TextInputAction.next,
+          inputFormatters: [
+            LengthLimitingTextInputFormatter(_maxEmailLength),
+            FilteringTextInputFormatter.deny(RegExp(r'\s')),
+          ],
           decoration: _stitchInputDecoration(
             context,
-            hint: 'mariaclara@example.com',
+            hint: 'mariaclara@gmail.com',
           ),
         ),
         const SizedBox(height: BloomSpacing.md),
@@ -751,10 +836,13 @@ class _AuthScreenState extends State<AuthScreen> {
           controller: _signUpPasswordController,
           obscureText: _obscureSignUpPassword,
           textInputAction: TextInputAction.done,
+          inputFormatters: [
+            FilteringTextInputFormatter.deny(RegExp(r'\s')),
+          ],
           onSubmitted: (_) => _submitting ? null : _submitSignUp(),
           decoration: _stitchInputDecoration(
             context,
-            hint: 'At least 8 characters',
+            hint: '8+ chars, 1 uppercase & 1 symbol',
             suffixIcon: IconButton(
               onPressed: () => setState(
                 () => _obscureSignUpPassword = !_obscureSignUpPassword,

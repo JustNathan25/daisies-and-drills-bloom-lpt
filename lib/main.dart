@@ -69,17 +69,41 @@ class BloomLptApp extends StatefulWidget {
 class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
   final BloomAppState _appState = BloomAppState();
   late bool _showingSplash = widget.showSplash;
+  double _splashProgress = 0.1;
+  String _splashStatus = 'Loading your study profile...';
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _appState.loadFromStorage().then((_) async {
-      if (!mounted) return;
+    _bootstrapApp();
+  }
+
+  void _updateSplash(double progress, String status) {
+    if (!mounted) return;
+    setState(() {
+      _splashProgress = progress;
+      _splashStatus = status;
+    });
+  }
+
+  Future<void> _bootstrapApp() async {
+    _updateSplash(0.15, 'Loading your study profile...');
+    await _appState.loadFromStorage();
+    if (!mounted) return;
+
+    _updateSplash(0.45, 'Preparing your daily drills...');
+    try {
       await _appState.syncPendingWidgetAnswer();
       if (!mounted) return;
       await _appState.syncHomeWidget();
-      if (!mounted) return;
+    } catch (e) {
+      debugPrint('[BLOOM_WARN][INIT] Widget sync skipped: $e');
+    }
+    if (!mounted) return;
+
+    _updateSplash(0.70, 'Checking study reminders...');
+    try {
       if (_appState.studyRemindersEnabled) {
         await HomeWidgetBridge.scheduleDailyReminder(
           enabled: true,
@@ -87,11 +111,32 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
           minute: _appState.studyReminderMinute,
         );
       }
-      if (!mounted) return;
-      if (!widget.bypassAuthForTest) {
-        _appState.checkConnectivity(syncIfOnline: false);
+    } catch (e) {
+      debugPrint('[BLOOM_WARN][INIT] Reminder schedule skipped: $e');
+    }
+    if (!mounted) return;
+
+    if (!widget.bypassAuthForTest) {
+      _updateSplash(0.88, 'Checking connection...');
+      try {
+        await _appState
+            .checkConnectivity(syncIfOnline: false)
+            .timeout(const Duration(seconds: 3));
+      } catch (e) {
+        debugPrint('[BLOOM_WARN][INIT] Connectivity check skipped: $e');
       }
-    });
+      if (!mounted) return;
+    }
+
+    _updateSplash(1.0, 'Ready to bloom!');
+    if (_showingSplash) {
+      if (!_appState.reducedMotion) {
+        await Future<void>.delayed(const Duration(milliseconds: 280));
+      }
+      if (mounted) {
+        setState(() => _showingSplash = false);
+      }
+    }
   }
 
   @override
@@ -128,7 +173,8 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
         if (_showingSplash) {
           home = IntroSplashScreen(
             key: const ValueKey('root_splash'),
-            onContinue: () => setState(() => _showingSplash = false),
+            progress: _splashProgress,
+            statusText: _splashStatus,
           );
         } else if (!_appState.isLoaded) {
           home = const Scaffold(

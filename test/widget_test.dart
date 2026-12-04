@@ -27,9 +27,9 @@ void main() {
       '1. AuthScreen matches Stitch Sign In & Sign Up UI (no Sample Preview)',
       (WidgetTester tester) async {
     await tester.pumpWidget(const BloomLptApp(showSplash: true));
-    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Enter Study Hub'), findsNothing);
+    expect(find.text('Replay'), findsNothing);
 
-    await tester.tap(find.text('Enter Study Hub'));
     await tester.pumpAndSettle();
 
     // Exact Stitch Sign In view by default, no Sample Preview button

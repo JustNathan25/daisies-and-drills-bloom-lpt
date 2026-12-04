@@ -143,7 +143,10 @@ void main() {
         textScale: vp.textScale,
         viewPadding: vp.viewPadding,
         platform: vp.platform,
-        child: IntroSplashScreen(onContinue: () {}),
+        child: const IntroSplashScreen(
+          progress: 0.65,
+          statusText: 'Preparing your daily drills...',
+        ),
       );
 
       final state = await _buildPopulatedState();

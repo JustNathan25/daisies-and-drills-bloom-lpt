@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
@@ -1280,6 +1281,9 @@ class _EditNameDialogState extends State<_EditNameDialog> {
         autofocus: true,
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.done,
+        inputFormatters: [
+          LengthLimitingTextInputFormatter(36),
+        ],
         onSubmitted: (value) => Navigator.pop(context, value),
         decoration: const InputDecoration(hintText: 'e.g., Maria Clara Santos'),
       ),

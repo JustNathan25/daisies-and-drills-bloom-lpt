@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirm your Bloom LPT email</title>
+</head>
+<body style="margin:0; padding:0; background-color:#F9F7F2; font-family:'Instrument Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Arial, sans-serif; color:#1B1C19;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F9F7F2; padding:32px 16px;">
+    <tr>
+      <td align="center">
+        <!-- Main Card -->
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:480px; background-color:#FFFFFF; border:1px solid #E4E2DD; border-radius:20px; overflow:hidden; box-shadow:0 6px 24px rgba(58,29,12,0.06);">
+          <!-- Sunflower Top Accent Bar -->
+          <tr>
+            <td style="height:6px; background-color:#FFC815; font-size:0; line-height:0;">&nbsp;</td>
+          </tr>
+
+          <!-- Brand Header -->
+          <tr>
+            <td align="center" style="padding:32px 28px 16px 28px; background-color:#FEFCF7;">
+              <img
+                src="https://raw.githubusercontent.com/JustNathan25/daisies-and-drills-bloom-lpt/main/assets/images/app_logo.jpg"
+                alt="Daisies &amp; Drills: Bloom LPT"
+                width="76"
+                height="76"
+                style="display:block; width:76px; height:76px; border-radius:18px; border:2px solid #FFC815; object-fit:cover; margin:0 auto 14px auto;"
+              />
+              <div style="display:inline-block; background-color:#FFEFD0; color:#3E2E00; font-size:11px; font-weight:700; letter-spacing:0.8px; text-transform:uppercase; padding:5px 12px; border-radius:9999px; margin-bottom:10px;">
+                Daisies &amp; Drills
+              </div>
+              <h1 style="margin:0; font-size:24px; line-height:30px; font-weight:700; color:#3A1D0C; letter-spacing:-0.25px;">
+                Confirm your email
+              </h1>
+              <p style="margin:8px 0 0 0; font-size:14px; line-height:21px; color:#474744;">
+                Welcome to <strong style="color:#3A1D0C;">Bloom LPT</strong>! Enter the 6-digit verification code below in the app to activate your review account.
+              </p>
+            </td>
+          </tr>
+
+          <!-- OTP Code Box -->
+          <tr>
+            <td align="center" style="padding:20px 28px 8px 28px; background-color:#FFFFFF;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#FFEFD0; border:2px solid #FFC815; border-radius:16px;">
+                <tr>
+                  <td align="center" style="padding:20px 16px;">
+                    <div style="font-size:11px; font-weight:700; letter-spacing:1.2px; text-transform:uppercase; color:#3E2E00; margin-bottom:8px;">
+                      Verification Code
+                    </div>
+                    <div style="font-family:'Source Code Pro', 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace; font-size:34px; font-weight:700; letter-spacing:10px; color:#251A00; padding-left:10px;">
+                      {{ .Token }}
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Fallback Confirmation Button -->
+          <tr>
+            <td align="center" style="padding:20px 28px 28px 28px; background-color:#FFFFFF;">
+              <p style="margin:0 0 16px 0; font-size:13px; line-height:20px; color:#474744;">
+                Prefer one-tap verification? You can also confirm with the button below:
+              </p>
+              <a
+                href="{{ .ConfirmationURL }}"
+                style="display:inline-block; background-color:#FFC815; color:#251A00; font-size:15px; font-weight:700; text-decoration:none; padding:13px 28px; border-radius:12px; border:1px solid #E5B200;"
+              >
+                Verify &amp; Continue
+              </a>
+
+              <!-- Helpful Badge -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top:24px; background-color:#F9F7F2; border:1px solid #E4E2DD; border-radius:12px;">
+                <tr>
+                  <td style="padding:12px 16px; font-size:12px; line-height:18px; color:#474744; text-align:left;">
+                    <strong style="color:#2B5000;">&#10003; Ready to bloom:</strong> Once verified, you'll complete a quick 5-step study survey so we can personalize your PRC LET drills and spaced repetition plan.
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td align="center" style="padding:18px 28px 24px 28px; background-color:#FEFCF7; border-top:1px solid #E4E2DD;">
+              <p style="margin:0; font-size:12px; line-height:18px; color:#777773;">
+                If you didn't sign up for <strong>Daisies &amp; Drills: Bloom LPT</strong>, you can safely ignore this email.
+              </p>
+              <p style="margin:8px 0 0 0; font-size:11px; color:#777773;">
+                &copy; Daisies &amp; Drills: Bloom LPT &bull; PRC LET Review Companion
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>

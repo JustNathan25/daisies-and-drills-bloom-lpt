@@ -3,55 +3,21 @@ import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
 /// Screen 1 from Google Stitch: Intro Splash Screen
-class IntroSplashScreen extends StatefulWidget {
+/// Driven by real startup initialization progress — transitions automatically
+/// once loading finishes (no manual skip/replay buttons).
+class IntroSplashScreen extends StatelessWidget {
   const IntroSplashScreen({
     super.key,
-    required this.onContinue,
-    this.autoAdvance = true,
+    this.progress = 0.0,
+    this.statusText = 'Preparing your daily drills...',
   });
 
-  final VoidCallback onContinue;
-  final bool autoAdvance;
-
-  @override
-  State<IntroSplashScreen> createState() => _IntroSplashScreenState();
-}
-
-class _IntroSplashScreenState extends State<IntroSplashScreen>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..forward();
-
-    if (widget.autoAdvance) {
-      _controller.addStatusListener((status) {
-        if (status == AnimationStatus.completed && mounted) {
-          widget.onContinue();
-        }
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _replay() {
-    _controller
-      ..reset()
-      ..forward();
-  }
+  final double progress;
+  final String statusText;
 
   @override
   Widget build(BuildContext context) {
+    final clampedProgress = progress.clamp(0.0, 1.0);
     return Scaffold(
       backgroundColor: BloomColors.surface,
       body: SafeArea(
@@ -66,23 +32,7 @@ class _IntroSplashScreenState extends State<IntroSplashScreen>
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: TextButton.icon(
-                        onPressed: _replay,
-                        icon: const Icon(
-                          Icons.replay,
-                          size: 16,
-                          color: BloomColors.onSurfaceVariant,
-                        ),
-                        label: Text(
-                          'Replay',
-                          style: BloomTypography.labelMd(
-                            color: BloomColors.onSurfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ),
+                    const SizedBox(height: BloomSpacing.lg),
                     Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
@@ -162,32 +112,19 @@ class _IntroSplashScreenState extends State<IntroSplashScreen>
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const SizedBox(height: BloomSpacing.lg),
-                        AnimatedBuilder(
-                          animation: _controller,
-                          builder: (context, _) {
-                            return Column(
-                              children: [
-                                BloomProgressBar(
-                                  value: _controller.value,
-                                  height: 8,
-                                ),
-                                const SizedBox(height: BloomSpacing.md),
-                                Text(
-                                  'Preparing your daily drills...',
-                                  style: BloomTypography.bodyMd(
-                                    color: BloomColors.onSurfaceVariant,
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
+                        BloomProgressBar(
+                          value: clampedProgress,
+                          height: 8,
                         ),
-                        const SizedBox(height: BloomSpacing.lg),
-                        BloomPrimaryButton(
-                          label: 'Enter Study Hub',
-                          icon: Icons.arrow_forward,
-                          onPressed: widget.onContinue,
+                        const SizedBox(height: BloomSpacing.md),
+                        Text(
+                          statusText,
+                          style: BloomTypography.bodyMd(
+                            color: BloomColors.onSurfaceVariant,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
+                        const SizedBox(height: BloomSpacing.md),
                       ],
                     ),
                   ],

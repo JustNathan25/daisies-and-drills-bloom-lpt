@@ -11,4 +11,10 @@ abstract final class SupabaseConfig {
     'SUPABASE_PUBLISHABLE_KEY',
     defaultValue: 'sb_publishable_2zCHVXmljxklGmTFagtsGw_Svui2Q2T',
   );
+
+  /// Feature flag for email OTP confirmation on new account sign-ups.
+  /// Kept `false` during testing (pair with Supabase Dashboard -> Authentication
+  /// -> Providers -> Email -> "Confirm email" OFF). Flip to `true` when ready
+  /// to enforce email verification via Custom SMTP (e.g. Brevo).
+  static const bool requireEmailConfirmation = false;
 }
