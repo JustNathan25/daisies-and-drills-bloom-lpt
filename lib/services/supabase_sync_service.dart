@@ -445,4 +445,27 @@ class SupabaseSyncService {
         .delete()
         .eq('user_id', user.id);
   }
+
+  /// Submits a learner's question quality report (typo, wrong key, outdated policy).
+  Future<bool> submitQuestionReport({
+    required String questionId,
+    required String reason,
+    String? details,
+  }) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return false;
+
+    final trimmedDetails = details?.trim();
+    await client.from('question_reports').insert({
+      'user_id': user.id,
+      'question_id': questionId,
+      'reason': reason,
+      'details':
+          (trimmedDetails != null && trimmedDetails.isNotEmpty)
+              ? trimmedDetails
+              : null,
+    });
+    return true;
+  }
 }

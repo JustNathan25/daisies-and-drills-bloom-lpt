@@ -4,6 +4,8 @@ import '../services/device_performance_service.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import '../widgets/report_question_sheet.dart';
+import 'materials_screen.dart';
 import 'quiz_screen.dart';
 
 /// Quiz & Exam Result Screen — Phase 7 upgrade:
@@ -288,6 +290,9 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                 final userAnswerText = userIdx != null
                     ? q.choices[userIdx]
                     : 'No answer selected';
+                final matchingModule = !isCorrect
+                    ? widget.appState.findMatchingModule(q)
+                    : null;
 
                 return Padding(
                   padding: const EdgeInsets.only(bottom: BloomSpacing.md),
@@ -304,26 +309,51 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                                 color: cs.onSurface,
                               ),
                             ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 10,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: isCorrect
-                                    ? BloomColors.successContainer
-                                    : cs.errorContainer,
-                                borderRadius:
-                                    BorderRadius.circular(BloomRadius.full),
-                              ),
-                              child: Text(
-                                isCorrect ? 'Correct' : 'Incorrect',
-                                style: BloomTypography.labelSm(
-                                  color: isCorrect
-                                      ? BloomColors.onSuccessContainer
-                                      : cs.onErrorContainer,
-                                ).copyWith(fontWeight: FontWeight.w700),
-                              ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 3,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: isCorrect
+                                        ? BloomColors.successContainer
+                                        : cs.errorContainer,
+                                    borderRadius:
+                                        BorderRadius.circular(BloomRadius.full),
+                                  ),
+                                  child: Text(
+                                    isCorrect ? 'Correct' : 'Incorrect',
+                                    style: BloomTypography.labelSm(
+                                      color: isCorrect
+                                          ? BloomColors.onSuccessContainer
+                                          : cs.onErrorContainer,
+                                    ).copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                ),
+                                const SizedBox(width: 4),
+                                IconButton(
+                                  tooltip: 'Report question',
+                                  visualDensity: VisualDensity.compact,
+                                  constraints: const BoxConstraints(
+                                    minWidth: 32,
+                                    minHeight: 32,
+                                  ),
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () => showReportQuestionSheet(
+                                    context: context,
+                                    appState: widget.appState,
+                                    question: q,
+                                  ),
+                                  icon: Icon(
+                                    Icons.flag_outlined,
+                                    size: 16,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
@@ -366,6 +396,59 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                             ).copyWith(fontSize: 13),
                           ),
                         ),
+                        if (matchingModule != null) ...[
+                          const SizedBox(height: BloomSpacing.sm),
+                          InkWell(
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.md),
+                            onTap: () => showStudyModuleReader(
+                              context: context,
+                              appState: widget.appState,
+                              module: matchingModule,
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.md),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.menu_book_outlined,
+                                    size: 16,
+                                    color: cs.onPrimaryContainer,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Text(
+                                      widget.appState.tr(
+                                        'Read Reviewer: ${matchingModule.title}',
+                                        'Basahin: ${matchingModule.title}',
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: BloomTypography.labelMd(
+                                        color: cs.onPrimaryContainer,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Icon(
+                                    Icons.chevron_right_rounded,
+                                    size: 16,
+                                    color: cs.onPrimaryContainer,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
                       ],
                     ),
                   ),

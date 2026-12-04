@@ -4,6 +4,7 @@ import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import '../widgets/report_question_sheet.dart';
 import 'quiz_result_screen.dart';
 
 /// Unified Quiz & Examination Screen supporting:
@@ -569,6 +570,24 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                       bookmarked ? Icons.bookmark : Icons.bookmark_border,
                       color: cs.secondary,
                       size: 20,
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.xs),
+                  IconButton(
+                    tooltip: 'Report question',
+                    onPressed: () => showReportQuestionSheet(
+                      context: context,
+                      appState: widget.appState,
+                      question: question,
+                    ),
+                    style: IconButton.styleFrom(
+                      backgroundColor: cs.surfaceContainerLowest,
+                      side: BorderSide(color: cs.outlineVariant),
+                    ),
+                    icon: Icon(
+                      Icons.flag_outlined,
+                      color: cs.onSurfaceVariant,
+                      size: 19,
                     ),
                   ),
                 ],

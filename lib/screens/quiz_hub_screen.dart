@@ -430,6 +430,57 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
             }),
 
             const SizedBox(height: BloomSpacing.lg),
+
+            // Build Your Own Drill Card
+            BloomCard(
+              onTap: () => _openCustomDrillBuilder(context, durationSecs),
+              padding: const EdgeInsets.all(BloomSpacing.md),
+              child: Row(
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.md),
+                    ),
+                    child: Icon(
+                      Icons.tune_rounded,
+                      color: cs.onPrimaryContainer,
+                      size: 22,
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          appState.tr(
+                            'Build Your Own Drill',
+                            'Gumawa ng Sariling Drill',
+                          ),
+                          style: BloomTypography.titleMd(color: cs.onSurface),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          appState.tr(
+                            'Mix Subject, Unseen/Missed/Saved, Difficulty & Length',
+                            'Piliin ang Subject, Status, Antas ng Hirap at Haba',
+                          ),
+                          style: BloomTypography.bodyMd(
+                            color: cs.onSurfaceVariant,
+                          ).copyWith(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                ],
+              ),
+            ),
+
+            const SizedBox(height: BloomSpacing.lg),
             Text(
               'Drill by PRC Subject Area (TOS)',
               style: BloomTypography.headlineMd(color: cs.onSurface),
@@ -544,6 +595,279 @@ class _SmallChip extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+extension _CustomDrillBuilderExt on _QuizHubScreenState {
+  void _openCustomDrillBuilder(BuildContext context, int? durationSecs) {
+    final cs = Theme.of(context).colorScheme;
+    final appState = widget.appState;
+    LptSubject? selectedSubject;
+    var statusFilter = 'all';
+    QuestionDifficulty? selectedDifficulty;
+    int? selectedLimit = 10;
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            final matchingAll = appState.buildCustomDrill(
+              subject: selectedSubject,
+              statusFilter: statusFilter,
+              difficulty: selectedDifficulty,
+            );
+            final totalAvailable = matchingAll.length;
+            final actualCount = selectedLimit == null
+                ? totalAvailable
+                : (totalAvailable < selectedLimit!
+                    ? totalAvailable
+                    : selectedLimit!);
+
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BloomSpacing.xl,
+                  BloomSpacing.md,
+                  BloomSpacing.xl,
+                  BloomSpacing.xl,
+                ),
+                child: SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Center(
+                        child: Container(
+                          width: 40,
+                          height: 4,
+                          decoration: BoxDecoration(
+                            color: cs.outlineVariant,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.lg),
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.tune_rounded,
+                            size: 20,
+                            color: cs.secondary,
+                          ),
+                          const SizedBox(width: BloomSpacing.xs),
+                          Expanded(
+                            child: Text(
+                              appState.tr(
+                                'Build Your Own Drill',
+                                'Gumawa ng Sariling Drill',
+                              ),
+                              style: BloomTypography.headlineMd(
+                                color: cs.secondary,
+                              ),
+                            ),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: totalAvailable > 0
+                                  ? cs.primaryContainer
+                                  : cs.surfaceContainer,
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.full),
+                            ),
+                            child: Text(
+                              '$totalAvailable found',
+                              style: BloomTypography.labelSm(
+                                color: totalAvailable > 0
+                                    ? cs.onPrimaryContainer
+                                    : cs.onSurfaceVariant,
+                              ).copyWith(fontWeight: FontWeight.w700),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: BloomSpacing.md),
+                      Text(
+                        'Subject',
+                        style: BloomTypography.labelMd(color: cs.secondary),
+                      ),
+                      const SizedBox(height: BloomSpacing.xs),
+                      Wrap(
+                        spacing: BloomSpacing.xs,
+                        runSpacing: BloomSpacing.xs,
+                        children: [
+                          _SmallChip(
+                            label: 'All Subjects',
+                            selected: selectedSubject == null,
+                            onTap: () =>
+                                setSheetState(() => selectedSubject = null),
+                          ),
+                          ...appState.level.activeSubjects.map(
+                            (subj) => _SmallChip(
+                              label: subj == LptSubject.specialization
+                                  ? appState.major
+                                  : subj.shortLabel,
+                              selected: selectedSubject == subj,
+                              onTap: () =>
+                                  setSheetState(() => selectedSubject = subj),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: BloomSpacing.md),
+                      Text(
+                        'Question Status',
+                        style: BloomTypography.labelMd(color: cs.secondary),
+                      ),
+                      const SizedBox(height: BloomSpacing.xs),
+                      Wrap(
+                        spacing: BloomSpacing.xs,
+                        runSpacing: BloomSpacing.xs,
+                        children: [
+                          _SmallChip(
+                            label: 'All',
+                            selected: statusFilter == 'all',
+                            onTap: () =>
+                                setSheetState(() => statusFilter = 'all'),
+                          ),
+                          _SmallChip(
+                            label: 'Unseen',
+                            selected: statusFilter == 'unseen',
+                            onTap: () =>
+                                setSheetState(() => statusFilter = 'unseen'),
+                          ),
+                          _SmallChip(
+                            label: 'Missed',
+                            selected: statusFilter == 'missed',
+                            onTap: () =>
+                                setSheetState(() => statusFilter = 'missed'),
+                          ),
+                          _SmallChip(
+                            label: 'Saved',
+                            selected: statusFilter == 'bookmarked',
+                            onTap: () => setSheetState(
+                              () => statusFilter = 'bookmarked',
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: BloomSpacing.md),
+                      Text(
+                        'Difficulty',
+                        style: BloomTypography.labelMd(color: cs.secondary),
+                      ),
+                      const SizedBox(height: BloomSpacing.xs),
+                      Wrap(
+                        spacing: BloomSpacing.xs,
+                        runSpacing: BloomSpacing.xs,
+                        children: [
+                          _SmallChip(
+                            label: 'Any',
+                            selected: selectedDifficulty == null,
+                            onTap: () =>
+                                setSheetState(() => selectedDifficulty = null),
+                          ),
+                          _SmallChip(
+                            label: 'Easy',
+                            selected:
+                                selectedDifficulty == QuestionDifficulty.easy,
+                            onTap: () => setSheetState(
+                              () =>
+                                  selectedDifficulty = QuestionDifficulty.easy,
+                            ),
+                          ),
+                          _SmallChip(
+                            label: 'Moderate',
+                            selected: selectedDifficulty ==
+                                QuestionDifficulty.moderate,
+                            onTap: () => setSheetState(
+                              () => selectedDifficulty =
+                                  QuestionDifficulty.moderate,
+                            ),
+                          ),
+                          _SmallChip(
+                            label: 'HOTS (Difficult)',
+                            selected: selectedDifficulty ==
+                                QuestionDifficulty.difficult,
+                            onTap: () => setSheetState(
+                              () => selectedDifficulty =
+                                  QuestionDifficulty.difficult,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: BloomSpacing.md),
+                      Text(
+                        'Drill Length',
+                        style: BloomTypography.labelMd(color: cs.secondary),
+                      ),
+                      const SizedBox(height: BloomSpacing.xs),
+                      Wrap(
+                        spacing: BloomSpacing.xs,
+                        runSpacing: BloomSpacing.xs,
+                        children: [5, 10, 15, 25, null].map((len) {
+                          return _SmallChip(
+                            label: len == null ? 'All' : '$len items',
+                            selected: selectedLimit == len,
+                            onTap: () =>
+                                setSheetState(() => selectedLimit = len),
+                          );
+                        }).toList(),
+                      ),
+                      const SizedBox(height: BloomSpacing.lg),
+                      BloomPrimaryButton(
+                        label: totalAvailable == 0
+                            ? 'No Matching Questions'
+                            : 'Start Custom Drill ($actualCount ${actualCount == 1 ? 'item' : 'items'})',
+                        icon: Icons.play_arrow_rounded,
+                        onPressed: totalAvailable == 0
+                            ? null
+                            : () {
+                                final pool = appState.buildCustomDrill(
+                                  subject: selectedSubject,
+                                  statusFilter: statusFilter,
+                                  difficulty: selectedDifficulty,
+                                  limit: selectedLimit,
+                                );
+                                Navigator.of(sheetContext).pop();
+                                final mode = _selectedMode == QuizMode.mockExam
+                                    ? QuizMode.practice
+                                    : _selectedMode;
+                                widget.onStartQuiz(
+                                  quizKey:
+                                      'custom_${selectedSubject?.name ?? 'all'}_${statusFilter}_${selectedDifficulty?.name ?? 'any'}',
+                                  title: 'Custom Drill',
+                                  subtitle:
+                                      '${selectedSubject?.shortLabel ?? 'All Subjects'} • ${statusFilter.toUpperCase()}',
+                                  questions: pool,
+                                  mode: mode,
+                                  subject: selectedSubject,
+                                  customDurationSeconds:
+                                      mode == QuizMode.timedDrill
+                                          ? durationSecs
+                                          : null,
+                                );
+                              },
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }

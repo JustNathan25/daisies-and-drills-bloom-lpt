@@ -287,6 +287,105 @@ class BloomAppState extends ChangeNotifier {
   int get bestStreakDays => _bestStreakDays;
   int get drillsCompleted => _drillsCompleted;
   int get dailyQuestionGoal => _dailyQuestionGoal;
+
+  /// Number of questions answered today across completed sessions and widget drills.
+  int get questionsAnsweredToday {
+    final todayYmd = _formatYmd(_now());
+    var sessionItems = 0;
+    for (final s in _sessions) {
+      final dt = DateTime.tryParse(s.timestampIso)?.toLocal();
+      if (dt != null && _formatYmd(dt) == todayYmd) {
+        sessionItems += s.totalItems;
+      }
+    }
+    var memoryItemsToday = 0;
+    for (final mem in _memoryStates.values) {
+      final dt = DateTime.tryParse(mem.lastAttemptIso ?? '')?.toLocal();
+      if (dt != null && _formatYmd(dt) == todayYmd) {
+        memoryItemsToday++;
+      }
+    }
+    return sessionItems > memoryItemsToday ? sessionItems : memoryItemsToday;
+  }
+
+  double get dailyGoalProgress {
+    if (_dailyQuestionGoal <= 0) return 0.0;
+    return (questionsAnsweredToday / _dailyQuestionGoal).clamp(0.0, 1.0);
+  }
+
+  bool get isDailyGoalMet =>
+      _dailyQuestionGoal > 0 && questionsAnsweredToday >= _dailyQuestionGoal;
+
+  /// Finds the best matching study reviewer module for a given question
+  /// (exact PRC TOS sub-category first, then subject fallback).
+  StudyModule? findMatchingModule(LptQuestion question) {
+    final activeMods = modules;
+    if (activeMods.isEmpty) return null;
+    final targetSub = question.subCategory.trim().toLowerCase();
+    for (final m in activeMods) {
+      if (m.subCategory.trim().toLowerCase() == targetSub) {
+        return m;
+      }
+    }
+    for (final m in activeMods) {
+      if (m.subject == question.subject) {
+        return m;
+      }
+    }
+    return null;
+  }
+
+  /// Builds a custom filtered drill combining Subject, Status, Difficulty, and Length.
+  List<LptQuestion> buildCustomDrill({
+    LptSubject? subject,
+    String statusFilter = 'all',
+    QuestionDifficulty? difficulty,
+    int? limit,
+  }) {
+    final base = subject == null
+        ? allQuestions
+        : questionsForSubject(subject);
+    final filtered = base.where((q) {
+      switch (statusFilter) {
+        case 'unseen':
+          if (_memoryStates.containsKey(q.id)) return false;
+          break;
+        case 'missed':
+          if (!_incorrectIds.contains(q.id)) return false;
+          break;
+        case 'bookmarked':
+          if (!_bookmarkedIds.contains(q.id)) return false;
+          break;
+      }
+      if (difficulty != null && q.difficulty != difficulty) {
+        return false;
+      }
+      return true;
+    }).toList();
+
+    if (limit != null && limit > 0 && filtered.length > limit) {
+      filtered.shuffle();
+      return filtered.take(limit).toList(growable: false);
+    }
+    return filtered;
+  }
+
+  /// Submits a question quality report to Supabase (gracefully falls back offline).
+  Future<bool> submitQuestionReport({
+    required String questionId,
+    required String reason,
+    String? details,
+  }) async {
+    try {
+      return await _sync.submitQuestionReport(
+        questionId: questionId,
+        reason: reason,
+        details: details,
+      );
+    } catch (_) {
+      return false;
+    }
+  }
   String get educationCourse => _educationCourse;
   String get priorityFocus => _priorityFocus;
   String get studyStyle => _studyStyle;

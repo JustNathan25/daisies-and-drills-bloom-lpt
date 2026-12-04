@@ -255,7 +255,11 @@ class HomeDashboardScreen extends StatelessWidget {
                   : appState.trackSummary,
               style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
             ),
-            const SizedBox(height: BloomSpacing.xl),
+            const SizedBox(height: BloomSpacing.lg),
+
+            // 1b. Daily Study Goal Progress Card
+            _DailyGoalProgressCard(appState: appState),
+            const SizedBox(height: BloomSpacing.lg),
 
             // 2. "What should I study today?" Recommended Session Card
             Text(
@@ -590,6 +594,94 @@ class _CompactMetricCard extends StatelessWidget {
           Text(
             value,
             style: BloomTypography.metricMd(color: cs.secondary),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DailyGoalProgressCard extends StatelessWidget {
+  const _DailyGoalProgressCard({required this.appState});
+
+  final BloomAppState appState;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final answered = appState.questionsAnsweredToday;
+    final goal = appState.dailyQuestionGoal;
+    final remaining = (goal - answered).clamp(0, goal);
+    final goalMet = appState.isDailyGoalMet;
+
+    return BloomCard(
+      padding: const EdgeInsets.all(BloomSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                goalMet
+                    ? Icons.check_circle_rounded
+                    : Icons.track_changes_rounded,
+                size: 18,
+                color: goalMet ? BloomColors.success : cs.secondary,
+              ),
+              const SizedBox(width: BloomSpacing.xs),
+              Expanded(
+                child: Text(
+                  appState.tr(
+                    'Daily Study Goal',
+                    'Target na Aral Ngayon',
+                  ),
+                  style: BloomTypography.titleMd(color: cs.onSurface),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              const SizedBox(width: BloomSpacing.sm),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 3,
+                ),
+                decoration: BoxDecoration(
+                  color: goalMet
+                      ? BloomColors.successContainer
+                      : cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(BloomRadius.full),
+                ),
+                child: Text(
+                  '$answered / $goal',
+                  style: BloomTypography.metricMd(
+                    color: goalMet
+                        ? BloomColors.onSuccessContainer
+                        : cs.onPrimaryContainer,
+                  ).copyWith(fontSize: 12, fontWeight: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: BloomSpacing.sm),
+          BloomProgressBar(
+            value: appState.dailyGoalProgress,
+            height: 8,
+            fillColor: goalMet ? BloomColors.success : BloomColors.primary,
+          ),
+          const SizedBox(height: 6),
+          Text(
+            goalMet
+                ? appState.tr(
+                    'Daily goal reached — keep the momentum going!',
+                    'Naabot na ang target ngayong araw — tuloy lang!',
+                  )
+                : appState.tr(
+                    '$remaining more ${remaining == 1 ? 'question' : 'questions'} to hit your daily target.',
+                    '$remaining pang tanong para maabot ang iyong target ngayon.',
+                  ),
+            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                .copyWith(fontSize: 12.5),
           ),
         ],
       ),
