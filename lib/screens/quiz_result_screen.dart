@@ -55,36 +55,47 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
     final stats = res.attemptStats ?? widget.appState.attemptStatsFor(res.quizKey);
     final strong = res.meetsPracticeTarget;
 
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
+
     return Scaffold(
       backgroundColor: cs.surface,
-      body: SafeArea(
-        child: CustomScrollView(
-          scrollCacheExtent: ScrollCacheExtent.pixels(
-            DevicePerformanceService.profile.listCacheExtent,
+      body: CustomScrollView(
+        scrollCacheExtent: ScrollCacheExtent.pixels(
+          DevicePerformanceService.profile.listCacheExtent,
+        ),
+        slivers: [
+          SliverToBoxAdapter(
+            child: BloomLivelyHeader(
+              topPadding: BloomSpacing.md,
+              bottomPadding: BloomSpacing.lg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Session Result',
+                    style: BloomTypography.headlineLg(color: headerFg),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${res.mode.label} • ${res.subtitle}',
+                    style: BloomTypography.bodyMd(color: headerSubFg),
+                  ),
+                ],
+              ),
+            ),
           ),
-          slivers: [
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                BloomSpacing.pageMargin,
-                BloomSpacing.lg,
-                BloomSpacing.pageMargin,
-                _showAnswerReview ? BloomSpacing.sm : BloomSpacing.section,
-              ),
-              sliver: SliverToBoxAdapter(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-              // Header
-              Text(
-                'Session Result',
-                style: BloomTypography.headlineLg(color: cs.secondary),
-              ),
-              Text(
-                '${res.mode.label} • ${res.subtitle}',
-                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-              ),
-              const SizedBox(height: BloomSpacing.lg),
-
+          SliverPadding(
+            padding: EdgeInsets.fromLTRB(
+              BloomSpacing.pageMargin,
+              BloomSpacing.md,
+              BloomSpacing.pageMargin,
+              _showAnswerReview ? BloomSpacing.sm : BloomSpacing.section,
+            ),
+            sliver: SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
               // Feedback Banner (honest practice framing)
               BloomCard(
                 radius: BloomRadius.xl,
@@ -303,12 +314,17 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Question ${index + 1}',
-                              style: BloomTypography.labelLg(
-                                color: cs.onSurface,
+                            Flexible(
+                              child: Text(
+                                'Question ${index + 1}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: BloomTypography.labelLg(
+                                  color: cs.onSurface,
+                                ),
                               ),
                             ),
+                            const SizedBox(width: 8),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -458,7 +474,6 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
           ),
       ],
         ),
-      ),
     );
   }
 }

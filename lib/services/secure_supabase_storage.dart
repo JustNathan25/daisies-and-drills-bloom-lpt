@@ -9,7 +9,10 @@ class SecureSupabaseLocalStorage extends LocalStorage {
   SecureSupabaseLocalStorage({FlutterSecureStorage? storage})
       : _storage = storage ??
             const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
+              aOptions: AndroidOptions(
+                encryptedSharedPreferences: true,
+                resetOnError: true,
+              ),
               iOptions: IOSOptions(
                 accessibility: KeychainAccessibility.first_unlock_this_device,
               ),
@@ -27,7 +30,8 @@ class SecureSupabaseLocalStorage extends LocalStorage {
   @override
   Future<bool> hasAccessToken() async {
     try {
-      return await _storage.containsKey(key: _persistKey);
+      final token = await _storage.read(key: _persistKey);
+      return token != null && token.isNotEmpty;
     } catch (_) {
       return false;
     }

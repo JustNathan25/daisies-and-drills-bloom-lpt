@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import '../config/supabase_config.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
+import '../widgets/bloom_components.dart';
 
 /// Official Google Stitch "Sign In & Sign Up" and "Confirm Verification Code"
 /// screens for Daisies & Drills: Bloom LPT.
@@ -23,7 +24,7 @@ class AuthScreen extends StatefulWidget {
   State<AuthScreen> createState() => _AuthScreenState();
 }
 
-enum _AuthStep { credentials, verifyCode }
+enum _AuthStep { credentials, verifyCode, changeEmail }
 
 class _AuthScreenState extends State<AuthScreen> {
   static const int _maxFullNameLength = 36;
@@ -91,7 +92,9 @@ class _AuthScreenState extends State<AuthScreen> {
   // Sign Up controllers
   final _signUpNameController = TextEditingController();
   final _signUpEmailController = TextEditingController();
+  final _signUpEmailFocusNode = FocusNode();
   final _signUpPasswordController = TextEditingController();
+  final _changeEmailController = TextEditingController();
 
   // 6-digit OTP controllers & focus nodes
   late final List<TextEditingController> _otpControllers =
@@ -111,6 +114,30 @@ class _AuthScreenState extends State<AuthScreen> {
   String _pendingEmail = '';
   String _pendingPassword = '';
   String _pendingFullName = '';
+  int? _liveLearnerCount;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadLiveLearnerCount();
+  }
+
+  Future<void> _loadLiveLearnerCount() async {
+    final count = await widget.appState.fetchTotalLearnerCount();
+    if (!mounted || count == null || count <= 0) return;
+    setState(() => _liveLearnerCount = count);
+  }
+
+  String _formatCount(int value) {
+    final s = value.toString();
+    final buf = StringBuffer();
+    for (var i = 0; i < s.length; i++) {
+      final posFromRight = s.length - i;
+      if (i > 0 && posFromRight % 3 == 0) buf.write(',');
+      buf.write(s[i]);
+    }
+    return buf.toString();
+  }
 
   @override
   void dispose() {
@@ -118,7 +145,9 @@ class _AuthScreenState extends State<AuthScreen> {
     _signInPasswordController.dispose();
     _signUpNameController.dispose();
     _signUpEmailController.dispose();
+    _signUpEmailFocusNode.dispose();
     _signUpPasswordController.dispose();
+    _changeEmailController.dispose();
     for (final c in _otpControllers) {
       c.dispose();
     }
@@ -235,20 +264,23 @@ class _AuthScreenState extends State<AuthScreen> {
         fullName: fullName,
       );
       if (!mounted) return;
-      if (needsOtp && SupabaseConfig.requireEmailConfirmation) {
+      if (needsOtp) {
+        if (!SupabaseConfig.requireEmailConfirmation) {
+          // Enter the app immediately in Verify-Later mode when email confirmation is off
+          await widget.appState.continueWithoutEmailVerification(
+            email: email,
+            fullName: fullName,
+          );
+          if (!mounted) return;
+          widget.onAuthenticated();
+          return;
+        }
         setState(() {
           _pendingEmail = email;
           _pendingPassword = password;
           _step = _AuthStep.verifyCode;
           _resendSuccess = false;
           _clearOtp();
-        });
-      } else if (needsOtp && !SupabaseConfig.requireEmailConfirmation) {
-        // Server-side Supabase "Confirm email" is still enabled, so no session
-        // was returned yet. Surface a clear testing hint without deleting OTP UI.
-        setState(() {
-          _errorText =
-              'Account created, but Supabase still requires email confirmation. Turn off "Confirm email" in Supabase → Authentication → Providers → Email for instant sign-up.';
         });
       } else {
         await _saveSignUpProfileIfProvided();
@@ -436,6 +468,7 @@ class _AuthScreenState extends State<AuthScreen> {
   InputDecoration _stitchInputDecoration(
     BuildContext context, {
     required String hint,
+    IconData? prefixIcon,
     Widget? suffixIcon,
   }) {
     final cs = Theme.of(context).colorScheme;
@@ -443,8 +476,11 @@ class _AuthScreenState extends State<AuthScreen> {
       hintText: hint,
       hintStyle: BloomTypography.bodyMd(color: cs.outline),
       filled: true,
-      fillColor: cs.surfaceContainerLowest,
+      fillColor: cs.surfaceContainerLow,
       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      prefixIcon: prefixIcon != null
+          ? Icon(prefixIcon, size: 19, color: cs.onSurfaceVariant)
+          : null,
       suffixIcon: suffixIcon,
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(BloomRadius.md),
@@ -461,103 +497,193 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  Future<void> _submitChangeEmail() async {
+    final newEmail = _changeEmailController.text.trim();
+    if (!_isSupportedEmail(newEmail)) {
+      setState(
+        () => _errorText =
+            'Please use a supported email provider (e.g., Gmail, Yahoo, Outlook, iCloud, Proton, or .edu.ph).',
+      );
+      return;
+    }
+
+    setState(() {
+      _submitting = true;
+      _errorText = null;
+      _infoText = null;
+    });
+
+    try {
+      if (_pendingPassword.isNotEmpty) {
+        final needsOtp = await widget.appState.signUpWithEmail(
+          email: newEmail,
+          password: _pendingPassword,
+          fullName: _pendingFullName,
+        );
+        if (!mounted) return;
+        if (!needsOtp) {
+          await _saveSignUpProfileIfProvided();
+          if (!mounted) return;
+          widget.onAuthenticated();
+          return;
+        }
+      } else {
+        await widget.appState.resendSignupCode(email: newEmail);
+        if (!mounted) return;
+      }
+
+      _clearOtp();
+      setState(() {
+        _pendingEmail = newEmail;
+        _signUpEmailController.text = newEmail;
+        _step = _AuthStep.verifyCode;
+        _resendSuccess = true;
+        _errorText = null;
+      });
+    } on AuthException catch (e) {
+      if (mounted) setState(() => _errorText = e.message);
+    } catch (e) {
+      if (mounted) setState(() => _errorText = 'Could not update email: $e');
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Scaffold(
       backgroundColor: cs.surface,
-      body: SafeArea(
-        child: _step == _AuthStep.credentials
-            ? _buildSignInSignUpScreen(context)
-            : _buildConfirmCodeScreen(context),
-      ),
+      body: switch (_step) {
+        _AuthStep.credentials => _buildSignInSignUpScreen(context),
+        _AuthStep.verifyCode => SafeArea(child: _buildConfirmCodeScreen(context)),
+        _AuthStep.changeEmail => SafeArea(child: _buildChangeEmailScreen(context)),
+      },
     );
   }
 
-  /// Exact Stitch "Sign In & Sign Up" Screen
+  /// Exact Stitch "Sign In & Sign Up (Lively)" Screen
   Widget _buildSignInSignUpScreen(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
 
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        return SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BloomSpacing.pageMargin,
-            vertical: BloomSpacing.xl,
-          ),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: (constraints.maxHeight - 48).clamp(0, double.infinity),
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 384),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    // Centered Brand Emblem & Welcome Header
-                    Container(
-                      width: 96,
-                      height: 96,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: cs.surfaceContainerLowest,
-                        border: Border.all(color: cs.outlineVariant, width: 2),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0F3A1D0C),
-                            blurRadius: 16,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/app_logo.jpg',
-                          fit: BoxFit.cover,
-                          cacheWidth: 192,
-                          cacheHeight: 192,
-                        ),
-                      ),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: BloomSpacing.xl),
+      child: Column(
+        children: [
+          BloomLivelyHeader(
+            topPadding: BloomSpacing.lg,
+            bottomPadding: BloomSpacing.xl,
+            child: Column(
+              children: [
+                Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: cs.surfaceContainerLowest,
+                    border: Border.all(
+                      color: cs.surfaceContainerLowest,
+                      width: 4,
                     ),
-                    const SizedBox(height: BloomSpacing.md),
-                    Text(
-                      'Bloom LPT',
-                      style: BloomTypography.displayLgMobile(
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x243A1D0C),
+                        blurRadius: 20,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: ClipOval(
+                    child: Image.asset(
+                      'assets/images/app_logo.jpg',
+                      fit: BoxFit.cover,
+                      cacheWidth: 192,
+                      cacheHeight: 192,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: BloomSpacing.md),
+                Text(
+                  'Ready to Bloom, Future LPT?',
+                  style: BloomTypography.displayLgMobile(color: headerFg),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: BloomSpacing.xs),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 320),
+                  child: Text(
+                    _isSignIn
+                        ? 'Sign in and keep your daily LPT drill streak shining.'
+                        : 'Join future Filipino teachers blooming one drill at a time.',
+                    style: BloomTypography.bodyMd(color: headerSubFg),
+                    textAlign: TextAlign.center,
+                  ),
+                ),
+                const SizedBox(height: BloomSpacing.md),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 6,
+                  ),
+                  decoration: BoxDecoration(
+                    color: cs.primaryContainer,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.local_florist,
+                        size: 16,
                         color: cs.secondary,
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: BloomSpacing.xs),
-                    Text(
-                      _isSignIn
-                          ? 'Sign in to continue your daily LPT drills.'
-                          : 'Create your study profile and start blooming.',
-                      style: BloomTypography.bodyMd(
-                        color: cs.onSurfaceVariant,
+                      const SizedBox(width: 6),
+                      Text(
+                        _liveLearnerCount != null
+                            ? '${_formatCount(_liveLearnerCount!)} ${_liveLearnerCount == 1 ? 'teacher' : 'teachers'} drilling'
+                            : 'Bloom LPT • PRC LET Reviewer',
+                        style: BloomTypography.labelMd(
+                          color: cs.onPrimaryContainer,
+                        ),
                       ),
-                      textAlign: TextAlign.center,
-                    ),
-
-                    const SizedBox(height: BloomSpacing.xl),
-
-                    // Auth Card
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(BloomSpacing.lg),
-                      decoration: BoxDecoration(
-                        color: cs.surfaceContainerLowest,
-                        borderRadius: BorderRadius.circular(BloomRadius.xl),
-                        border: Border.all(color: cs.outlineVariant),
-                        boxShadow: const [
-                          BoxShadow(
-                            color: Color(0x0A3A1D0C),
-                            blurRadius: 10,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Column(
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              BloomSpacing.pageMargin,
+              BloomSpacing.lg,
+              BloomSpacing.pageMargin,
+              0,
+            ),
+            child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 384),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      // Overlapping Elevated Auth Card
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(BloomSpacing.lg),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerLowest,
+                          borderRadius: BorderRadius.circular(BloomRadius.xl),
+                          border: Border.all(color: cs.outlineVariant),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x103A1D0C),
+                              blurRadius: 18,
+                              offset: Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           // Mode Switcher Tabs (Sign In | Sign Up)
@@ -681,9 +807,9 @@ class _AuthScreenState extends State<AuthScreen> {
               ),
             ),
           ),
-        );
-      },
-    );
+      ],
+    ),
+  );
   }
 
   Widget _buildSignInForm(BuildContext context) {
@@ -708,6 +834,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: _stitchInputDecoration(
             context,
             hint: 'mariaclara@gmail.com',
+            prefixIcon: Icons.mail_outline,
           ),
         ),
         const SizedBox(height: BloomSpacing.md),
@@ -746,6 +873,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: _stitchInputDecoration(
             context,
             hint: 'Enter your password',
+            prefixIcon: Icons.lock_outline,
             suffixIcon: IconButton(
               onPressed: () => setState(
                 () => _obscureSignInPassword = !_obscureSignInPassword,
@@ -774,9 +902,23 @@ class _AuthScreenState extends State<AuthScreen> {
                 borderRadius: BorderRadius.circular(BloomRadius.md),
               ),
             ),
-            child: Text(
-              _submitting ? 'Signing in...' : 'Sign In',
-              style: BloomTypography.labelLg(color: BloomColors.onPrimary),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _submitting ? 'Signing in...' : 'Sign In',
+                  style: BloomTypography.labelLg(color: BloomColors.onPrimary),
+                ),
+                if (!_submitting) ...[
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.arrow_forward,
+                    size: 18,
+                    color: BloomColors.onPrimary,
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -804,6 +946,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: _stitchInputDecoration(
             context,
             hint: 'Maria Clara Santos',
+            prefixIcon: Icons.person_outline,
           ),
         ),
         const SizedBox(height: BloomSpacing.md),
@@ -814,6 +957,7 @@ class _AuthScreenState extends State<AuthScreen> {
         const SizedBox(height: BloomSpacing.xs),
         TextField(
           controller: _signUpEmailController,
+          focusNode: _signUpEmailFocusNode,
           keyboardType: TextInputType.emailAddress,
           autocorrect: false,
           textInputAction: TextInputAction.next,
@@ -824,6 +968,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: _stitchInputDecoration(
             context,
             hint: 'mariaclara@gmail.com',
+            prefixIcon: Icons.mail_outline,
           ),
         ),
         const SizedBox(height: BloomSpacing.md),
@@ -843,6 +988,7 @@ class _AuthScreenState extends State<AuthScreen> {
           decoration: _stitchInputDecoration(
             context,
             hint: '8+ chars, 1 uppercase & 1 symbol',
+            prefixIcon: Icons.lock_outline,
             suffixIcon: IconButton(
               onPressed: () => setState(
                 () => _obscureSignUpPassword = !_obscureSignUpPassword,
@@ -871,9 +1017,23 @@ class _AuthScreenState extends State<AuthScreen> {
                 borderRadius: BorderRadius.circular(BloomRadius.md),
               ),
             ),
-            child: Text(
-              _submitting ? 'Creating account...' : 'Create Account',
-              style: BloomTypography.labelLg(color: BloomColors.onPrimary),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  _submitting ? 'Creating account...' : 'Create Account',
+                  style: BloomTypography.labelLg(color: BloomColors.onPrimary),
+                ),
+                if (!_submitting) ...[
+                  const SizedBox(width: 8),
+                  const Icon(
+                    Icons.arrow_forward,
+                    size: 18,
+                    color: BloomColors.onPrimary,
+                  ),
+                ],
+              ],
             ),
           ),
         ),
@@ -1026,8 +1186,10 @@ class _AuthScreenState extends State<AuthScreen> {
                                   padding: EdgeInsets.only(
                                     right: i < 5 ? BloomSpacing.sm : 0,
                                   ),
-                                  child: SizedBox(
-                                    height: 48,
+                                  child: ConstrainedBox(
+                                    constraints: const BoxConstraints(
+                                      minHeight: 50,
+                                    ),
                                     child: TextField(
                                       controller: _otpControllers[i],
                                       focusNode: _otpFocusNodes[i],
@@ -1135,7 +1297,47 @@ class _AuthScreenState extends State<AuthScreen> {
                             ),
                           ),
 
-                          const SizedBox(height: BloomSpacing.xs),
+                          // Verify later option so learners can start reviewing immediately
+                          OutlinedButton(
+                            onPressed: _submitting
+                                ? null
+                                : () async {
+                                    setState(() => _submitting = true);
+                                    try {
+                                      await widget.appState
+                                          .continueWithoutEmailVerification(
+                                        email: _pendingEmail,
+                                        fullName: _pendingFullName,
+                                      );
+                                      if (!mounted) return;
+                                      widget.onAuthenticated();
+                                    } finally {
+                                      if (mounted) {
+                                        setState(() => _submitting = false);
+                                      }
+                                    }
+                                  },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: cs.secondary,
+                              side: BorderSide(color: cs.outlineVariant),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 11,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.md),
+                              ),
+                            ),
+                            child: Text(
+                              'Verify later',
+                              style: BloomTypography.labelLg(
+                                color: cs.secondary,
+                              ),
+                            ),
+                          ),
+
+                          const SizedBox(height: BloomSpacing.sm),
 
                           // Resend code row
                           Wrap(
@@ -1180,16 +1382,224 @@ class _AuthScreenState extends State<AuthScreen> {
                     const SizedBox(height: BloomSpacing.xl),
 
                     InkWell(
-                      onTap: () => setState(() {
-                        _step = _AuthStep.credentials;
-                        _isSignIn = false;
-                        _errorText = null;
-                      }),
+                      onTap: () {
+                        _changeEmailController.clear();
+                        setState(() {
+                          _step = _AuthStep.changeEmail;
+                          _errorText = null;
+                          _infoText = null;
+                        });
+                      },
                       child: Text(
                         'Use a different email address',
                         style: BloomTypography.labelMd(
                           color: cs.onSurfaceVariant,
                         ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Dedicated "Use a different email" view that saves and returns to Verify Code
+  Widget _buildChangeEmailScreen(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+
+    return Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            BloomSpacing.pageMargin,
+            BloomSpacing.lg,
+            BloomSpacing.pageMargin,
+            0,
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              InkWell(
+                borderRadius: BorderRadius.circular(BloomRadius.full),
+                onTap: () => setState(() {
+                  _step = _AuthStep.verifyCode;
+                  _errorText = null;
+                }),
+                child: Container(
+                  width: 40,
+                  height: 40,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: cs.surfaceContainerLowest,
+                    border: Border.all(color: cs.outlineVariant),
+                  ),
+                  alignment: Alignment.center,
+                  child: Icon(
+                    Icons.arrow_back,
+                    size: 18,
+                    color: cs.secondary,
+                  ),
+                ),
+              ),
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: cs.surfaceContainerLowest,
+                  border: Border.all(color: cs.outlineVariant),
+                ),
+                child: ClipOval(
+                  child: Image.asset(
+                    'assets/images/app_logo.jpg',
+                    fit: BoxFit.cover,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(
+              BloomSpacing.pageMargin,
+              BloomSpacing.xl,
+              BloomSpacing.pageMargin,
+              BloomSpacing.section,
+            ),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 384),
+                child: Column(
+                  children: [
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cs.primaryContainer,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.alternate_email_rounded,
+                        size: 28,
+                        color: cs.secondary,
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    Text(
+                      'Enter a new email',
+                      style: BloomTypography.displayLgMobile(
+                        color: cs.secondary,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: BloomSpacing.xs),
+                    Text(
+                      'We will send a fresh 6-digit verification code to your new email address.',
+                      style: BloomTypography.bodyMd(
+                        color: cs.onSurfaceVariant,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    if (_pendingEmail.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Current: $_pendingEmail',
+                        style: BloomTypography.labelMd(color: cs.secondary),
+                        textAlign: TextAlign.center,
+                      ),
+                    ],
+                    const SizedBox(height: BloomSpacing.xl),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(BloomSpacing.lg),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLowest,
+                        borderRadius: BorderRadius.circular(BloomRadius.xl),
+                        border: Border.all(color: cs.outlineVariant),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0A3A1D0C),
+                            blurRadius: 10,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Text(
+                            'New Email Address',
+                            style: BloomTypography.labelMd(color: cs.secondary),
+                          ),
+                          const SizedBox(height: BloomSpacing.xs),
+                          TextField(
+                            controller: _changeEmailController,
+                            autofocus: true,
+                            keyboardType: TextInputType.emailAddress,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.done,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(_maxEmailLength),
+                              FilteringTextInputFormatter.deny(RegExp(r'\s')),
+                            ],
+                            onSubmitted: (_) =>
+                                _submitting ? null : _submitChangeEmail(),
+                            decoration: _stitchInputDecoration(
+                              context,
+                              hint: 'mariaclara@gmail.com',
+                              prefixIcon: Icons.mail_outline,
+                            ),
+                          ),
+                          if (_errorText != null) ...[
+                            const SizedBox(height: BloomSpacing.md),
+                            _AuthBanner(text: _errorText!, isError: true),
+                          ],
+                          const SizedBox(height: BloomSpacing.lg),
+                          ElevatedButton(
+                            onPressed: _submitting ? null : _submitChangeEmail,
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: BloomColors.primary,
+                              foregroundColor: BloomColors.onPrimary,
+                              elevation: 0,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 20,
+                                vertical: 13,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.md),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  _submitting
+                                      ? 'Saving...'
+                                      : 'Save & Send Code',
+                                  style: BloomTypography.labelLg(
+                                    color: BloomColors.onPrimary,
+                                  ),
+                                ),
+                                if (!_submitting) ...[
+                                  const SizedBox(width: 8),
+                                  const Icon(
+                                    Icons.arrow_forward,
+                                    size: 18,
+                                    color: BloomColors.onPrimary,
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ],

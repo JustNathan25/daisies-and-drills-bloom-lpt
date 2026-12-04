@@ -132,38 +132,55 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
         .map((e) => '${e.value} ${e.key.shortLabel}')
         .join(' • ');
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          BloomSpacing.pageMargin,
-          BloomSpacing.lg,
-          BloomSpacing.pageMargin,
-          BloomSpacing.section,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BloomTopHeader(
-              streakDays: appState.streakDays,
-              bestStreakDays: appState.bestStreakDays,
-              studiedToday: appState.studiedToday,
-              last7Days: appState.last7DaysActivity,
-              hasPendingSync: appState.hasPendingSync,
-              isPreviewMode: appState.isPreviewMode,
-              onOpenProfile: widget.onOpenProfile,
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BloomLivelyHeader(
+            topPadding: BloomSpacing.md,
+            bottomPadding: BloomSpacing.lg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BloomTopHeader(
+                  streakDays: appState.streakDays,
+                  bestStreakDays: appState.bestStreakDays,
+                  studiedToday: appState.studiedToday,
+                  last7Days: appState.last7DaysActivity,
+                  hasPendingSync: appState.hasPendingSync,
+                  isPreviewMode: appState.isPreviewMode,
+                  onOpenProfile: widget.onOpenProfile,
+                ),
+                const SizedBox(height: BloomSpacing.lg),
+                Text(
+                  appState.tr('Practice', 'Pagsasanay'),
+                  style: BloomTypography.headlineLg(color: headerFg),
+                ),
+                const SizedBox(height: BloomSpacing.xs),
+                Text(
+                  'Choose a mode, study at your own pace, and retake any quiz as often as you need.',
+                  style: BloomTypography.bodyMd(color: headerSubFg),
+                ),
+              ],
             ),
-            const SizedBox(height: BloomSpacing.xl),
-            Text(
-              appState.tr('Practice', 'Pagsasanay'),
-              style: BloomTypography.headlineLg(color: cs.secondary),
-            ),
-            const SizedBox(height: BloomSpacing.xs),
-            Text(
-              'Choose a mode, study at your own pace, and retake any quiz as often as you need.',
-              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: BloomSpacing.lg),
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BloomSpacing.pageMargin,
+                  BloomSpacing.md,
+                  BloomSpacing.pageMargin,
+                  0,
+                ),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
             // Mode Selector (Practice / Timed Drill / Mock Exam)
             SingleChildScrollView(
@@ -555,8 +572,12 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                 );
               }).toList(),
             ),
-          ],
-        ),
+                ],
+              ),
+            ),
+            ),
+          ),
+        ],
       ),
     );
   }

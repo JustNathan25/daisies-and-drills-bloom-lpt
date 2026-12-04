@@ -108,158 +108,178 @@ class HomeDashboardScreen extends StatelessWidget {
     final days = appState.daysUntilExam;
     final accuracy = appState.averagePracticeAccuracy;
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          BloomSpacing.pageMargin,
-          BloomSpacing.lg,
-          BloomSpacing.pageMargin,
-          BloomSpacing.section,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BloomTopHeader(
-              streakDays: appState.streakDays,
-              bestStreakDays: appState.bestStreakDays,
-              studiedToday: appState.studiedToday,
-              last7Days: appState.last7DaysActivity,
-              hasPendingSync: appState.hasPendingSync,
-              isPreviewMode: appState.isPreviewMode,
-              onOpenProfile: onOpenProfile,
-            ),
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
 
-            // Slim Messenger-style Offline Mode indicator (Home Dashboard only)
-            AnimatedSize(
-              duration: MediaQuery.disableAnimationsOf(context)
-                  ? Duration.zero
-                  : const Duration(milliseconds: 200),
-              curve: Curves.easeOutCubic,
-              child: (appState.isOffline && !appState.isPreviewMode)
-                  ? Padding(
-                      padding: const EdgeInsets.only(top: BloomSpacing.sm),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerHigh,
-                          borderRadius:
-                              BorderRadius.circular(BloomRadius.md),
-                          border: Border.all(
-                            color: cs.outlineVariant.withValues(alpha: 0.7),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              Icons.cloud_off_rounded,
-                              size: 15,
-                              color: cs.onSurfaceVariant,
-                            ),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                appState.tr(
-                                  'Offline mode • Progress saves locally',
-                                  'Offline mode • Naka-save sa device ang progreso',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: BloomTypography.labelSm(
-                                  color: cs.onSurfaceVariant,
-                                ).copyWith(fontWeight: FontWeight.w600),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            InkWell(
-                              borderRadius:
-                                  BorderRadius.circular(BloomRadius.full),
-                              onTap: () => appState.checkConnectivity(),
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 8,
-                                  vertical: 2,
-                                ),
-                                child: Text(
-                                  appState.tr('Retry', 'Subukan'),
-                                  style: BloomTypography.labelSm(
-                                    color: cs.secondary,
-                                  ).copyWith(fontWeight: FontWeight.w700),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    )
-                  : const SizedBox.shrink(),
-            ),
-
-            if (appState.isPreviewMode) ...[
-              const SizedBox(height: BloomSpacing.md),
-              BloomCard(
-                padding: const EdgeInsets.all(BloomSpacing.md),
-                backgroundColor: cs.primaryContainer,
-                borderColor: BloomColors.primary,
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.visibility_outlined,
-                      size: 18,
-                      color: cs.onPrimaryContainer,
-                    ),
-                    const SizedBox(width: BloomSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'Sample Preview — Create an account to unlock all reviewers, mock exams & cloud sync.',
-                        style: BloomTypography.labelMd(
-                          color: cs.onPrimaryContainer,
-                        ),
-                      ),
-                    ),
-                    TextButton(
-                      onPressed: onCreateAccountFromPreview,
-                      child: Text(
-                        'Sign Up',
-                        style: BloomTypography.labelLg(color: cs.secondary),
-                      ),
-                    ),
-                  ],
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // Lively Sunflower Hero Header
+          BloomLivelyHeader(
+            topPadding: BloomSpacing.md,
+            bottomPadding: BloomSpacing.lg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BloomTopHeader(
+                  streakDays: appState.streakDays,
+                  bestStreakDays: appState.bestStreakDays,
+                  studiedToday: appState.studiedToday,
+                  last7Days: appState.last7DaysActivity,
+                  hasPendingSync: appState.hasPendingSync,
+                  isPreviewMode: appState.isPreviewMode,
+                  onOpenProfile: onOpenProfile,
                 ),
-              ),
-            ],
+                const SizedBox(height: BloomSpacing.lg),
+                Text(
+                  appState.drillsCompleted == 0
+                      ? appState.tr(
+                          'Welcome, ${appState.learnerName}!',
+                          'Maligayang pagdating, ${appState.learnerName}!',
+                        )
+                      : appState.tr(
+                          'Welcome back, ${appState.learnerName}!',
+                          'Magandang balik, ${appState.learnerName}!',
+                        ),
+                  style: BloomTypography.displayLgMobile(color: headerFg),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  days != null
+                      ? '$days days to exam • ${appState.trackSummary}'
+                      : appState.trackSummary,
+                  style: BloomTypography.bodyMd(color: headerSubFg),
+                ),
+              ],
+            ),
+          ),
 
-            const SizedBox(height: BloomSpacing.xl),
+          // Main Dashboard Content
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BloomSpacing.pageMargin,
+                  BloomSpacing.md,
+                  BloomSpacing.pageMargin,
+                  0,
+                ),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  // Slim Messenger-style Offline Mode indicator (Home Dashboard only)
+                  AnimatedSize(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 200),
+                    curve: Curves.easeOutCubic,
+                    child: (appState.isOffline && !appState.isPreviewMode)
+                        ? Padding(
+                            padding:
+                                const EdgeInsets.only(bottom: BloomSpacing.sm),
+                            child: Container(
+                              width: double.infinity,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainerLowest,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.md),
+                                border: Border.all(
+                                  color: cs.outlineVariant
+                                      .withValues(alpha: 0.7),
+                                ),
+                              ),
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    Icons.cloud_off_rounded,
+                                    size: 15,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: Text(
+                                      appState.tr(
+                                        'Offline mode • Progress saves locally',
+                                        'Offline mode • Naka-save sa device ang progreso',
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: BloomTypography.labelSm(
+                                        color: cs.onSurfaceVariant,
+                                      ).copyWith(fontWeight: FontWeight.w600),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 8),
+                                  InkWell(
+                                    borderRadius: BorderRadius.circular(
+                                      BloomRadius.full,
+                                    ),
+                                    onTap: () => appState.checkConnectivity(),
+                                    child: Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                        vertical: 2,
+                                      ),
+                                      child: Text(
+                                        appState.tr('Retry', 'Subukan'),
+                                        style: BloomTypography.labelSm(
+                                          color: cs.secondary,
+                                        ).copyWith(fontWeight: FontWeight.w700),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
 
-            // 1. Personalized Greeting
-            Text(
-              appState.drillsCompleted == 0
-                  ? appState.tr(
-                      'Welcome, ${appState.learnerName}!',
-                      'Maligayang pagdating, ${appState.learnerName}!',
-                    )
-                  : appState.tr(
-                      'Welcome back, ${appState.learnerName}!',
-                      'Magandang balik, ${appState.learnerName}!',
+                  if (appState.isPreviewMode) ...[
+                    BloomCard(
+                      padding: const EdgeInsets.all(BloomSpacing.md),
+                      backgroundColor: cs.primaryContainer,
+                      borderColor: BloomColors.primary,
+                      child: Row(
+                        children: [
+                          Icon(
+                            Icons.visibility_outlined,
+                            size: 18,
+                            color: cs.onPrimaryContainer,
+                          ),
+                          const SizedBox(width: BloomSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'Sample Preview — Create an account to unlock all reviewers, mock exams & cloud sync.',
+                              style: BloomTypography.labelMd(
+                                color: cs.onPrimaryContainer,
+                              ),
+                            ),
+                          ),
+                          TextButton(
+                            onPressed: onCreateAccountFromPreview,
+                            child: Text(
+                              'Sign Up',
+                              style:
+                                  BloomTypography.labelLg(color: cs.secondary),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-              style: BloomTypography.displayLgMobile(color: cs.secondary),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              days != null
-                  ? '$days days to exam • ${appState.trackSummary}'
-                  : appState.trackSummary,
-              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: BloomSpacing.lg),
+                    const SizedBox(height: BloomSpacing.md),
+                  ],
 
-            // 1b. Daily Study Goal Progress Card
-            _DailyGoalProgressCard(appState: appState),
-            const SizedBox(height: BloomSpacing.lg),
+                  // 1b. Daily Study Goal Progress Card (floating over hero edge)
+                  _DailyGoalProgressCard(appState: appState),
+                  const SizedBox(height: BloomSpacing.lg),
 
             // 2. "What should I study today?" Recommended Session Card
             Text(
@@ -562,8 +582,12 @@ class HomeDashboardScreen extends StatelessWidget {
                 ),
               ),
             ),
-          ],
-        ),
+                ],
+              ),
+            ),
+            ),
+          ),
+        ],
       ),
     );
   }

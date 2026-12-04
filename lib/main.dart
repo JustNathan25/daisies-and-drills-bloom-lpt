@@ -192,6 +192,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
             ),
           );
         } else if (!_appState.isSignedIn &&
+            !_appState.isVerifyLaterSession &&
             !_appState.isPreviewMode &&
             !widget.bypassAuthForTest) {
           home = AuthScreen(

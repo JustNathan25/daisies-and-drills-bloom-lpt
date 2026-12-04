@@ -32,9 +32,12 @@ void main() {
 
     await tester.pumpAndSettle();
 
-    // Exact Stitch Sign In view by default, no Sample Preview button
-    expect(find.text('Bloom LPT'), findsOneWidget);
-    expect(find.text('Sign in to continue your daily LPT drills.'), findsOneWidget);
+    // Exact Stitch Sign In (Lively) view by default, no Sample Preview button
+    expect(find.text('Ready to Bloom, Future LPT?'), findsOneWidget);
+    expect(
+      find.text('Sign in and keep your daily LPT drill streak shining.'),
+      findsOneWidget,
+    );
     expect(find.text('Forgot password?'), findsOneWidget);
     expect(find.text('Continue with Google'), findsOneWidget);
     expect(find.text('Explore Sample Preview'), findsNothing);
@@ -43,7 +46,7 @@ void main() {
     await tester.tap(find.text('Sign Up'));
     await tester.pumpAndSettle();
     expect(
-      find.text('Create your study profile and start blooming.'),
+      find.text('Join future Filipino teachers blooming one drill at a time.'),
       findsOneWidget,
     );
     expect(find.text('Full Name'), findsOneWidget);

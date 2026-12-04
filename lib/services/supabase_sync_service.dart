@@ -468,4 +468,21 @@ class SupabaseSyncService {
     });
     return true;
   }
+
+  /// Fetches the live integer count of registered accounts via the hardened
+  /// `get_total_learner_count()` RPC (returns null when offline or unavailable).
+  Future<int?> fetchTotalLearnerCount() async {
+    final client = _client;
+    if (client == null) return null;
+    try {
+      final result = await client
+          .rpc('get_total_learner_count')
+          .timeout(const Duration(seconds: 3));
+      if (result is num) return result.toInt();
+      if (result is String) return int.tryParse(result);
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
 }

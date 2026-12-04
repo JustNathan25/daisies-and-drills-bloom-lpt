@@ -32,6 +32,8 @@ class BloomAppState extends ChangeNotifier {
   bool _onboardingCompleted = false;
   String? _accountUserId;
   bool _isPreviewMode = false;
+  bool _isVerifyLaterSession = false;
+  String? _pendingVerificationEmail;
   bool _isSyncing = false;
   bool _syncQueuedAfterCurrent = false;
   Future<void>? _activeSyncFuture;
@@ -112,6 +114,8 @@ class BloomAppState extends ChangeNotifier {
           _accountUserId = uid;
         }
         _isPreviewMode = false;
+        _isVerifyLaterSession = false;
+        _pendingVerificationEmail = null;
         if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
           _learnerName = _sync.userFullName!;
         }
@@ -119,6 +123,8 @@ class BloomAppState extends ChangeNotifier {
         unawaited(syncWithCloud());
       } else if (authState.event == AuthChangeEvent.signedOut) {
         _isPreviewMode = false;
+        _isVerifyLaterSession = false;
+        _pendingVerificationEmail = null;
         _accountUserId = null;
         _clearAccountLocalState();
         unawaited(_saveToStorage());
@@ -211,6 +217,8 @@ class BloomAppState extends ChangeNotifier {
   bool get isLoaded => _isLoaded;
   bool get onboardingCompleted => _onboardingCompleted;
   bool get isPreviewMode => _isPreviewMode;
+  bool get isVerifyLaterSession => _isVerifyLaterSession;
+  String? get pendingVerificationEmail => _pendingVerificationEmail;
   bool get isSignedIn => _sync.isSignedIn;
   bool get isSyncing => _isSyncing;
   bool get isOffline => _isOffline;
@@ -386,6 +394,9 @@ class BloomAppState extends ChangeNotifier {
       return false;
     }
   }
+
+  /// Fetches the live total registered learner count for the Auth hero pill.
+  Future<int?> fetchTotalLearnerCount() => _sync.fetchTotalLearnerCount();
   String get educationCourse => _educationCourse;
   String get priorityFocus => _priorityFocus;
   String get studyStyle => _studyStyle;
@@ -1081,6 +1092,8 @@ class BloomAppState extends ChangeNotifier {
         final map = jsonDecode(raw) as Map<String, dynamic>;
         _onboardingCompleted = map['onboardingCompleted'] as bool? ?? false;
         _accountUserId = map['accountUserId'] as String?;
+        _isVerifyLaterSession = map['isVerifyLaterSession'] as bool? ?? false;
+        _pendingVerificationEmail = map['pendingVerificationEmail'] as String?;
         _learnerName = map['learnerName'] as String? ?? '';
         final levelName = map['level'] as String?;
         _level = LptLevel.values.firstWhere(
@@ -1376,6 +1389,22 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> continueWithoutEmailVerification({
+    required String email,
+    String? fullName,
+  }) async {
+    _isPreviewMode = false;
+    _isVerifyLaterSession = true;
+    _pendingVerificationEmail = email.trim();
+    _clearAccountLocalState();
+    final trimmedName = fullName?.trim();
+    if (trimmedName != null && trimmedName.isNotEmpty) {
+      _learnerName = trimmedName;
+    }
+    await _saveToStorage();
+    notifyListeners();
+  }
+
   Future<void> signOut() async {
     try {
       await _sync.signOut();
@@ -1383,6 +1412,8 @@ class BloomAppState extends ChangeNotifier {
       // Allow clean local logout even when offline
     } finally {
       _isPreviewMode = false;
+      _isVerifyLaterSession = false;
+      _pendingVerificationEmail = null;
       _accountUserId = null;
       _syncQueuedAfterCurrent = false;
       _clearAccountLocalState();
@@ -1796,6 +1827,8 @@ class BloomAppState extends ChangeNotifier {
       final payload = {
         'onboardingCompleted': _onboardingCompleted,
         'accountUserId': _accountUserId,
+        'isVerifyLaterSession': _isVerifyLaterSession,
+        'pendingVerificationEmail': _pendingVerificationEmail,
         'learnerName': _learnerName,
         'level': _level.name,
         'major': _major,

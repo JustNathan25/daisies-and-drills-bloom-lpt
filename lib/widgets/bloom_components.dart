@@ -238,12 +238,17 @@ class BloomTopHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final compact = MediaQuery.sizeOf(context).width < 360;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final Color pillBg = studiedToday
-        ? BloomColors.primary
-        : (streakDays > 0 ? cs.primaryContainer : cs.surfaceContainer);
+        ? (isDark ? BloomColors.primary : cs.surfaceContainerLowest)
+        : cs.primaryContainer;
     final Color pillFg = studiedToday
-        ? BloomColors.onPrimary
-        : (streakDays > 0 ? cs.onPrimaryContainer : cs.onSurfaceVariant);
+        ? (isDark ? BloomColors.onPrimary : BloomColors.secondary)
+        : cs.onPrimaryContainer;
+    final Color brandTitleColor =
+        isDark ? BloomColors.darkOnSurface : BloomColors.secondary;
+    final Color brandSubColor =
+        isDark ? BloomColors.darkOnSurfaceVariant : BloomColors.onPrimaryContainer;
 
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -257,7 +262,10 @@ class BloomTopHeader extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: cs.surfaceContainerLowest,
-                  border: Border.all(color: BloomColors.primary, width: 1.5),
+                  border: Border.all(
+                    color: cs.surfaceContainerLowest,
+                    width: 2,
+                  ),
                 ),
                 child: ClipOval(
                   child: Image.asset(
@@ -277,7 +285,7 @@ class BloomTopHeader extends StatelessWidget {
                       'Daisies&Drills',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: BloomTypography.titleMd(color: cs.secondary),
+                      style: BloomTypography.titleMd(color: brandTitleColor),
                     ),
                     Text(
                       isPreviewMode
@@ -288,9 +296,7 @@ class BloomTopHeader extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: BloomTypography.labelSm(
-                        color: hasPendingSync
-                            ? cs.error
-                            : cs.onSurfaceVariant,
+                        color: hasPendingSync ? cs.error : brandSubColor,
                       ),
                     ),
                   ],
@@ -717,6 +723,115 @@ class BloomBottomNavBar extends StatelessWidget {
               );
             }),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lively curved Sunflower Yellow hero header from Google Stitch ("Lively"
+/// redesign). Automatically adapts to warm deep espresso in Dark Mode so it
+/// stays comfortable during late-night LPT review sessions.
+class BloomLivelyHeader extends StatelessWidget {
+  const BloomLivelyHeader({
+    super.key,
+    required this.child,
+    this.topPadding = BloomSpacing.md,
+    this.bottomPadding = 44,
+    this.useSafeArea = true,
+  });
+
+  final Widget child;
+  final double topPadding;
+  final double bottomPadding;
+  final bool useSafeArea;
+
+  static Color foregroundColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark ? BloomColors.darkOnSurface : BloomColors.secondary;
+  }
+
+  static Color subtitleColor(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return isDark
+        ? BloomColors.darkOnSurfaceVariant
+        : BloomColors.onPrimaryContainer;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? BloomColors.darkSurfaceLow : BloomColors.primary;
+    final orbPrimary = isDark
+        ? BloomColors.primary.withValues(alpha: 0.12)
+        : BloomColors.primaryContainer.withValues(alpha: 0.45);
+    final orbSecondary = isDark
+        ? BloomColors.primary.withValues(alpha: 0.08)
+        : BloomColors.primaryContainer.withValues(alpha: 0.35);
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(
+        bottom: Radius.circular(BloomRadius.xl),
+      ),
+      child: Container(
+        width: double.infinity,
+        decoration: BoxDecoration(
+          color: bgColor,
+          border: isDark
+              ? const Border(
+                  bottom: BorderSide(color: BloomColors.darkOutlineVariant),
+                )
+              : null,
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -32,
+              right: -32,
+              child: IgnorePointer(
+                child: Container(
+                  width: 144,
+                  height: 144,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: orbPrimary,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -24,
+              left: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: orbSecondary,
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(
+              top: useSafeArea,
+              bottom: false,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      BloomSpacing.pageMargin,
+                      topPadding,
+                      BloomSpacing.pageMargin,
+                      bottomPadding,
+                    ),
+                    child: child,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );

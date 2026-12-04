@@ -32,38 +32,55 @@ class MyProgressScreen extends StatelessWidget {
         appState.activeSubjects.any((s) => appState.attemptsFor(s) > 0);
     final belowFifty = appState.hasSubjectBelowFifty;
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          BloomSpacing.pageMargin,
-          BloomSpacing.lg,
-          BloomSpacing.pageMargin,
-          BloomSpacing.section,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BloomTopHeader(
-              streakDays: appState.streakDays,
-              bestStreakDays: appState.bestStreakDays,
-              studiedToday: appState.studiedToday,
-              last7Days: appState.last7DaysActivity,
-              hasPendingSync: appState.hasPendingSync,
-              isPreviewMode: appState.isPreviewMode,
-              onOpenProfile: onOpenProfile,
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BloomLivelyHeader(
+            topPadding: BloomSpacing.md,
+            bottomPadding: BloomSpacing.lg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BloomTopHeader(
+                  streakDays: appState.streakDays,
+                  bestStreakDays: appState.bestStreakDays,
+                  studiedToday: appState.studiedToday,
+                  last7Days: appState.last7DaysActivity,
+                  hasPendingSync: appState.hasPendingSync,
+                  isPreviewMode: appState.isPreviewMode,
+                  onOpenProfile: onOpenProfile,
+                ),
+                const SizedBox(height: BloomSpacing.lg),
+                Text(
+                  appState.tr('Progress', 'Progreso'),
+                  style: BloomTypography.headlineLg(color: headerFg),
+                ),
+                const SizedBox(height: BloomSpacing.xs),
+                Text(
+                  'PRC-weighted practice performance (${appState.level.weightSummary}). Practice scores guide your review and are not an official PRC exam guarantee.',
+                  style: BloomTypography.bodyMd(color: headerSubFg),
+                ),
+              ],
             ),
-            const SizedBox(height: BloomSpacing.xl),
-            Text(
-              appState.tr('Progress', 'Progreso'),
-              style: BloomTypography.headlineLg(color: cs.secondary),
-            ),
-            const SizedBox(height: BloomSpacing.xs),
-            Text(
-              'PRC-weighted practice performance (${appState.level.weightSummary}). Practice scores guide your review and are not an official PRC exam guarantee.',
-              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: BloomSpacing.xl),
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BloomSpacing.pageMargin,
+                  BloomSpacing.md,
+                  BloomSpacing.pageMargin,
+                  0,
+                ),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
             // Practice Accuracy Summary Card
             BloomCard(
@@ -342,8 +359,12 @@ class MyProgressScreen extends StatelessWidget {
                   ),
                 ),
               ),
-          ],
-        ),
+                ],
+              ),
+            ),
+            ),
+          ),
+        ],
       ),
     );
   }

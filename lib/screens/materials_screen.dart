@@ -397,38 +397,55 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
       return matchesSaved && matchesSubject && matchesQuery;
     }).toList();
 
-    return SafeArea(
-      bottom: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          BloomSpacing.pageMargin,
-          BloomSpacing.lg,
-          BloomSpacing.pageMargin,
-          BloomSpacing.section,
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BloomTopHeader(
-              streakDays: widget.appState.streakDays,
-              bestStreakDays: widget.appState.bestStreakDays,
-              studiedToday: widget.appState.studiedToday,
-              last7Days: widget.appState.last7DaysActivity,
-              hasPendingSync: widget.appState.hasPendingSync,
-              isPreviewMode: widget.appState.isPreviewMode,
-              onOpenProfile: widget.onOpenProfile,
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
+
+    return SingleChildScrollView(
+      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          BloomLivelyHeader(
+            topPadding: BloomSpacing.md,
+            bottomPadding: BloomSpacing.lg,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                BloomTopHeader(
+                  streakDays: widget.appState.streakDays,
+                  bestStreakDays: widget.appState.bestStreakDays,
+                  studiedToday: widget.appState.studiedToday,
+                  last7Days: widget.appState.last7DaysActivity,
+                  hasPendingSync: widget.appState.hasPendingSync,
+                  isPreviewMode: widget.appState.isPreviewMode,
+                  onOpenProfile: widget.onOpenProfile,
+                ),
+                const SizedBox(height: BloomSpacing.lg),
+                Text(
+                  widget.appState.tr('Learn', 'Mag-aral'),
+                  style: BloomTypography.headlineLg(color: headerFg),
+                ),
+                const SizedBox(height: BloomSpacing.xs),
+                Text(
+                  'Read short PRC reviewers, then practice directly from each lesson.',
+                  style: BloomTypography.bodyMd(color: headerSubFg),
+                ),
+              ],
             ),
-            const SizedBox(height: BloomSpacing.xl),
-            Text(
-              widget.appState.tr('Learn', 'Mag-aral'),
-              style: BloomTypography.headlineLg(color: cs.secondary),
-            ),
-            const SizedBox(height: BloomSpacing.xs),
-            Text(
-              'Read short PRC reviewers, then practice directly from each lesson.',
-              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: BloomSpacing.lg),
+          ),
+          Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 720),
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BloomSpacing.pageMargin,
+                  BloomSpacing.md,
+                  BloomSpacing.pageMargin,
+                  0,
+                ),
+                child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
 
             TextField(
               controller: _searchController,
@@ -669,8 +686,12 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                 ),
               ),
             ),
-          ],
-        ),
+                ],
+              ),
+            ),
+            ),
+          ),
+        ],
       ),
     );
   }

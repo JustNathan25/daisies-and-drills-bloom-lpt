@@ -580,68 +580,85 @@ class ProfileScreen extends StatelessWidget {
         final days = appState.daysUntilExam;
         final initials = _initialsFor(appState.learnerName);
 
+        final headerFg = BloomLivelyHeader.foregroundColor(context);
+
         return Scaffold(
           backgroundColor: cs.surface,
-          appBar: AppBar(
-            title: Text(
-              appState.tr('Profile', 'Profile'),
-              style: BloomTypography.titleLg(color: cs.secondary),
-            ),
-            actions: [
-              Padding(
-                padding: const EdgeInsets.only(right: BloomSpacing.md),
-                child: Center(
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(BloomRadius.full),
-                    onTap: () => showBloomStreakSheet(
-                      context: context,
-                      streakDays: appState.streakDays,
-                      bestStreakDays: appState.bestStreakDays,
-                      studiedToday: appState.studiedToday,
-                      last7Days: appState.last7DaysActivity,
-                    ),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 5,
-                      ),
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer,
-                        borderRadius: BorderRadius.circular(BloomRadius.full),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(
-                            Icons.local_florist,
-                            size: 14,
-                            color: cs.onPrimaryContainer,
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            '${appState.streakDays}-day streak',
-                            style: BloomTypography.labelMd(
-                              color: cs.onPrimaryContainer,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
           body: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(
-              BloomSpacing.pageMargin,
-              BloomSpacing.md,
-              BloomSpacing.pageMargin,
-              BloomSpacing.section,
-            ),
+            padding: const EdgeInsets.only(bottom: BloomSpacing.section),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                BloomLivelyHeader(
+                  topPadding: BloomSpacing.sm,
+                  bottomPadding: BloomSpacing.md,
+                  child: Row(
+                    children: [
+                      if (Navigator.of(context).canPop())
+                        IconButton(
+                          onPressed: () => Navigator.of(context).pop(),
+                          icon: Icon(Icons.arrow_back, color: headerFg),
+                        ),
+                      Expanded(
+                        child: Text(
+                          appState.tr('Profile', 'Profile'),
+                          style: BloomTypography.headlineMd(color: headerFg),
+                        ),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                        onTap: () => showBloomStreakSheet(
+                          context: context,
+                          streakDays: appState.streakDays,
+                          bestStreakDays: appState.bestStreakDays,
+                          studiedToday: appState.studiedToday,
+                          last7Days: appState.last7DaysActivity,
+                        ),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.local_florist,
+                                size: 14,
+                                color: cs.onPrimaryContainer,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${appState.streakDays}-day streak',
+                                style: BloomTypography.labelMd(
+                                  color: cs.onPrimaryContainer,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        BloomSpacing.pageMargin,
+                        BloomSpacing.md,
+                        BloomSpacing.pageMargin,
+                        0,
+                      ),
+                      child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                 // 1. Student Identity Card (Exact Stitch Layout, Fully Interactive)
                 BloomCard(
                   radius: BloomRadius.xl,
@@ -1094,6 +1111,11 @@ class ProfileScreen extends StatelessWidget {
                           : appState.tr('Log Out', 'Mag-log Out'),
                       style: BloomTypography.labelLg(color: cs.error),
                     ),
+                  ),
+                ),
+                      ],
+                    ),
+                  ),
                   ),
                 ),
               ],

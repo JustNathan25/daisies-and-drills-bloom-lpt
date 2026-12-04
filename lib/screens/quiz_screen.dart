@@ -453,6 +453,9 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
     final bookmarked = widget.appState.isBookmarked(question.id);
     const optionLetters = ['A', 'B', 'C', 'D'];
 
+    final headerFg = BloomLivelyHeader.foregroundColor(context);
+    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
+
     return PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
@@ -461,47 +464,52 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
         }
       },
       child: Scaffold(
-      backgroundColor: cs.surface,
-      body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            BloomSpacing.pageMargin,
-            BloomSpacing.md,
-            BloomSpacing.pageMargin,
-            BloomSpacing.lg,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Top bar
-              Row(
+        backgroundColor: cs.surface,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Compact Lively Sunflower Quiz Header
+            BloomLivelyHeader(
+              topPadding: BloomSpacing.sm,
+              bottomPadding: BloomSpacing.md,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (widget.showBackButton)
-                    IconButton(
-                      onPressed: _handleExit,
-                      icon: Icon(Icons.arrow_back, color: cs.secondary),
-                    ),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          widget.title,
-                          style: BloomTypography.titleLg(color: cs.onSurface),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                  Row(
+                    children: [
+                      if (widget.showBackButton)
+                        IconButton(
+                          onPressed: _handleExit,
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(
+                            minWidth: 36,
+                            minHeight: 36,
+                          ),
+                          icon: Icon(Icons.arrow_back, color: headerFg),
                         ),
-                        Text(
-                          '${question.subCategory} • ${question.difficulty.label}',
-                          style: BloomTypography.bodyMd(
-                            color: cs.onSurfaceVariant,
-                          ).copyWith(fontSize: 13),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      if (widget.showBackButton) const SizedBox(width: 4),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              widget.title,
+                              style: BloomTypography.titleLg(color: headerFg),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Text(
+                              '${question.subCategory} • ${question.difficulty.label}',
+                              style: BloomTypography.bodyMd(
+                                color: headerSubFg,
+                              ).copyWith(fontSize: 13),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
+                      ),
                   if (_isTimed) ...[
                     ValueListenableBuilder<int>(
                       valueListenable: _remainingSecondsNotifier,
@@ -544,17 +552,24 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                   IconButton(
                     tooltip: 'Question navigator',
                     onPressed: _openQuestionNavigator,
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                     style: IconButton.styleFrom(
                       backgroundColor: cs.surfaceContainerLowest,
                       side: BorderSide(color: cs.outlineVariant),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     icon: Icon(
                       Icons.grid_view_rounded,
                       color: cs.secondary,
-                      size: 19,
+                      size: 18,
                     ),
                   ),
-                  const SizedBox(width: BloomSpacing.xs),
+                  const SizedBox(width: 4),
                   IconButton(
                     tooltip: 'Bookmark question',
                     onPressed: () {
@@ -562,17 +577,24 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                         widget.appState.toggleBookmark(question.id);
                       });
                     },
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                     style: IconButton.styleFrom(
                       backgroundColor: cs.surfaceContainerLowest,
                       side: BorderSide(color: cs.outlineVariant),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     icon: Icon(
                       bookmarked ? Icons.bookmark : Icons.bookmark_border,
                       color: cs.secondary,
-                      size: 20,
+                      size: 18,
                     ),
                   ),
-                  const SizedBox(width: BloomSpacing.xs),
+                  const SizedBox(width: 4),
                   IconButton(
                     tooltip: 'Report question',
                     onPressed: () => showReportQuestionSheet(
@@ -580,19 +602,26 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                       appState: widget.appState,
                       question: question,
                     ),
+                    padding: EdgeInsets.zero,
+                    visualDensity: VisualDensity.compact,
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                     style: IconButton.styleFrom(
                       backgroundColor: cs.surfaceContainerLowest,
                       side: BorderSide(color: cs.outlineVariant),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     icon: Icon(
                       Icons.flag_outlined,
                       color: cs.onSurfaceVariant,
-                      size: 19,
+                      size: 18,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: BloomSpacing.md),
+              const SizedBox(height: BloomSpacing.sm),
 
               // Question progress + Bloom cognitive level
               SizedBox(
@@ -606,7 +635,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                     Text(
                       'Question ${_currentIndex + 1} of ${widget.questions.length}',
                       style: BloomTypography.metricMd(
-                        color: cs.onSurfaceVariant,
+                        color: headerFg,
                       ).copyWith(fontSize: 13),
                     ),
                     Wrap(
@@ -668,12 +697,34 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                 ),
               ),
               const SizedBox(height: BloomSpacing.sm),
-              BloomProgressBar(value: progress, height: 8),
-              const SizedBox(height: BloomSpacing.lg),
+              BloomProgressBar(
+                value: progress,
+                height: 8,
+                fillColor: Theme.of(context).brightness == Brightness.dark
+                    ? BloomColors.primary
+                    : BloomColors.secondary,
+              ),
+                ],
+              ),
+            ),
 
-              // Prompt + choices + rationale (subtle 180ms fade between questions)
-              Expanded(
-                child: AnimatedSwitcher(
+            // Prompt + choices + rationale + footer
+            Expanded(
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BloomSpacing.pageMargin,
+                    BloomSpacing.md,
+                    BloomSpacing.pageMargin,
+                    BloomSpacing.lg,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      // Prompt + choices + rationale (subtle 180ms fade between questions)
+                      Expanded(
+                        child: AnimatedSwitcher(
                   duration: MediaQuery.disableAnimationsOf(context)
                       ? Duration.zero
                       : const Duration(milliseconds: 180),
@@ -890,11 +941,14 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                   ),
                 ],
               ),
-            ],
-          ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
-    ),
     );
   }
 }
