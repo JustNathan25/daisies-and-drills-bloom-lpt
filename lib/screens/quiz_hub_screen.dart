@@ -15,10 +15,14 @@ class QuizHubScreen extends StatefulWidget {
     required this.appState,
     required this.onOpenProfile,
     required this.onStartQuiz,
+    this.requestedMode,
+    this.requestToken = 0,
   });
 
   final BloomAppState appState;
   final VoidCallback onOpenProfile;
+  final QuizMode? requestedMode;
+  final int requestToken;
   final void Function({
     required String quizKey,
     required String title,
@@ -34,9 +38,24 @@ class QuizHubScreen extends StatefulWidget {
 }
 
 class _QuizHubScreenState extends State<QuizHubScreen> {
-  QuizMode _selectedMode = QuizMode.practice;
+  late QuizMode _selectedMode = widget.requestedMode ?? QuizMode.practice;
   int _selectedItemCount = 10; // 5, 10, 15, or 0 (All)
-  int _timedMinutes = 10; // Configurable timer for Timed Drill / Mock Exam
+  late int _timedMinutes =
+      widget.requestedMode == QuizMode.mockExam ? 60 : 10;
+
+  @override
+  void didUpdateWidget(covariant QuizHubScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.requestToken != oldWidget.requestToken &&
+        widget.requestedMode != null) {
+      setState(() {
+        _selectedMode = widget.requestedMode!;
+        if (_selectedMode == QuizMode.mockExam) {
+          _timedMinutes = 60;
+        }
+      });
+    }
+  }
 
   List<LptQuestion> _pickQuestions(
     List<LptQuestion> source, {

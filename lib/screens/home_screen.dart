@@ -5,18 +5,21 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 
-/// Calm, action-first Home Dashboard answering:
-/// 1. Where am I in my review?
-/// 2. What should I study next?
-/// 3. How can I start immediately?
+/// Clean Pro Home Dashboard matching Google Stitch "Home Dashboard (Clean Pro)":
+/// 1. Refined Sunflower Header with brand lockup, streak pill, profile avatar & greeting
+/// 2. Unified Daily Study Goal & 3-Column Metrics Card (Questions, Accuracy, Coverage)
+/// 3. Up Next section (Recommended Action Card + Continue Reviewing compact row)
+/// 4. Quick Access 2×2 Grid (Study Library, Practice Quiz, Mock Exam, My Progress)
 class HomeDashboardScreen extends StatelessWidget {
   const HomeDashboardScreen({
     super.key,
     required this.appState,
     required this.onNavigateTab,
     required this.onOpenProfile,
+    this.onOpenProgress,
     required this.onOpenModule,
     required this.onStartQuiz,
+    this.onOpenPracticeMode,
     required this.onResumeDraft,
     required this.onCreateAccountFromPreview,
   });
@@ -24,6 +27,7 @@ class HomeDashboardScreen extends StatelessWidget {
   final BloomAppState appState;
   final ValueChanged<int> onNavigateTab;
   final VoidCallback onOpenProfile;
+  final VoidCallback? onOpenProgress;
   final ValueChanged<StudyModule> onOpenModule;
   final void Function({
     required String quizKey,
@@ -33,6 +37,7 @@ class HomeDashboardScreen extends StatelessWidget {
     required QuizMode mode,
     LptSubject? subject,
   }) onStartQuiz;
+  final ValueChanged<QuizMode>? onOpenPracticeMode;
   final VoidCallback onResumeDraft;
   final VoidCallback onCreateAccountFromPreview;
 
@@ -105,6 +110,9 @@ class HomeDashboardScreen extends StatelessWidget {
     final rec = appState.dailyRecommendation;
     final draft = appState.inProgressDraft;
     final unfinishedMod = appState.unfinishedModule;
+    final fallbackMod =
+        appState.modules.isNotEmpty ? appState.modules.first : null;
+    final continueMod = unfinishedMod ?? fallbackMod;
     final days = appState.daysUntilExam;
     final accuracy = appState.averagePracticeAccuracy;
 
@@ -116,475 +124,478 @@ class HomeDashboardScreen extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Lively Sunflower Hero Header
-          BloomLivelyHeader(
-            topPadding: BloomSpacing.md,
-            bottomPadding: BloomSpacing.lg,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                BloomTopHeader(
-                  streakDays: appState.streakDays,
-                  bestStreakDays: appState.bestStreakDays,
-                  studiedToday: appState.studiedToday,
-                  last7Days: appState.last7DaysActivity,
-                  hasPendingSync: appState.hasPendingSync,
-                  isPreviewMode: appState.isPreviewMode,
-                  onOpenProfile: onOpenProfile,
+          // 1. Refined Sunflower Header + Overlapping Unified Daily Goal & Stats Card
+          Stack(
+            children: [
+              // Curved Sunflower backdrop extending cleanly behind the top half of the card
+              const Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                bottom: 84,
+                child: _CleanProHeaderBackdrop(),
+              ),
+              SafeArea(
+                bottom: false,
+                child: Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 720),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        BloomSpacing.pageMargin,
+                        BloomSpacing.md,
+                        BloomSpacing.pageMargin,
+                        0,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          BloomTopHeader(
+                            streakDays: appState.streakDays,
+                            bestStreakDays: appState.bestStreakDays,
+                            studiedToday: appState.studiedToday,
+                            last7Days: appState.last7DaysActivity,
+                            hasPendingSync: appState.hasPendingSync,
+                            isPreviewMode: appState.isPreviewMode,
+                            onOpenProfile: onOpenProfile,
+                          ),
+                          const SizedBox(height: BloomSpacing.md),
+                          Text(
+                            appState.drillsCompleted == 0
+                                ? appState.tr(
+                                    'Welcome, ${appState.learnerName}',
+                                    'Maligayang pagdating, ${appState.learnerName}',
+                                  )
+                                : appState.tr(
+                                    'Welcome back, ${appState.learnerName}',
+                                    'Magandang balik, ${appState.learnerName}',
+                                  ),
+                            style: BloomTypography.headlineLg(color: headerFg),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            days != null
+                                ? '$days days to exam • ${appState.trackSummary}'
+                                : appState.trackSummary,
+                            style: BloomTypography.labelMd(color: headerSubFg),
+                          ),
+                          const SizedBox(height: BloomSpacing.lg),
+                          // Unified Daily Study Goal & 3-Column Metrics Card
+                          _UnifiedGoalAndStatsCard(
+                            appState: appState,
+                            accuracy: accuracy,
+                            onTapMetrics: () => onOpenProgress != null
+                                ? onOpenProgress!()
+                                : onNavigateTab(2),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(height: BloomSpacing.lg),
-                Text(
-                  appState.drillsCompleted == 0
-                      ? appState.tr(
-                          'Welcome, ${appState.learnerName}!',
-                          'Maligayang pagdating, ${appState.learnerName}!',
-                        )
-                      : appState.tr(
-                          'Welcome back, ${appState.learnerName}!',
-                          'Magandang balik, ${appState.learnerName}!',
-                        ),
-                  style: BloomTypography.displayLgMobile(color: headerFg),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  days != null
-                      ? '$days days to exam • ${appState.trackSummary}'
-                      : appState.trackSummary,
-                  style: BloomTypography.bodyMd(color: headerSubFg),
-                ),
-              ],
-            ),
+              ),
+            ],
           ),
 
-          // Main Dashboard Content
+          // Main Dashboard Body
           Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 720),
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(
                   BloomSpacing.pageMargin,
-                  BloomSpacing.md,
+                  BloomSpacing.lg,
                   BloomSpacing.pageMargin,
                   0,
                 ),
                 child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Slim Messenger-style Offline Mode indicator (Home Dashboard only)
-                  AnimatedSize(
-                    duration: MediaQuery.disableAnimationsOf(context)
-                        ? Duration.zero
-                        : const Duration(milliseconds: 200),
-                    curve: Curves.easeOutCubic,
-                    child: (appState.isOffline && !appState.isPreviewMode)
-                        ? Padding(
-                            padding:
-                                const EdgeInsets.only(bottom: BloomSpacing.sm),
-                            child: Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 8,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Slim Offline Mode indicator (only visible when offline)
+                    AnimatedSize(
+                      duration: MediaQuery.disableAnimationsOf(context)
+                          ? Duration.zero
+                          : const Duration(milliseconds: 200),
+                      curve: Curves.easeOutCubic,
+                      child: (appState.isOffline && !appState.isPreviewMode)
+                          ? Padding(
+                              padding: const EdgeInsets.only(
+                                bottom: BloomSpacing.md,
                               ),
-                              decoration: BoxDecoration(
-                                color: cs.surfaceContainerLowest,
-                                borderRadius:
-                                    BorderRadius.circular(BloomRadius.md),
-                                border: Border.all(
-                                  color: cs.outlineVariant
-                                      .withValues(alpha: 0.7),
+                              child: Container(
+                                width: double.infinity,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainerLowest,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.md),
+                                  border: Border.all(
+                                    color: cs.outlineVariant
+                                        .withValues(alpha: 0.7),
+                                  ),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Icon(
+                                      Icons.cloud_off_rounded,
+                                      size: 15,
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        appState.tr(
+                                          'Offline mode • Progress saves locally',
+                                          'Offline mode • Naka-save sa device ang progreso',
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: BloomTypography.labelSm(
+                                          color: cs.onSurfaceVariant,
+                                        ).copyWith(fontWeight: FontWeight.w600),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.full,
+                                      ),
+                                      onTap: () => appState.checkConnectivity(),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 2,
+                                        ),
+                                        child: Text(
+                                          appState.tr('Retry', 'Subukan'),
+                                          style: BloomTypography.labelSm(
+                                            color: cs.secondary,
+                                          ).copyWith(
+                                            fontWeight: FontWeight.w700,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    Icons.cloud_off_rounded,
-                                    size: 15,
-                                    color: cs.onSurfaceVariant,
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+
+                    if (appState.isPreviewMode) ...[
+                      BloomCard(
+                        padding: const EdgeInsets.all(BloomSpacing.md),
+                        backgroundColor: cs.primaryContainer,
+                        borderColor: BloomColors.primary,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.visibility_outlined,
+                              size: 18,
+                              color: cs.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: BloomSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                'Sample Preview — Create an account to unlock all reviewers, mock exams & cloud sync.',
+                                style: BloomTypography.labelMd(
+                                  color: cs.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: onCreateAccountFromPreview,
+                              child: Text(
+                                'Sign Up',
+                                style: BloomTypography.labelLg(
+                                  color: cs.secondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.lg),
+                    ],
+
+                    // 2. Up Next: Recommended Action Section
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          appState.tr('Up Next', 'Susunod'),
+                          style: BloomTypography.headlineMd(
+                            color: cs.secondary,
+                          ),
+                        ),
+                        Text(
+                          appState.tr(
+                            'What to study today',
+                            'Ano ang magandang aralin',
+                          ),
+                          style: BloomTypography.labelSm(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    BloomCard(
+                      radius: BloomRadius.xl,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Flexible(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
                                   ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      appState.tr(
-                                        'Offline mode • Progress saves locally',
-                                        'Offline mode • Naka-save sa device ang progreso',
-                                      ),
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BloomTypography.labelSm(
-                                        color: cs.onSurfaceVariant,
-                                      ).copyWith(fontWeight: FontWeight.w600),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  InkWell(
+                                  decoration: BoxDecoration(
+                                    color: cs.primaryContainer,
                                     borderRadius: BorderRadius.circular(
                                       BloomRadius.full,
                                     ),
-                                    onTap: () => appState.checkConnectivity(),
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 8,
-                                        vertical: 2,
-                                      ),
-                                      child: Text(
-                                        appState.tr('Retry', 'Subukan'),
-                                        style: BloomTypography.labelSm(
-                                          color: cs.secondary,
-                                        ).copyWith(fontWeight: FontWeight.w700),
-                                      ),
+                                  ),
+                                  child: Text(
+                                    'Recommended • ~${rec.estimatedMinutes} min',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BloomTypography.labelMd(
+                                      color: cs.onPrimaryContainer,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: BloomSpacing.xs),
+                              Icon(
+                                Icons.auto_awesome,
+                                size: 19,
+                                color: cs.secondary,
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: BloomSpacing.md),
+                          Text(
+                            rec.title,
+                            style: BloomTypography.headlineMd(
+                              color: cs.secondary,
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                          Text(
+                            rec.reason,
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: BloomSpacing.lg),
+                          BloomPrimaryButton(
+                            label: rec.actionLabel,
+                            icon: Icons.play_arrow_rounded,
+                            onPressed: () => _runRecommendation(context, rec),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // Continue Reviewing Compact Row
+                    if (draft != null) ...[
+                      const SizedBox(height: BloomSpacing.md),
+                      BloomCard(
+                        onTap: onResumeDraft,
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.md),
+                              ),
+                              child: Icon(
+                                Icons.play_circle_filled_rounded,
+                                color: cs.secondary,
+                                size: 20,
+                              ),
+                            ),
+                            const SizedBox(width: BloomSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    appState.tr(
+                                      'Continue Unfinished Quiz',
+                                      'Ituloy ang Quiz',
+                                    ),
+                                    style: BloomTypography.titleMd(
+                                      color: cs.secondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${draft.title} • ${draft.answeredCount}/${draft.totalItems} answered',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onSurfaceVariant,
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
-
-                  if (appState.isPreviewMode) ...[
-                    BloomCard(
-                      padding: const EdgeInsets.all(BloomSpacing.md),
-                      backgroundColor: cs.primaryContainer,
-                      borderColor: BloomColors.primary,
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.visibility_outlined,
-                            size: 18,
-                            color: cs.onPrimaryContainer,
-                          ),
-                          const SizedBox(width: BloomSpacing.sm),
-                          Expanded(
-                            child: Text(
-                              'Sample Preview — Create an account to unlock all reviewers, mock exams & cloud sync.',
-                              style: BloomTypography.labelMd(
-                                color: cs.onPrimaryContainer,
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ] else if (continueMod != null) ...[
+                      const SizedBox(height: BloomSpacing.md),
+                      BloomCard(
+                        onTap: () => onOpenModule(continueMod),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 40,
+                              height: 40,
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.md),
+                              ),
+                              child: Icon(
+                                Icons.menu_book_rounded,
+                                color: cs.secondary,
+                                size: 20,
                               ),
                             ),
+                            const SizedBox(width: BloomSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    appState.tr(
+                                      'Continue Reviewing',
+                                      'Ituloy ang Pag-aaral',
+                                    ),
+                                    style: BloomTypography.titleMd(
+                                      color: cs.secondary,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    '${continueMod.title} • ${(continueMod.progress * 100).round()}%',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    const SizedBox(height: BloomSpacing.xl),
+
+                    // 3. Quick Access 2×2 Grid
+                    Text(
+                      appState.tr('Quick Access', 'Mabilisang Access'),
+                      style: BloomTypography.headlineMd(color: cs.secondary),
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _QuickAccessCard(
+                              icon: Icons.library_books_outlined,
+                              title: appState.tr(
+                                'Study Library',
+                                'Mga Reviewer',
+                              ),
+                              subtitle:
+                                  '${appState.modules.length} review notes',
+                              onTap: () => onNavigateTab(1),
+                            ),
                           ),
-                          TextButton(
-                            onPressed: onCreateAccountFromPreview,
-                            child: Text(
-                              'Sign Up',
-                              style:
-                                  BloomTypography.labelLg(color: cs.secondary),
+                          const SizedBox(width: BloomSpacing.md),
+                          Expanded(
+                            child: _QuickAccessCard(
+                              icon: Icons.quiz_rounded,
+                              title: appState.tr(
+                                'Practice Quiz',
+                                'Practice Quiz',
+                              ),
+                              subtitle: appState.tr(
+                                'Topic drills',
+                                'Mga drill',
+                              ),
+                              highlightIcon: true,
+                              onTap: () => onOpenPracticeMode != null
+                                  ? onOpenPracticeMode!(QuizMode.practice)
+                                  : onNavigateTab(3),
                             ),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: BloomSpacing.md),
-                  ],
-
-                  // 1b. Daily Study Goal Progress Card (floating over hero edge)
-                  _DailyGoalProgressCard(appState: appState),
-                  const SizedBox(height: BloomSpacing.lg),
-
-            // 2. "What should I study today?" Recommended Session Card
-            Text(
-              appState.tr(
-                'What should I study today?',
-                'Ano ang magandang aralin ngayon?',
-              ),
-              style: BloomTypography.labelLg(color: cs.onSurfaceVariant),
-            ),
-            const SizedBox(height: BloomSpacing.sm),
-            BloomCard(
-              radius: BloomRadius.xl,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Flexible(
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.primaryContainer,
-                            borderRadius:
-                                BorderRadius.circular(BloomRadius.full),
-                          ),
-                          child: Text(
-                            'Recommended • ~${rec.estimatedMinutes} min',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: BloomTypography.labelMd(
-                              color: cs.onPrimaryContainer,
+                    IntrinsicHeight(
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: _QuickAccessCard(
+                              icon: Icons.assignment_outlined,
+                              title: appState.tr('Mock Exam', 'Mock Exam'),
+                              subtitle: appState.tr(
+                                'Timed 150-item',
+                                'Timed na pagsusulit',
+                              ),
+                              onTap: () => onOpenPracticeMode != null
+                                  ? onOpenPracticeMode!(QuizMode.mockExam)
+                                  : onNavigateTab(3),
                             ),
                           ),
-                        ),
-                      ),
-                      const SizedBox(width: BloomSpacing.xs),
-                      Icon(
-                        Icons.auto_awesome,
-                        size: 18,
-                        color: cs.secondary,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: BloomSpacing.md),
-                  Text(
-                    rec.title,
-                    style: BloomTypography.headlineMd(color: cs.onSurface),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    rec.reason,
-                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-                  ),
-                  const SizedBox(height: BloomSpacing.lg),
-                  BloomPrimaryButton(
-                    label: rec.actionLabel,
-                    icon: Icons.play_arrow,
-                    onPressed: () => _runRecommendation(context, rec),
-                  ),
-                ],
-              ),
-            ),
-
-            // 3. Continue Reviewing (Progressive Disclosure — only when unfinished exists)
-            if (draft != null) ...[
-              const SizedBox(height: BloomSpacing.lg),
-              BloomCard(
-                onTap: onResumeDraft,
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer,
-                        borderRadius: BorderRadius.circular(BloomRadius.md),
-                      ),
-                      child: Icon(
-                        Icons.play_circle_outline,
-                        color: cs.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(width: BloomSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Continue Unfinished Quiz',
-                            style: BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          Text(
-                            '${draft.title} • ${draft.answeredCount}/${draft.totalItems} answered',
-                            style: BloomTypography.bodyMd(
-                              color: cs.onSurfaceVariant,
-                            ).copyWith(fontSize: 13),
+                          const SizedBox(width: BloomSpacing.md),
+                          Expanded(
+                            child: _QuickAccessCard(
+                              icon: Icons.forum_outlined,
+                              title: appState.tr('Bloom Feed', 'Bloom Feed'),
+                              subtitle: appState.tr(
+                                'Tips & threads',
+                                'Mga tip at thread',
+                              ),
+                              onTap: () => onNavigateTab(2),
+                            ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
                   ],
                 ),
               ),
-            ] else if (unfinishedMod != null) ...[
-              const SizedBox(height: BloomSpacing.lg),
-              BloomCard(
-                onTap: () => onOpenModule(unfinishedMod),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 42,
-                      height: 42,
-                      decoration: BoxDecoration(
-                        color: cs.primaryContainer,
-                        borderRadius: BorderRadius.circular(BloomRadius.md),
-                      ),
-                      child: Icon(
-                        Icons.menu_book_outlined,
-                        color: cs.onPrimaryContainer,
-                      ),
-                    ),
-                    const SizedBox(width: BloomSpacing.md),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Continue Reviewing',
-                            style: BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          Text(
-                            '${unfinishedMod.title} • ${(unfinishedMod.progress * 100).round()}% read',
-                            style: BloomTypography.bodyMd(
-                              color: cs.onSurfaceVariant,
-                            ).copyWith(fontSize: 13),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-                  ],
-                ),
-              ),
-            ],
-
-            const SizedBox(height: BloomSpacing.xl),
-
-            // 4. Simple Practice Performance Summary
-            Row(
-              children: [
-                Expanded(
-                  child: _CompactMetricCard(
-                    label: 'Questions',
-                    value: '${appState.drillsCompleted}',
-                  ),
-                ),
-                const SizedBox(width: BloomSpacing.sm),
-                Expanded(
-                  child: _CompactMetricCard(
-                    label: 'Accuracy',
-                    value: accuracy == null ? '--' : '$accuracy%',
-                  ),
-                ),
-                const SizedBox(width: BloomSpacing.sm),
-                Expanded(
-                  child: _CompactMetricCard(
-                    label: 'Coverage',
-                    value: '${appState.reviewCoveragePercent}%',
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: BloomSpacing.xl),
-
-            // 5. Small Quick Access Section
-            Text(
-              appState.tr('Quick Access', 'Mabilisang Access'),
-              style: BloomTypography.titleLg(color: cs.onSurface),
-            ),
-            const SizedBox(height: BloomSpacing.md),
-            Row(
-              children: [
-                Expanded(
-                  child: BloomCard(
-                    padding: const EdgeInsets.all(BloomSpacing.md),
-                    onTap: () {
-                      final missed = appState.incorrectQuestions;
-                      if (missed.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'No missed questions yet — great start!',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      onStartQuiz(
-                        quizKey: 'review_mistakes',
-                        title: 'Review Missed Questions',
-                        subtitle: 'Incorrect Answers',
-                        questions: missed,
-                        mode: QuizMode.practice,
-                      );
-                    },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Icon(
-                              Icons.history_edu,
-                              size: 20,
-                              color: cs.secondary,
-                            ),
-                            BloomNumericBadge(count: appState.incorrectCount),
-                          ],
-                        ),
-                        const SizedBox(height: BloomSpacing.sm),
-                        Text(
-                          'Missed Items',
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(width: BloomSpacing.md),
-                Expanded(
-                  child: BloomCard(
-                    padding: const EdgeInsets.all(BloomSpacing.md),
-                    onTap: () {
-                      final saved = appState.bookmarkedQuestions;
-                      if (saved.isEmpty) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text(
-                              'Tap the bookmark icon during any quiz to save hard questions.',
-                            ),
-                          ),
-                        );
-                        return;
-                      }
-                      onStartQuiz(
-                        quizKey: 'bookmarked_items',
-                        title: 'Bookmarked Questions',
-                        subtitle: 'Saved for Review',
-                        questions: saved,
-                        mode: QuizMode.practice,
-                      );
-                    },
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Icon(
-                              Icons.bookmark_outline,
-                              size: 20,
-                              color: cs.secondary,
-                            ),
-                            BloomNumericBadge(count: appState.bookmarkedCount),
-                          ],
-                        ),
-                        const SizedBox(height: BloomSpacing.sm),
-                        Text(
-                          'Bookmarked',
-                          style: BloomTypography.titleMd(color: cs.onSurface),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: BloomSpacing.lg),
-
-            // 6. Secondary Link to Detailed Progress
-            Center(
-              child: TextButton.icon(
-                onPressed: () => onNavigateTab(3),
-                icon: Icon(Icons.bar_chart, size: 18, color: cs.secondary),
-                label: Text(
-                  appState.tr(
-                    'View Detailed Progress',
-                    'Tingnan ang Detalyadong Progreso',
-                  ),
-                  style: BloomTypography.labelLg(color: cs.secondary),
-                ),
-              ),
-            ),
-                ],
-              ),
-            ),
             ),
           ),
         ],
@@ -593,73 +604,140 @@ class HomeDashboardScreen extends StatelessWidget {
   }
 }
 
-class _CompactMetricCard extends StatelessWidget {
-  const _CompactMetricCard({required this.label, required this.value});
-
-  final String label;
-  final String value;
+/// Refined curved sunflower header backdrop used behind the Home hero & unified card.
+class _CleanProHeaderBackdrop extends StatelessWidget {
+  const _CleanProHeaderBackdrop();
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return BloomCard(
-      padding: const EdgeInsets.symmetric(
-        horizontal: BloomSpacing.md,
-        vertical: BloomSpacing.md,
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bgColor = isDark ? BloomColors.darkSurfaceLow : BloomColors.primary;
+    final orbPrimary = isDark
+        ? BloomColors.primary.withValues(alpha: 0.12)
+        : BloomColors.primaryContainer.withValues(alpha: 0.45);
+    final orbSecondary = isDark
+        ? BloomColors.primary.withValues(alpha: 0.08)
+        : BloomColors.primaryContainer.withValues(alpha: 0.35);
+
+    return ClipRRect(
+      borderRadius: const BorderRadius.vertical(
+        bottom: Radius.circular(BloomRadius.xl),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            value,
-            style: BloomTypography.metricMd(color: cs.secondary),
-          ),
-        ],
+      child: Container(
+        decoration: BoxDecoration(
+          color: bgColor,
+          border: isDark
+              ? const Border(
+                  bottom: BorderSide(color: BloomColors.darkOutlineVariant),
+                )
+              : null,
+        ),
+        child: Stack(
+          children: [
+            Positioned(
+              top: -32,
+              right: -32,
+              child: IgnorePointer(
+                child: Container(
+                  width: 144,
+                  height: 144,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: orbPrimary,
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 48,
+              left: -40,
+              child: IgnorePointer(
+                child: Container(
+                  width: 96,
+                  height: 96,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: orbSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
 }
 
-class _DailyGoalProgressCard extends StatelessWidget {
-  const _DailyGoalProgressCard({required this.appState});
+/// Unified Daily Study Goal & 3-Column Metrics Strip card from Clean Pro Stitch design.
+class _UnifiedGoalAndStatsCard extends StatelessWidget {
+  const _UnifiedGoalAndStatsCard({
+    required this.appState,
+    required this.accuracy,
+    required this.onTapMetrics,
+  });
 
   final BloomAppState appState;
+  final int? accuracy;
+  final VoidCallback onTapMetrics;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final answered = appState.questionsAnsweredToday;
     final goal = appState.dailyQuestionGoal;
     final remaining = (goal - answered).clamp(0, goal);
     final goalMet = appState.isDailyGoalMet;
+    final progress = appState.dailyGoalProgress;
 
-    return BloomCard(
-      padding: const EdgeInsets.all(BloomSpacing.md),
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(BloomRadius.xl),
+        border: Border.all(color: cs.outlineVariant),
+        boxShadow: isDark
+            ? const []
+            : [
+                BoxShadow(
+                  color: BloomColors.secondary.withValues(alpha: 0.06),
+                  blurRadius: 24,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+      ),
+      padding: const EdgeInsets.all(BloomSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // Top row: Target icon + Daily Study Goal + X / Y pill
           Row(
             children: [
-              Icon(
-                goalMet
-                    ? Icons.check_circle_rounded
-                    : Icons.track_changes_rounded,
-                size: 18,
-                color: goalMet ? BloomColors.success : cs.secondary,
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: goalMet
+                      ? BloomColors.successContainer
+                      : cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(BloomRadius.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  goalMet
+                      ? Icons.check_circle_rounded
+                      : Icons.track_changes_rounded,
+                  size: 18,
+                  color: goalMet
+                      ? BloomColors.onSuccessContainer
+                      : cs.secondary,
+                ),
               ),
-              const SizedBox(width: BloomSpacing.xs),
+              const SizedBox(width: BloomSpacing.sm),
               Expanded(
                 child: Text(
-                  appState.tr(
-                    'Daily Study Goal',
-                    'Target na Aral Ngayon',
-                  ),
-                  style: BloomTypography.titleMd(color: cs.onSurface),
+                  appState.tr('Daily Study Goal', 'Target na Aral Ngayon'),
+                  style: BloomTypography.titleMd(color: cs.secondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -668,7 +746,7 @@ class _DailyGoalProgressCard extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 10,
-                  vertical: 3,
+                  vertical: 4,
                 ),
                 decoration: BoxDecoration(
                   color: goalMet
@@ -687,10 +765,11 @@ class _DailyGoalProgressCard extends StatelessWidget {
               ),
             ],
           ),
-          const SizedBox(height: BloomSpacing.sm),
+          const SizedBox(height: BloomSpacing.md),
+          // Progress bar with subtle minimum pill indicator when 0%
           BloomProgressBar(
-            value: appState.dailyGoalProgress,
-            height: 8,
+            value: progress == 0 ? 0.025 : progress,
+            height: 10,
             fillColor: goalMet ? BloomColors.success : BloomColors.primary,
           ),
           const SizedBox(height: 6),
@@ -704,8 +783,167 @@ class _DailyGoalProgressCard extends StatelessWidget {
                     '$remaining more ${remaining == 1 ? 'question' : 'questions'} to hit your daily target.',
                     '$remaining pang tanong para maabot ang iyong target ngayon.',
                   ),
-            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
-                .copyWith(fontSize: 12.5),
+            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: BloomSpacing.md),
+          // Integrated 3-Column Metrics Strip (Questions | Accuracy | Coverage)
+          InkWell(
+            borderRadius: BorderRadius.circular(BloomRadius.md),
+            onTap: onTapMetrics,
+            child: Container(
+              padding: const EdgeInsets.only(top: BloomSpacing.sm),
+              decoration: BoxDecoration(
+                border: Border(
+                  top: BorderSide(color: cs.outlineVariant),
+                ),
+              ),
+              child: IntrinsicHeight(
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _MetricColumn(
+                        value: '${appState.drillsCompleted}',
+                        label: appState.tr('Questions', 'Tanong'),
+                      ),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: cs.outlineVariant,
+                    ),
+                    Expanded(
+                      child: _MetricColumn(
+                        value: accuracy == null ? '--' : '$accuracy%',
+                        label: appState.tr('Accuracy', 'Tama'),
+                      ),
+                    ),
+                    VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: cs.outlineVariant,
+                    ),
+                    Expanded(
+                      child: _MetricColumn(
+                        value: '${appState.reviewCoveragePercent}%',
+                        label: appState.tr('Coverage', 'Saklaw'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MetricColumn extends StatelessWidget {
+  const _MetricColumn({
+    required this.value,
+    required this.label,
+  });
+
+  final String value;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            value,
+            style: BloomTypography.metricMd(color: cs.secondary),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickAccessCard extends StatelessWidget {
+  const _QuickAccessCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.highlightIcon = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool highlightIcon;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return BloomCard(
+      onTap: onTap,
+      padding: const EdgeInsets.all(BloomSpacing.lg),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: highlightIcon
+                      ? BloomColors.primary
+                      : cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(BloomRadius.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  icon,
+                  size: 19,
+                  color: highlightIcon ? BloomColors.onPrimary : cs.secondary,
+                ),
+              ),
+              Icon(
+                Icons.chevron_right_rounded,
+                size: 18,
+                color: cs.onSurfaceVariant,
+              ),
+            ],
+          ),
+          const SizedBox(height: BloomSpacing.md),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                style: BloomTypography.titleMd(color: cs.secondary),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
           ),
         ],
       ),

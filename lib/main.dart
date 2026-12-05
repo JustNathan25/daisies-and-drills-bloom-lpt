@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'config/supabase_config.dart';
 import 'models/bloom_models.dart';
 import 'screens/auth_screen.dart';
+import 'screens/community_screen.dart';
 import 'screens/home_screen.dart';
 import 'screens/materials_screen.dart';
 import 'screens/onboarding_screen.dart';
@@ -244,8 +245,8 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
   }
 }
 
-/// Simplified 4-tab main shell: Home, Learn, Practice, Progress.
-/// Profile & Settings open cleanly from the top-right Profile icon.
+/// Clean Pro 5-tab main shell matching Stitch "Home Dashboard (Clean Pro)":
+/// 0: Home, 1: Learn, 2: Bloom (Community), 3: Practice, 4: Profile.
 class BloomMainShell extends StatefulWidget {
   const BloomMainShell({
     super.key,
@@ -263,6 +264,8 @@ class _BloomMainShellState extends State<BloomMainShell> {
   DateTime? _lastRoutePushAt;
   // Lazy-instantiate tabs only once visited to minimize startup work on low-end phones.
   final Set<int> _visitedTabs = {0};
+  QuizMode? _requestedPracticeMode;
+  int _practiceModeRequestToken = 0;
 
   bool _canPushRoute() {
     final now = DateTime.now();
@@ -363,28 +366,48 @@ class _BloomMainShellState extends State<BloomMainShell> {
     });
   }
 
+  void _openPracticeWithMode(QuizMode mode) {
+    setState(() {
+      _requestedPracticeMode = mode;
+      _practiceModeRequestToken++;
+      _tabIndex = 3;
+      _visitedTabs.add(3);
+    });
+  }
+
   void _openProfile() {
+    _selectTab(4);
+  }
+
+  void _openProgress() {
     if (!_canPushRoute()) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
-        builder: (_) => ProfileScreen(
-          appState: widget.appState,
-          onExitPreviewToAuth: () => widget.appState.exitPreviewMode(),
-          onOpenHome: () => _selectTab(0),
-          onOpenProgress: () => _selectTab(3),
-          onOpenSavedQuestions: () {
-            final saved = widget.appState.bookmarkedQuestions;
-            if (saved.isNotEmpty) {
+        builder: (routeCtx) => Scaffold(
+          backgroundColor: Theme.of(routeCtx).colorScheme.surface,
+          appBar: AppBar(
+            title: Text(widget.appState.tr('My Progress', 'Progreso Ko')),
+          ),
+          body: MyProgressScreen(
+            appState: widget.appState,
+            onOpenProfile: () {
+              Navigator.of(routeCtx).pop();
+              _selectTab(4);
+            },
+            onDrillWeakestTopic: (subject) {
               _lastRoutePushAt = null;
               _launchQuiz(
-                quizKey: 'bookmarked_items',
-                title: 'Saved Questions',
-                subtitle: 'Bookmarked Review',
-                questions: saved,
+                quizKey: 'weak_${subject.name}',
+                title: '${subject.shortLabel} Focus Practice',
+                subtitle: subject.fullLabel,
+                questions: widget.appState.buildAdaptiveDrill(
+                  subject: subject,
+                ),
                 mode: QuizMode.practice,
+                subject: subject,
               );
-            }
-          },
+            },
+          ),
         ),
       ),
     );
@@ -458,8 +481,10 @@ class _BloomMainShellState extends State<BloomMainShell> {
               appState: widget.appState,
               onNavigateTab: _selectTab,
               onOpenProfile: _openProfile,
+              onOpenProgress: _openProgress,
               onOpenModule: _openModule,
               onStartQuiz: _launchQuiz,
+              onOpenPracticeMode: _openPracticeWithMode,
               onResumeDraft: _resumeDraft,
               onCreateAccountFromPreview: () =>
                   widget.appState.exitPreviewMode(),
@@ -476,29 +501,43 @@ class _BloomMainShellState extends State<BloomMainShell> {
               : const SizedBox.shrink(),
           _visitedTabs.contains(2)
               ? RepaintBoundary(
-                  child: QuizHubScreen(
+                  child: BloomCommunityScreen(
                     appState: widget.appState,
                     onOpenProfile: _openProfile,
-                    onStartQuiz: _launchQuiz,
                   ),
                 )
               : const SizedBox.shrink(),
           _visitedTabs.contains(3)
               ? RepaintBoundary(
-                  child: MyProgressScreen(
+                  child: QuizHubScreen(
                     appState: widget.appState,
                     onOpenProfile: _openProfile,
-                    onDrillWeakestTopic: (subject) {
-                      _launchQuiz(
-                        quizKey: 'weak_${subject.name}',
-                        title: '${subject.shortLabel} Focus Practice',
-                        subtitle: subject.fullLabel,
-                        questions: widget.appState.buildAdaptiveDrill(
-                          subject: subject,
-                        ),
-                        mode: QuizMode.practice,
-                        subject: subject,
-                      );
+                    onStartQuiz: _launchQuiz,
+                    requestedMode: _requestedPracticeMode,
+                    requestToken: _practiceModeRequestToken,
+                  ),
+                )
+              : const SizedBox.shrink(),
+          _visitedTabs.contains(4)
+              ? RepaintBoundary(
+                  child: ProfileScreen(
+                    appState: widget.appState,
+                    onExitPreviewToAuth: () =>
+                        widget.appState.exitPreviewMode(),
+                    onOpenHome: () => _selectTab(0),
+                    onOpenProgress: _openProgress,
+                    onOpenSavedQuestions: () {
+                      final saved = widget.appState.bookmarkedQuestions;
+                      if (saved.isNotEmpty) {
+                        _lastRoutePushAt = null;
+                        _launchQuiz(
+                          quizKey: 'bookmarked_items',
+                          title: 'Saved Questions',
+                          subtitle: 'Bookmarked Review',
+                          questions: saved,
+                          mode: QuizMode.practice,
+                        );
+                      }
                     },
                   ),
                 )

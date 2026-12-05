@@ -76,6 +76,7 @@ class CloudUserSnapshot {
 /// and deduplicated offline-first cloud sync for Daisies&Drills: Bloom LPT.
 class SupabaseSyncService {
   static bool _initialized = false;
+  static bool get isInitialized => _initialized;
   static final SecureSupabaseLocalStorage _secureStorage =
       SecureSupabaseLocalStorage();
   static final RegExp _safeMajorTagRegex = RegExp(r'[^A-Za-z0-9\s/&-]+');

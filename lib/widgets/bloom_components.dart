@@ -620,6 +620,9 @@ class BloomNumericBadge extends StatelessWidget {
 
 /// Simplified 4-tab bottom navigation bar:
 /// Home, Learn, Practice, Progress (Profile & Settings live in the top-right menu).
+/// Clean Pro 5-tab bottom navigation bar from Google Stitch ("Home Dashboard
+/// (Clean Pro)") featuring the centered raised Sunflower Daisy button:
+/// 0: Home, 1: Learn, 2: Bloom (Center Daisy -> Progress), 3: Practice, 4: Profile.
 class BloomBottomNavBar extends StatelessWidget {
   const BloomBottomNavBar({
     super.key,
@@ -635,98 +638,252 @@ class BloomBottomNavBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final items = [
-      (
-        icon: Icons.home_outlined,
-        activeIcon: Icons.home,
-        label: isFilipino ? 'Tahanan' : 'Home',
-      ),
-      (
-        icon: Icons.menu_book_outlined,
-        activeIcon: Icons.menu_book,
-        label: isFilipino ? 'Mag-aral' : 'Learn',
-      ),
-      (
-        icon: Icons.quiz_outlined,
-        activeIcon: Icons.quiz,
-        label: isFilipino ? 'Pagsasanay' : 'Practice',
-      ),
-      (
-        icon: Icons.bar_chart_outlined,
-        activeIcon: Icons.bar_chart,
-        label: isFilipino ? 'Progreso' : 'Progress',
-      ),
-    ];
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    const double overhang = 16;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: cs.surfaceContainerLowest,
-        border: Border(top: BorderSide(color: cs.outlineVariant)),
-      ),
-      child: SafeArea(
-        top: false,
+    Widget buildNavItem({
+      required int index,
+      required IconData icon,
+      required IconData activeIcon,
+      required String label,
+    }) {
+      final isSelected = index == currentIndex;
+      return Expanded(
         child: Padding(
-          padding: const EdgeInsets.symmetric(
-            horizontal: BloomSpacing.sm,
-            vertical: BloomSpacing.sm,
-          ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
-            children: List.generate(items.length, (index) {
-              final item = items[index];
-              final isSelected = index == currentIndex;
-              return Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(BloomRadius.md),
-                  onTap: () => onTap(index),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: isSelected
-                                ? cs.primaryContainer
-                                : Colors.transparent,
-                            borderRadius:
-                                BorderRadius.circular(BloomRadius.full),
-                          ),
-                          child: Icon(
-                            isSelected ? item.activeIcon : item.icon,
-                            size: 22,
-                            color: isSelected
-                                ? cs.secondary
-                                : cs.onSurfaceVariant,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          item.label,
-                          style: BloomTypography.labelSm(
-                            color: isSelected
-                                ? cs.secondary
-                                : cs.onSurfaceVariant,
-                          ).copyWith(
-                            fontWeight:
-                                isSelected ? FontWeight.w700 : FontWeight.w500,
-                          ),
-                        ),
-                      ],
+          padding: const EdgeInsets.only(top: overhang + 6, bottom: 6),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(BloomRadius.md),
+            onTap: () => onTap(index),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedContainer(
+                    duration: MediaQuery.disableAnimationsOf(context)
+                        ? Duration.zero
+                        : const Duration(milliseconds: 120),
+                    curve: Curves.easeOut,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected
+                          ? cs.primaryContainer
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Icon(
+                      isSelected ? activeIcon : icon,
+                      size: 21,
+                      color: isSelected ? cs.secondary : cs.onSurfaceVariant,
                     ),
                   ),
-                ),
-              );
-            }),
+                  const SizedBox(height: 3),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.labelMd(
+                      color: isSelected ? cs.secondary : cs.onSurfaceVariant,
+                    ).copyWith(
+                      fontSize: 11.5,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
           ),
         ),
+      );
+    }
+
+    final isBloomSelected = currentIndex == 2;
+
+    return SizedBox(
+      height: overhang + 68 + bottomInset,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // Main bottom bar surface starting below the raised-button overhang
+          Positioned(
+            top: overhang,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Container(
+              decoration: BoxDecoration(
+                color: cs.surfaceContainerLowest,
+                border: Border(top: BorderSide(color: cs.outlineVariant)),
+              ),
+            ),
+          ),
+          // 5-column navigation row with full hit-testing over the raised button
+          Positioned.fill(
+            child: Padding(
+              padding: EdgeInsets.only(
+                left: BloomSpacing.sm,
+                right: BloomSpacing.sm,
+                bottom: bottomInset,
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  buildNavItem(
+                    index: 0,
+                    icon: Icons.home_outlined,
+                    activeIcon: Icons.home_rounded,
+                    label: isFilipino ? 'Tahanan' : 'Home',
+                  ),
+                  buildNavItem(
+                    index: 1,
+                    icon: Icons.menu_book_outlined,
+                    activeIcon: Icons.menu_book_rounded,
+                    label: isFilipino ? 'Mag-aral' : 'Learn',
+                  ),
+                  // Center Raised Daisy Flower Button ("Bloom")
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(BloomRadius.lg),
+                        onTap: () => onTap(2),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedContainer(
+                              duration: MediaQuery.disableAnimationsOf(context)
+                                  ? Duration.zero
+                                  : const Duration(milliseconds: 120),
+                              curve: Curves.easeOut,
+                              width: 50,
+                              height: 50,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: BloomColors.primary,
+                                border: Border.all(
+                                  color: isBloomSelected
+                                      ? (isDark
+                                          ? BloomColors.darkOnSurface
+                                          : BloomColors.secondary)
+                                      : cs.surfaceContainerLowest,
+                                  width: isBloomSelected ? 3 : 4,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: BloomColors.secondary.withValues(
+                                      alpha: isDark ? 0.35 : 0.18,
+                                    ),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 4),
+                                  ),
+                                ],
+                              ),
+                              alignment: Alignment.center,
+                              child: const _BloomDaisyFlowerIcon(size: 25),
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              'Bloom',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: BloomTypography.labelMd(
+                                color: isBloomSelected
+                                    ? cs.secondary
+                                    : cs.onSurfaceVariant,
+                              ).copyWith(
+                                fontSize: 11.5,
+                                fontWeight: isBloomSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w600,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  buildNavItem(
+                    index: 3,
+                    icon: Icons.quiz_outlined,
+                    activeIcon: Icons.quiz_rounded,
+                    label: isFilipino ? 'Sanay' : 'Practice',
+                  ),
+                  buildNavItem(
+                    index: 4,
+                    icon: Icons.person_outline_rounded,
+                    activeIcon: Icons.person_rounded,
+                    label: isFilipino ? 'Profile' : 'Profile',
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
+}
+
+/// Custom-painted 8-petal daisy flower matching the Clean Pro Stitch SVG emblem.
+class _BloomDaisyFlowerIcon extends StatelessWidget {
+  const _BloomDaisyFlowerIcon({this.size = 24});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: size,
+      height: size,
+      child: CustomPaint(painter: _BloomDaisyFlowerPainter()),
+    );
+  }
+}
+
+class _BloomDaisyFlowerPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final cx = size.width / 2;
+    final cy = size.height / 2;
+    final scale = size.width / 24.0;
+
+    final petalFill = Paint()
+      ..color = Colors.white
+      ..style = PaintingStyle.fill;
+    final petalStroke = Paint()
+      ..color = BloomColors.secondary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.4 * scale;
+
+    // 8 evenly-spaced daisy petals around center
+    for (var i = 0; i < 8; i++) {
+      canvas.save();
+      canvas.translate(cx, cy);
+      canvas.rotate(i * (3.141592653589793 / 4));
+      final rect = Rect.fromCenter(
+        center: Offset(0, -6.8 * scale),
+        width: 4.2 * scale,
+        height: 6.8 * scale,
+      );
+      canvas.drawOval(rect, petalFill);
+      canvas.drawOval(rect, petalStroke);
+      canvas.restore();
+    }
+
+    // Espresso center disc
+    final centerFill = Paint()
+      ..color = BloomColors.secondary
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(Offset(cx, cy), 3.2 * scale, centerFill);
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
 /// Lively curved Sunflower Yellow hero header from Google Stitch ("Lively"
