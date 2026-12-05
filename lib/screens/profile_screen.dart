@@ -1,23 +1,23 @@
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:material_ui/material_ui.dart';
-import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
-import '../services/home_widget_bridge.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
-import 'widget_settings_screen.dart';
+import 'materials_screen.dart';
+import 'settings_screen.dart';
 
-/// Official Google Stitch "Profile Dashboard" design — fully wired & functional:
-/// - AppBar with interactive Streak Pill (opens 7-day Daily Study Streak sheet)
-/// - Student Identity Card (64x64 sunflower initials avatar, editable name, track,
-///   interactive target exam pill, and 3 interactive stat tiles: Days left | Drills | Saved)
-/// - Study Preferences (Daily Study Reminder + custom time picker, Dark Mode,
-///   Display & Accessibility bottom sheet for Text Size, Language, Reduced Motion)
-/// - Account (Specialization & Exam Date, Saved Questions launcher, Cloud Sync with
-///   real status feedback, Reset All Progress)
-/// - Clean outlined crimson Log Out button with confirmation dialog
-class ProfileScreen extends StatelessWidget {
+/// Official Stitch "Profile Page (Social Style)" — Instagram-inspired, 100% live:
+/// - Top bar with handle, interactive Streak pill, and Settings gear icon
+/// - Cover photo banner with upload/remove camera control & Batch pill
+/// - Circular profile photo (uploadable from gallery) + verified check + 3 live stats
+/// - Name, track, editable bio, and 2 actions: Edit Profile & Share Progress
+/// - Featured Achievements (strictly max 3, customizable & persisted)
+/// - 3 live tabs: Activity, Badges, Saved
+class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
     super.key,
     required this.appState,
@@ -32,6 +32,16 @@ class ProfileScreen extends StatelessWidget {
   final VoidCallback? onOpenSavedQuestions;
   final VoidCallback? onOpenProgress;
   final VoidCallback? onOpenHome;
+
+  @override
+  State<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends State<ProfileScreen> {
+  final ImagePicker _picker = ImagePicker();
+  int _activeTab = 0; // 0 = Activity, 1 = Badges, 2 = Saved
+
+  BloomAppState get appState => widget.appState;
 
   String _initialsFor(String name) {
     final parts = name
@@ -48,304 +58,623 @@ class ProfileScreen extends StatelessWidget {
     return '${parts.first[0]}${parts.last[0]}'.toUpperCase();
   }
 
-  String _targetPillText(DateTime? date) {
+  String _batchLabel(DateTime? date) {
     if (date == null) {
-      return appState.tr('Target: Set Exam Date', 'Target: Itakda ang Petsa');
+      return appState.tr('Future LPT', 'Future LPT');
     }
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
       'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
     ];
-    return 'Target: ${months[date.month - 1]} ${date.year} LPT';
+    return 'Batch ${months[date.month - 1]} ${date.year}';
   }
 
-  void _showSnack(BuildContext context, String message) {
-    if (!context.mounted) return;
+  bool _hasValidLocalFile(String? path) {
+    if (kIsWeb || path == null || path.isEmpty) return false;
+    try {
+      return File(path).existsSync();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void _showSnack(String message) {
+    if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(message)));
+      ..showSnackBar(
+        SnackBar(content: Text(message), behavior: SnackBarBehavior.floating),
+      );
   }
 
-  Future<void> _editName(BuildContext context) async {
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (_) => _EditNameDialog(
-        initialName: appState.learnerName == 'Future Teacher' ||
-                appState.learnerName == 'Guro'
-            ? ''
-            : appState.learnerName,
-        title: appState.tr('Edit Display Name', 'Palitan ang Pangalan'),
-        cancelLabel: appState.tr('Cancel', 'Kanselahin'),
-        saveLabel: appState.tr('Save', 'I-save'),
+  void _openSettings() {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => SettingsScreen(
+          appState: appState,
+          onExitPreviewToAuth: widget.onExitPreviewToAuth,
+          onOpenHome: widget.onOpenHome,
+        ),
       ),
     );
-    if (saved != null) {
-      await appState.updateProfile(learnerName: saved);
-      if (context.mounted) {
+  }
+
+  Future<void> _pickImage({required bool isCover}) async {
+    try {
+      final XFile? picked = await _picker.pickImage(
+        source: ImageSource.gallery,
+        maxWidth: isCover ? 1400 : 720,
+        maxHeight: isCover ? 700 : 720,
+        imageQuality: 85,
+      );
+      if (picked == null) return;
+      if (isCover) {
+        await appState.setCoverPhotoPath(picked.path);
         _showSnack(
-          context,
-          appState.tr('Display name updated.', 'Na-update ang iyong pangalan.'),
+          appState.tr('Cover photo updated!', 'Na-update ang cover photo!'),
+        );
+      } else {
+        await appState.setProfilePhotoPath(picked.path);
+        _showSnack(
+          appState.tr('Profile photo updated!', 'Na-update ang profile photo!'),
         );
       }
+    } catch (_) {
+      _showSnack(
+        appState.tr(
+          'Could not open gallery on this device.',
+          'Hindi mabuksan ang gallery sa device na ito.',
+        ),
+      );
     }
   }
 
-  Future<void> _pickReminderTime(BuildContext context) async {
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(
-        hour: appState.studyReminderHour,
-        minute: appState.studyReminderMinute,
-      ),
+  Future<void> _showPhotoOptionsSheet({required bool isCover}) async {
+    final cs = Theme.of(context).colorScheme;
+    final hasPhoto = _hasValidLocalFile(
+      isCover ? appState.coverPhotoPath : appState.profilePhotoPath,
     );
-    if (picked != null) {
-      await appState.setStudyReminderTime(picked.hour, picked.minute);
-      if (context.mounted) {
-        _showSnack(
-          context,
-          appState.tr(
-            'Daily study reminder set for ${appState.studyReminderTimeLabel}.',
-            'Nakatakda ang paalala tuwing ${appState.studyReminderTimeLabel}.',
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            BloomSpacing.xl,
+            BloomSpacing.md,
+            BloomSpacing.xl,
+            BloomSpacing.xl,
           ),
-        );
-      }
-    }
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.outlineVariant,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              Text(
+                isCover
+                    ? appState.tr('Cover Photo', 'Cover Photo')
+                    : appState.tr('Profile Photo', 'Profile Photo'),
+                style: BloomTypography.headlineMd(color: cs.secondary),
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                leading: CircleAvatar(
+                  backgroundColor: cs.primaryContainer,
+                  child: Icon(
+                    Icons.photo_library_outlined,
+                    color: cs.onPrimaryContainer,
+                  ),
+                ),
+                title: Text(
+                  appState.tr('Upload from Gallery', 'Pumili mula sa Gallery'),
+                  style: BloomTypography.titleMd(color: cs.onSurface),
+                ),
+                onTap: () {
+                  Navigator.pop(sheetCtx);
+                  _pickImage(isCover: isCover);
+                },
+              ),
+              if (hasPhoto)
+                ListTile(
+                  contentPadding: EdgeInsets.zero,
+                  leading: CircleAvatar(
+                    backgroundColor: cs.errorContainer,
+                    child: Icon(
+                      Icons.delete_outline,
+                      color: cs.onErrorContainer,
+                    ),
+                  ),
+                  title: Text(
+                    appState.tr('Remove Photo', 'Alisin ang Larawan'),
+                    style: BloomTypography.titleMd(color: cs.error),
+                  ),
+                  onTap: () async {
+                    Navigator.pop(sheetCtx);
+                    if (isCover) {
+                      await appState.setCoverPhotoPath(null);
+                    } else {
+                      await appState.setProfilePhotoPath(null);
+                    }
+                    _showSnack(
+                      appState.tr('Photo removed.', 'Naalis na ang larawan.'),
+                    );
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
-  void _handleOpenSavedQuestions(BuildContext context) {
-    if (appState.bookmarkedCount == 0) {
-      _showSnack(
-        context,
-        appState.tr(
-          'No saved questions yet. Tap the bookmark icon during any quiz.',
-          'Wala pang naka-save na tanong. I-tap ang bookmark sa kahit anong quiz.',
-        ),
-      );
-      return;
-    }
-    Navigator.of(context).pop();
-    onOpenSavedQuestions?.call();
-  }
-
-  Future<void> _handleCloudSync(BuildContext context) async {
-    if (appState.isPreviewMode) {
-      Navigator.of(context).pop();
-      onExitPreviewToAuth();
-      return;
-    }
-    if (appState.isSyncing) return;
-
-    await appState.syncWithCloud();
-    if (!context.mounted) return;
-    if (appState.lastSyncError != null) {
-      _showSnack(
-        context,
-        appState.tr(
-          'Sync failed — your progress is safely saved locally.',
-          'Hindi naka-sync — ligtas na naka-save sa device ang iyong progreso.',
-        ),
-      );
-    } else {
-      _showSnack(
-        context,
-        appState.tr(
-          'All study progress synced with Supabase!',
-          'Na-sync na ang iyong progreso sa Supabase!',
-        ),
-      );
-    }
-  }
-
-  Future<void> _openTrackAndExamDateSheet(BuildContext context) async {
-    var level = appState.level;
-    var major = appState.major;
-    var examDate = appState.targetExamDate;
+  Future<void> _openEditProfileSheet() async {
+    final cs = Theme.of(context).colorScheme;
+    final nameController = TextEditingController(
+      text: appState.learnerName == 'Future Teacher' ||
+              appState.learnerName == 'Guro'
+          ? ''
+          : appState.learnerName,
+    );
+    final bioController = TextEditingController(text: appState.profileBio);
 
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
+      backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetContext) {
-        return StatefulBuilder(
-          builder: (modalContext, setModalState) {
-            final cs = Theme.of(modalContext).colorScheme;
-            final dateLabel = examDate == null
-                ? appState.tr('Not set (optional)', 'Hindi pa nakatakda')
-                : '${examDate!.year}-${examDate!.month.toString().padLeft(2, '0')}-${examDate!.day.toString().padLeft(2, '0')}';
-
-            return SafeArea(
-              top: false,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(BloomSpacing.xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      appState.tr(
-                        'Specialization & Exam Date',
-                        'Espesyalisasyon at Petsa ng Exam',
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              BloomSpacing.xl,
+              BloomSpacing.md,
+              BloomSpacing.xl,
+              BloomSpacing.xl + bottomInset,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: cs.outlineVariant,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
                       ),
-                      style: BloomTypography.headlineMd(color: cs.onSurface),
                     ),
-                    const SizedBox(height: BloomSpacing.md),
-                    ...LptLevel.values.map((l) {
-                      final selected = level == l;
-                      return Padding(
-                        padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
-                        child: BloomCard(
-                          backgroundColor: selected
-                              ? cs.primaryContainer
-                              : cs.surfaceContainerLowest,
-                          borderColor: selected
-                              ? BloomColors.primary
-                              : cs.outlineVariant,
-                          onTap: () => setModalState(() {
-                            level = l;
-                            if (l == LptLevel.secondary &&
-                                !LptContentBank.secondaryMajors
-                                    .contains(major)) {
-                              major = LptContentBank.secondaryMajors.first;
-                            }
-                          }),
-                          child: Row(
-                            children: [
-                              Icon(
-                                selected
-                                    ? Icons.radio_button_checked
-                                    : Icons.radio_button_off,
-                                color: selected ? cs.secondary : cs.outline,
-                              ),
-                              const SizedBox(width: BloomSpacing.md),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      l.label,
-                                      style: BloomTypography.titleMd(
-                                        color: cs.onSurface,
-                                      ),
-                                    ),
-                                    Text(
-                                      l.weightSummary,
-                                      style: BloomTypography.bodyMd(
-                                        color: cs.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
+                  ),
+                  const SizedBox(height: BloomSpacing.lg),
+                  Text(
+                    appState.tr('Edit Profile', 'I-edit ang Profile'),
+                    style: BloomTypography.headlineMd(color: cs.secondary),
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _pickImage(isCover: false);
+                          },
+                          icon: const Icon(Icons.person_pin_outlined, size: 17),
+                          label: Text(
+                            appState.tr('Profile Photo', 'Profile Photo'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
-                      );
-                    }),
-                    if (level == LptLevel.secondary) ...[
-                      const SizedBox(height: BloomSpacing.sm),
-                      DropdownButtonFormField<String>(
-                        initialValue:
-                            LptContentBank.secondaryMajors.contains(major)
-                                ? major
-                                : LptContentBank.secondaryMajors.first,
-                        decoration: const InputDecoration(
-                          labelText: 'Area of Specialization (Major)',
+                      ),
+                      const SizedBox(width: BloomSpacing.sm),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _pickImage(isCover: true);
+                          },
+                          icon: const Icon(Icons.wallpaper_outlined, size: 17),
+                          label: Text(
+                            appState.tr('Cover Photo', 'Cover Photo'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
-                        items: LptContentBank.secondaryMajors
-                            .map(
-                              (m) => DropdownMenuItem(value: m, child: Text(m)),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setModalState(() => major = v);
-                        },
                       ),
                     ],
-                    const SizedBox(height: BloomSpacing.md),
-                    BloomCard(
-                      onTap: () async {
-                        final now = DateTime.now();
-                        final firstDate = DateTime(now.year, now.month, now.day);
-                        final lastDate = firstDate.add(const Duration(days: 730));
-                        final candidate =
-                            examDate ?? firstDate.add(const Duration(days: 60));
-                        final safeInitial = candidate.isBefore(firstDate)
-                            ? firstDate
-                            : (candidate.isAfter(lastDate)
-                                ? lastDate
-                                : candidate);
-                        final picked = await showDatePicker(
-                          context: modalContext,
-                          initialDate: safeInitial,
-                          firstDate: firstDate,
-                          lastDate: lastDate,
-                        );
-                        if (picked != null && modalContext.mounted) {
-                          setModalState(() => examDate = picked);
-                        }
-                      },
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.calendar_today_outlined,
-                            size: 18,
-                            color: cs.secondary,
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+                  Text(
+                    appState.tr('Full Name', 'Buong Pangalan'),
+                    style: BloomTypography.labelMd(color: cs.secondary),
+                  ),
+                  const SizedBox(height: BloomSpacing.xs),
+                  TextField(
+                    controller: nameController,
+                    textCapitalization: TextCapitalization.words,
+                    inputFormatters: [LengthLimitingTextInputFormatter(36)],
+                    decoration: InputDecoration(
+                      hintText: 'Maria Clara Santos',
+                      filled: true,
+                      fillColor: cs.surfaceContainerLow,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                        borderSide: BorderSide(color: cs.outlineVariant),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+                  Text(
+                    appState.tr('Bio / Study Motto', 'Bio / Motto sa Pag-aaral'),
+                    style: BloomTypography.labelMd(color: cs.secondary),
+                  ),
+                  const SizedBox(height: BloomSpacing.xs),
+                  TextField(
+                    controller: bioController,
+                    maxLines: 2,
+                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                    decoration: InputDecoration(
+                      hintText:
+                          'Future LPT blooming one drill at a time!',
+                      filled: true,
+                      fillColor: cs.surfaceContainerLow,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                        borderSide: BorderSide(color: cs.outlineVariant),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.lg),
+                  BloomPrimaryButton(
+                    label: appState.tr('Save Profile', 'I-save ang Profile'),
+                    icon: Icons.check_rounded,
+                    onPressed: () async {
+                      final trimmedName = nameController.text.trim();
+                      if (trimmedName.isNotEmpty) {
+                        await appState.updateProfile(learnerName: trimmedName);
+                      }
+                      await appState.setProfileBio(bioController.text);
+                      if (!sheetCtx.mounted) return;
+                      Navigator.pop(sheetCtx);
+                      _showSnack(
+                        appState.tr('Profile updated!', 'Na-update ang profile!'),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    nameController.dispose();
+    bioController.dispose();
+  }
+
+  Future<void> _shareProgress() async {
+    final acc = appState.averagePracticeAccuracy;
+    final days = appState.daysUntilExam;
+    final accPart = acc != null ? '$acc% accuracy' : 'getting started';
+    final daysPart = days != null ? ' • ${days}d until LPT' : '';
+    final summary =
+        'Daisies & Drills: Bloom LPT\n'
+        '${appState.learnerName} (${appState.trackSummary})\n'
+        '${appState.streakDays}-day streak • ${appState.drillsCompleted} drills • $accPart$daysPart\n'
+        'Blooming one drill at a time!';
+    await Clipboard.setData(ClipboardData(text: summary));
+    _showSnack(
+      appState.tr(
+        'Progress summary copied! Ready to paste & share.',
+        'Nakopya na ang iyong progreso! Handa nang i-share.',
+      ),
+    );
+  }
+
+  Future<void> _pickExamDate() async {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final rawInitial =
+        appState.targetExamDate ?? today.add(const Duration(days: 60));
+    final initial = rawInitial.isBefore(today) ? today : rawInitial;
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: today,
+      lastDate: DateTime(now.year + 5),
+    );
+    if (picked != null) {
+      await appState.updateProfile(targetExamDate: picked);
+      _showSnack(
+        appState.tr(
+          'Target LPT exam date updated.',
+          'Na-update ang target na petsa ng LPT.',
+        ),
+      );
+    }
+  }
+
+  List<_MilestoneItem> _buildMilestones() {
+    final completedModules =
+        appState.modules.where((m) => m.progress >= 1.0).length;
+    final hasMock = appState.recentSessions.any((s) => s.isTimedExam);
+    final accuracy = appState.averagePracticeAccuracy ?? 0;
+    final hasAccuracy = appState.averagePracticeAccuracy != null;
+
+    return [
+      _MilestoneItem(
+        id: 'first_bloom',
+        icon: Icons.wb_sunny_rounded,
+        title: 'First Bloom',
+        subtitle: 'Complete 1st drill',
+        unlocked: appState.drillsCompleted >= 1,
+        progressLabel: appState.drillsCompleted >= 1 ? 'Unlocked' : '0 / 1 drill',
+      ),
+      _MilestoneItem(
+        id: 'streak_3',
+        icon: Icons.local_florist_rounded,
+        title: '3-Day Streak',
+        subtitle: '3 days in a row',
+        unlocked: appState.bestStreakDays >= 3,
+        progressLabel: appState.bestStreakDays >= 3
+            ? 'Unlocked'
+            : '${appState.bestStreakDays} / 3d',
+      ),
+      _MilestoneItem(
+        id: 'streak_7',
+        icon: Icons.local_fire_department_rounded,
+        title: 'Early Bird',
+        subtitle: '7-day study streak',
+        unlocked: appState.bestStreakDays >= 7,
+        progressLabel: appState.bestStreakDays >= 7
+            ? 'Unlocked'
+            : '${appState.bestStreakDays} / 7d',
+      ),
+      _MilestoneItem(
+        id: 'passing_pace',
+        icon: Icons.workspace_premium_rounded,
+        title: 'Passing Pace',
+        subtitle: '75%+ accuracy',
+        unlocked: hasAccuracy && accuracy >= 75,
+        progressLabel: hasAccuracy
+            ? (accuracy >= 75 ? '$accuracy% avg' : '$accuracy% / 75%')
+            : '0% / 75%',
+      ),
+      _MilestoneItem(
+        id: 'mock_challenger',
+        icon: Icons.timer_rounded,
+        title: 'Mock Ready',
+        subtitle: 'Finish mock exam',
+        unlocked: hasMock,
+        progressLabel: hasMock ? 'Unlocked' : '0 / 1 exam',
+      ),
+      _MilestoneItem(
+        id: 'dedicated_reader',
+        icon: Icons.menu_book_rounded,
+        title: 'Bookworm',
+        subtitle: '3 PRC reviewers',
+        unlocked: completedModules >= 3,
+        progressLabel: completedModules >= 3
+            ? 'Unlocked'
+            : '$completedModules / 3 done',
+      ),
+    ];
+  }
+
+  List<_MilestoneItem> _resolveFeatured(List<_MilestoneItem> all) {
+    final pinnedIds = appState.featuredMilestoneIds;
+    if (pinnedIds.isNotEmpty) {
+      final byId = {for (final m in all) m.id: m};
+      final chosen = pinnedIds
+          .map((id) => byId[id])
+          .whereType<_MilestoneItem>()
+          .take(3)
+          .toList();
+      if (chosen.isNotEmpty) return chosen;
+    }
+    // Default: show up to 3 unlocked milestones first, filling up to 3 total
+    final unlocked = all.where((m) => m.unlocked).toList();
+    final locked = all.where((m) => !m.unlocked).toList();
+    return [...unlocked, ...locked].take(3).toList();
+  }
+
+  Future<void> _openFeaturedPicker(List<_MilestoneItem> all) async {
+    final cs = Theme.of(context).colorScheme;
+    final selected = _resolveFeatured(all).map((m) => m.id).toList();
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            return SafeArea(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  BloomSpacing.xl,
+                  BloomSpacing.md,
+                  BloomSpacing.xl,
+                  BloomSpacing.xl,
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Center(
+                      child: Container(
+                        width: 40,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: cs.outlineVariant,
+                          borderRadius: BorderRadius.circular(BloomRadius.full),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.lg),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Text(
+                          appState.tr(
+                            'Featured Achievements',
+                            'Mga Tampok na Badge',
                           ),
-                          const SizedBox(width: BloomSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
+                          style: BloomTypography.headlineMd(color: cs.secondary),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Text(
+                            '${selected.length} / 3 max',
+                            style: BloomTypography.labelSm(
+                              color: cs.onPrimaryContainer,
+                            ).copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      appState.tr(
+                        'Pick up to 3 achievements to showcase on your profile.',
+                        'Pumili ng hanggang 3 badge na ipapakita sa iyong profile.',
+                      ),
+                      style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                          .copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    ...all.map((m) {
+                      final isPicked = selected.contains(m.id);
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: BloomSpacing.xs),
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(BloomRadius.md),
+                          onTap: () {
+                            setSheetState(() {
+                              if (isPicked) {
+                                selected.remove(m.id);
+                              } else if (selected.length < 3) {
+                                selected.add(m.id);
+                              } else {
+                                _showSnack(
                                   appState.tr(
-                                    'Target PRC LET Date',
-                                    'Target na Petsa ng PRC LET',
+                                    'Maximum of 3 featured achievements allowed.',
+                                    'Hanggang 3 tampok na badge lamang ang pwede.',
                                   ),
-                                  style: BloomTypography.titleMd(
-                                    color: cs.onSurface,
+                                );
+                              }
+                            });
+                          },
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 10,
+                            ),
+                            decoration: BoxDecoration(
+                              color: isPicked
+                                  ? cs.primaryContainer
+                                  : cs.surfaceContainerLow,
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.md),
+                              border: Border.all(
+                                color: isPicked
+                                    ? BloomColors.primary
+                                    : cs.outlineVariant,
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(
+                                  m.icon,
+                                  size: 20,
+                                  color: m.unlocked
+                                      ? cs.secondary
+                                      : cs.onSurfaceVariant,
+                                ),
+                                const SizedBox(width: BloomSpacing.sm),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        m.title,
+                                        style: BloomTypography.titleMd(
+                                          color: cs.onSurface,
+                                        ),
+                                      ),
+                                      Text(
+                                        '${m.subtitle} • ${m.progressLabel}',
+                                        style: BloomTypography.labelSm(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                Text(
-                                  dateLabel,
-                                  style: BloomTypography.bodyMd(
-                                    color: cs.onSurfaceVariant,
-                                  ),
+                                Icon(
+                                  isPicked
+                                      ? Icons.check_circle_rounded
+                                      : Icons.circle_outlined,
+                                  color: isPicked
+                                      ? BloomColors.success
+                                      : cs.outline,
+                                  size: 20,
                                 ),
                               ],
                             ),
                           ),
-                          if (examDate != null)
-                            TextButton(
-                              onPressed: () =>
-                                  setModalState(() => examDate = null),
-                              child: Text(appState.tr('Clear', 'Burahin')),
-                            ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: BloomSpacing.lg),
+                        ),
+                      );
+                    }),
+                    const SizedBox(height: BloomSpacing.md),
                     BloomPrimaryButton(
-                      label: appState.tr('Save Changes', 'I-save ang Pagbabago'),
+                      label: appState.tr(
+                        'Save Featured (${selected.length}/3)',
+                        'I-save (${selected.length}/3)',
+                      ),
+                      icon: Icons.check_rounded,
                       onPressed: () async {
-                        await appState.updateProfile(
-                          level: level,
-                          major: major,
-                          targetExamDate: examDate,
-                          clearExamDate: examDate == null,
+                        await appState.setFeaturedMilestoneIds(selected);
+                        if (!sheetCtx.mounted) return;
+                        Navigator.pop(sheetCtx);
+                        _showSnack(
+                          appState.tr(
+                            'Featured achievements updated!',
+                            'Na-update ang mga tampok na badge!',
+                          ),
                         );
-                        if (sheetContext.mounted) Navigator.pop(sheetContext);
-                        if (context.mounted) {
-                          _showSnack(
-                            context,
-                            appState.tr(
-                              'Exam path and target date updated.',
-                              'Na-update ang iyong exam track at petsa.',
-                            ),
-                          );
-                        }
                       },
                     ),
                   ],
@@ -356,219 +685,6 @@ class ProfileScreen extends StatelessWidget {
         );
       },
     );
-  }
-
-  void _openComfortSheet(BuildContext context) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Theme.of(context).colorScheme.surface,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-      ),
-      builder: (sheetContext) {
-        return ListenableBuilder(
-          listenable: appState,
-          builder: (modalContext, _) {
-            final cs = Theme.of(modalContext).colorScheme;
-            return SafeArea(
-              top: false,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(BloomSpacing.xl),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      appState.tr(
-                        'Display & Accessibility',
-                        'Display at Accessibility',
-                      ),
-                      style: BloomTypography.headlineMd(color: cs.onSurface),
-                    ),
-                    const SizedBox(height: BloomSpacing.lg),
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          Text(
-                            appState.tr('Text Size', 'Laki ng Teksto'),
-                            style: BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              for (final opt in [
-                                (label: 'Small', scale: 0.9),
-                                (label: 'Normal', scale: 1.0),
-                                (label: 'Large', scale: 1.15),
-                              ])
-                                _ChoicePill(
-                                  label: opt.label,
-                                  selected:
-                                      (appState.textScale - opt.scale).abs() <
-                                          0.05,
-                                  onTap: () => appState.setTextScale(opt.scale),
-                                ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: BloomSpacing.lg),
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: [
-                          Text(
-                            appState.tr('Language', 'Wika'),
-                            style: BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 6,
-                            children: [
-                              _ChoicePill(
-                                label: 'English',
-                                selected: !appState.isFilipino,
-                                onTap: () => appState.setLanguageCode('en'),
-                              ),
-                              _ChoicePill(
-                                label: 'Filipino',
-                                selected: appState.isFilipino,
-                                onTap: () => appState.setLanguageCode('fil'),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: BloomSpacing.md),
-                    SwitchListTile(
-                      contentPadding: EdgeInsets.zero,
-                      activeThumbColor: BloomColors.surfaceContainerLowest,
-                      activeTrackColor: BloomColors.primary,
-                      title: Text(
-                        appState.tr('Reduced Motion', 'Bawasan ang Animasyon'),
-                        style: BloomTypography.titleMd(color: cs.onSurface),
-                      ),
-                      value: appState.reducedMotion,
-                      onChanged: (v) => appState.setReducedMotion(v),
-                    ),
-                    const SizedBox(height: BloomSpacing.lg),
-                    BloomPrimaryButton(
-                      label: appState.tr('Done', 'Tapos na'),
-                      onPressed: () => Navigator.pop(sheetContext),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-
-  Future<void> _confirmReset(BuildContext context) async {
-    final cs = Theme.of(context).colorScheme;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: cs.surface,
-        title: Text(
-          appState.tr('Reset All Progress?', 'I-reset ang Lahat ng Progreso?'),
-          style: BloomTypography.titleLg(color: cs.onSurface),
-        ),
-        content: Text(
-          appState.tr(
-            'This clears your streak, drill scores, bookmarks, and reviewer progress so you can start fresh.',
-            'Buburahin nito ang iyong streak, marka sa quiz, bookmarks, at progreso sa mga reviewer.',
-          ),
-          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(appState.tr('Cancel', 'Kanselahin')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              appState.tr('Reset', 'I-reset'),
-              style: BloomTypography.labelLg(color: cs.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await appState.resetAllProgress();
-      if (context.mounted) {
-        _showSnack(
-          context,
-          appState.tr(
-            'All progress reset to zero.',
-            'Na-reset na sa zero ang lahat ng progreso.',
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _handleLogOut(BuildContext context) async {
-    if (appState.isPreviewMode) {
-      Navigator.of(context).pop();
-      onExitPreviewToAuth();
-      return;
-    }
-
-    final cs = Theme.of(context).colorScheme;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: cs.surface,
-        title: Text(
-          appState.tr('Log Out?', 'Mag-log Out?'),
-          style: BloomTypography.titleLg(color: cs.onSurface),
-        ),
-        content: Text(
-          appState.tr(
-            'Your study progress is synced to your account. You can sign back in anytime.',
-            'Naka-save ang iyong progreso sa iyong account. Maaari kang mag-sign in muli kahit kailan.',
-          ),
-          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: Text(appState.tr('Cancel', 'Kanselahin')),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: Text(
-              appState.tr('Log Out', 'Mag-log Out'),
-              style: BloomTypography.labelLg(color: cs.error),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true) {
-      await appState.signOut();
-      if (context.mounted) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      }
-    }
   }
 
   @override
@@ -577,545 +693,693 @@ class ProfileScreen extends StatelessWidget {
       listenable: appState,
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
+        final isDark = Theme.of(context).brightness == Brightness.dark;
         final days = appState.daysUntilExam;
         final initials = _initialsFor(appState.learnerName);
-
-        final headerFg = BloomLivelyHeader.foregroundColor(context);
+        final accuracy = appState.averagePracticeAccuracy ?? 0;
+        final hasAccuracy = appState.averagePracticeAccuracy != null;
+        final milestones = _buildMilestones();
+        final featured = _resolveFeatured(milestones);
+        final unlockedCount = milestones.where((m) => m.unlocked).length;
+        final savedModules =
+            appState.modules.where((m) => m.isSaved).toList(growable: false);
+        final hasCover = _hasValidLocalFile(appState.coverPhotoPath);
+        final hasAvatar = _hasValidLocalFile(appState.profilePhotoPath);
+        final bioText = appState.profileBio.isNotEmpty
+            ? appState.profileBio
+            : appState.tr(
+                'Future Licensed Professional Teacher blooming one drill at a time.',
+                'Hinaharap na LPT — isang drill bawat araw tungo sa lisensya.',
+              );
 
         return Scaffold(
           backgroundColor: cs.surface,
-          body: SingleChildScrollView(
-            padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+          body: SafeArea(
+            bottom: false,
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                BloomLivelyHeader(
-                  topPadding: BloomSpacing.sm,
-                  bottomPadding: BloomSpacing.md,
-                  child: Row(
-                    children: [
-                      if (Navigator.of(context).canPop())
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: Icon(Icons.arrow_back, color: headerFg),
-                        ),
-                      Expanded(
-                        child: Text(
-                          appState.tr('Profile', 'Profile'),
-                          style: BloomTypography.headlineMd(color: headerFg),
-                        ),
-                      ),
-                      InkWell(
-                        borderRadius: BorderRadius.circular(BloomRadius.full),
-                        onTap: () => showBloomStreakSheet(
-                          context: context,
-                          streakDays: appState.streakDays,
-                          bestStreakDays: appState.bestStreakDays,
-                          studiedToday: appState.studiedToday,
-                          last7Days: appState.last7DaysActivity,
-                        ),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 5,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.primaryContainer,
-                            borderRadius:
-                                BorderRadius.circular(BloomRadius.full),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                Icons.local_florist,
-                                size: 14,
-                                color: cs.onPrimaryContainer,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${appState.streakDays}-day streak',
-                                style: BloomTypography.labelMd(
-                                  color: cs.onPrimaryContainer,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ],
+                // Sticky Social-Style Top Bar: Back + @handle + Streak Pill + Settings Gear
+                Container(
+                  decoration: BoxDecoration(
+                    color: cs.surface,
+                    border: Border(
+                      bottom: BorderSide(color: cs.outlineVariant),
+                    ),
                   ),
-                ),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 720),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        BloomSpacing.pageMargin,
-                        BloomSpacing.md,
-                        BloomSpacing.pageMargin,
-                        0,
-                      ),
-                      child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                // 1. Student Identity Card (Exact Stitch Layout, Fully Interactive)
-                BloomCard(
-                  radius: BloomRadius.xl,
-                  child: Column(
-                    children: [
-                      Row(
-                        children: [
-                          InkWell(
-                            borderRadius: BorderRadius.circular(BloomRadius.full),
-                            onTap: () => _editName(context),
-                            child: Container(
-                              width: 64,
-                              height: 64,
-                              decoration: const BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: BloomColors.primary,
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                initials,
-                                style: BloomTypography.headlineMd(
-                                  color: BloomColors.onPrimary,
-                                ).copyWith(fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: BloomSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    BloomRadius.sm,
-                                  ),
-                                  onTap: () => _editName(context),
-                                  child: Padding(
-                                    padding: const EdgeInsets.symmetric(
-                                      vertical: 2,
-                                    ),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Flexible(
-                                          child: Text(
-                                            appState.learnerName,
-                                            style: BloomTypography.headlineMd(
-                                              color: cs.secondary,
-                                            ),
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                        const SizedBox(width: 4),
-                                        Icon(
-                                          Icons.edit_outlined,
-                                          size: 15,
-                                          color: cs.onSurfaceVariant,
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                                Text(
-                                  'Future LPT • ${appState.trackSummary}',
-                                  style: BloomTypography.bodyMd(
-                                    color: cs.onSurfaceVariant,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                                const SizedBox(height: 6),
-                                InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    BloomRadius.full,
-                                  ),
-                                  onTap: () =>
-                                      _openTrackAndExamDateSheet(context),
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 3,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: cs.primaryContainer,
-                                      borderRadius: BorderRadius.circular(
-                                        BloomRadius.full,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      _targetPillText(appState.targetExamDate),
-                                      style: BloomTypography.labelMd(
-                                        color: cs.onPrimaryContainer,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: BloomSpacing.lg),
-                      // 3-Column Interactive Stat Row (Days left | Drills | Saved)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: _IdentityStatTile(
-                              value: days == null ? '--' : '$days',
-                              label: appState.tr('Days left', 'Araw na natitira'),
-                              onTap: () => _openTrackAndExamDateSheet(context),
-                            ),
-                          ),
-                          const SizedBox(width: BloomSpacing.sm),
-                          Expanded(
-                            child: _IdentityStatTile(
-                              value: '${appState.drillsCompleted}',
-                              label: appState.tr('Drills', 'Mga Drill'),
-                              onTap: () {
-                                Navigator.of(context).pop();
-                                onOpenProgress?.call();
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: BloomSpacing.sm),
-                          Expanded(
-                            child: _IdentityStatTile(
-                              value: '${appState.bookmarkedCount}',
-                              label: appState.tr('Saved', 'Naka-save'),
-                              onTap: () => _handleOpenSavedQuestions(context),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: BloomSpacing.xl),
-
-                // 2. Study Preferences (Single Divided Card — Stitch Layout)
-                Text(
-                  appState.tr('Study Preferences', 'Mga Kagustuhan sa Pag-aaral'),
-                  style: BloomTypography.headlineMd(color: cs.secondary),
-                ),
-                const SizedBox(height: BloomSpacing.md),
-                BloomCard(
-                  radius: BloomRadius.xl,
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      Padding(
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Padding(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: BloomSpacing.lg,
+                          horizontal: BloomSpacing.pageMargin,
                           vertical: BloomSpacing.sm,
                         ),
                         child: Row(
                           children: [
-                            Expanded(
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  BloomRadius.sm,
+                            if (Navigator.of(context).canPop()) ...[
+                              IconButton(
+                                onPressed: () => Navigator.of(context).pop(),
+                                visualDensity: VisualDensity.compact,
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
                                 ),
-                                onTap: () => _pickReminderTime(context),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                    vertical: 6,
-                                  ),
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        appState.tr(
-                                          'Daily Study Reminder',
-                                          'Araw-araw na Paalala',
-                                        ),
-                                        style: BloomTypography.titleMd(
-                                          color: cs.onSurface,
-                                        ),
+                                icon: Icon(
+                                  Icons.arrow_back,
+                                  size: 20,
+                                  color: cs.secondary,
+                                ),
+                              ),
+                              const SizedBox(width: 4),
+                            ],
+                            const Spacer(),
+                            InkWell(
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.full),
+                              onTap: () => showBloomStreakSheet(
+                                context: context,
+                                streakDays: appState.streakDays,
+                                bestStreakDays: appState.bestStreakDays,
+                                studiedToday: appState.studiedToday,
+                                last7Days: appState.last7DaysActivity,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.primaryContainer,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.full),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.local_florist,
+                                      size: 14,
+                                      color: cs.secondary,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      '${appState.streakDays}d streak',
+                                      style: BloomTypography.labelMd(
+                                        color: cs.onPrimaryContainer,
                                       ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        appState.studyRemindersEnabled
-                                            ? '${appState.studyReminderTimeLabel} every day • Tap to change'
-                                            : '${appState.studyReminderTimeLabel} (off • tap to set time)',
-                                        style: BloomTypography.bodyMd(
-                                          color: cs.onSurfaceVariant,
-                                        ),
-                                      ),
-                                      if (appState.studyRemindersEnabled) ...[
-                                        const SizedBox(height: 6),
-                                        InkWell(
-                                          borderRadius: BorderRadius.circular(
-                                            BloomRadius.full,
-                                          ),
-                                          onTap: () async {
-                                            final granted = await HomeWidgetBridge
-                                                .requestNotificationPermission();
-                                            final sent = granted
-                                                ? await HomeWidgetBridge
-                                                    .sendTestNotification()
-                                                : false;
-                                            if (context.mounted) {
-                                              _showSnack(
-                                                context,
-                                                sent
-                                                    ? 'Pop-up notification sent!'
-                                                    : 'Please allow notifications in Android Settings to see pop-up alerts.',
-                                              );
-                                            }
-                                          },
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                              horizontal: 10,
-                                              vertical: 4,
-                                            ),
-                                            decoration: BoxDecoration(
-                                              color: cs.primaryContainer,
-                                              borderRadius: BorderRadius.circular(
-                                                BloomRadius.full,
-                                              ),
-                                            ),
-                                            child: Text(
-                                              'Send Test Pop-up',
-                                              style: BloomTypography.labelSm(
-                                                color: cs.onPrimaryContainer,
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
-                            Switch(
-                              activeThumbColor: BloomColors.onPrimary,
-                              activeTrackColor: BloomColors.primary,
-                              value: appState.studyRemindersEnabled,
-                              onChanged: (v) async {
-                                await appState.setStudyRemindersEnabled(v);
-                                if (v) {
-                                  final hasPerm = await HomeWidgetBridge
-                                      .checkNotificationPermission();
-                                  if (hasPerm == false) {
-                                    final granted = await HomeWidgetBridge
-                                        .requestNotificationPermission();
-                                    if (!granted) {
-                                      await appState
-                                          .setStudyRemindersEnabled(false);
-                                      if (context.mounted) {
-                                        _showSnack(
-                                          context,
-                                          appState.tr(
-                                            'Please allow notifications in Android Settings to enable daily study reminders.',
-                                            'Payagan ang notifications sa Android Settings para gumana ang paalala.',
-                                          ),
-                                        );
-                                      }
-                                      return;
-                                    }
-                                    await appState
-                                        .setStudyRemindersEnabled(true);
-                                  }
-                                }
-                                if (context.mounted) {
-                                  _showSnack(
-                                    context,
-                                    v
-                                        ? appState.tr(
-                                            'Daily study reminder turned on (${appState.studyReminderTimeLabel}).',
-                                            'Naka-on ang paalala tuwing ${appState.studyReminderTimeLabel}.',
-                                          )
-                                        : appState.tr(
-                                            'Daily study reminder turned off.',
-                                            'Naka-off ang araw-araw na paalala.',
-                                          ),
-                                  );
-                                }
-                              },
+                            const SizedBox(width: 6),
+                            IconButton(
+                              tooltip: appState.tr('Settings', 'Mga Setting'),
+                              onPressed: _openSettings,
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(
+                                minWidth: 36,
+                                minHeight: 36,
+                              ),
+                              icon: Icon(
+                                Icons.settings_outlined,
+                                size: 21,
+                                color: cs.secondary,
+                              ),
                             ),
                           ],
                         ),
                       ),
-                      const Divider(height: 1),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: BloomSpacing.lg,
-                          vertical: BloomSpacing.sm,
-                        ),
-                        child: SwitchListTile(
-                          contentPadding: EdgeInsets.zero,
-                          activeThumbColor: BloomColors.onPrimary,
-                          activeTrackColor: BloomColors.primary,
-                          title: Text(
-                            appState.tr('Dark Mode', 'Dark Mode'),
-                            style: BloomTypography.titleMd(color: cs.onSurface),
-                          ),
-                          subtitle: Text(
-                            appState.tr(
-                              'Warm espresso theme for night study',
-                              'Madilim na tema para sa pag-aaral sa gabi',
-                            ),
-                            style: BloomTypography.bodyMd(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                          value: appState.isDarkMode,
-                          onChanged: (v) => appState.setDarkMode(v),
-                        ),
-                      ),
-                      const Divider(height: 1),
-                      _PreferenceActionRow(
-                        title: appState.tr(
-                          'Home Screen Widget',
-                          'Home Screen Widget',
-                        ),
-                        subtitle: appState.tr(
-                          'Add Today\'s Mini Drill to your phone home screen',
-                          'Ilagay ang Today\'s Mini Drill sa home screen ng telepono',
-                        ),
-                        onTap: () {
-                          Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              builder: (_) => HomeWidgetSettingsScreen(
-                                appState: appState,
-                                onOpenApp: () {
-                                  Navigator.of(context)
-                                      .popUntil((route) => route.isFirst);
-                                  onOpenHome?.call();
-                                },
+                    ),
+                  ),
+                ),
+
+                // Scrollable Social Profile Content
+                Expanded(
+                  child: SingleChildScrollView(
+                    padding:
+                        const EdgeInsets.only(bottom: BloomSpacing.section),
+                    child: Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 720),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. Cover Photo Banner + Batch Pill + Camera Button
+                            SizedBox(
+                              height: 132,
+                              width: double.infinity,
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  if (hasCover)
+                                    Image.file(
+                                      File(appState.coverPhotoPath!),
+                                      fit: BoxFit.cover,
+                                    )
+                                  else
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topLeft,
+                                          end: Alignment.bottomRight,
+                                          colors: isDark
+                                              ? const [
+                                                  BloomColors.darkSurfaceLow,
+                                                  Color(0xFF3A2B12),
+                                                ]
+                                              : const [
+                                                  BloomColors.primary,
+                                                  Color(0xFFFFDE6A),
+                                                ],
+                                        ),
+                                      ),
+                                      child: Stack(
+                                        children: [
+                                          Positioned(
+                                            top: -24,
+                                            right: -20,
+                                            child: Container(
+                                              width: 110,
+                                              height: 110,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: BloomColors
+                                                    .primaryContainer
+                                                    .withValues(
+                                                  alpha: isDark ? 0.12 : 0.45,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          Positioned(
+                                            bottom: -20,
+                                            left: -24,
+                                            child: Container(
+                                              width: 84,
+                                              height: 84,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: BloomColors
+                                                    .primaryContainer
+                                                    .withValues(
+                                                  alpha: isDark ? 0.08 : 0.35,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  // Top-left Batch Pill
+                                  Positioned(
+                                    top: 12,
+                                    left: BloomSpacing.pageMargin,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 5,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cs.surfaceContainerLowest
+                                            .withValues(alpha: 0.92),
+                                        borderRadius: BorderRadius.circular(
+                                          BloomRadius.full,
+                                        ),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Icon(
+                                            Icons.school_rounded,
+                                            size: 14,
+                                            color: cs.secondary,
+                                          ),
+                                          const SizedBox(width: 5),
+                                          Text(
+                                            _batchLabel(
+                                              appState.targetExamDate,
+                                            ),
+                                            style: BloomTypography.labelSm(
+                                              color: cs.secondary,
+                                            ).copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                  // Bottom-right Change Cover Camera Button
+                                  Positioned(
+                                    bottom: 10,
+                                    right: BloomSpacing.pageMargin,
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.full,
+                                      ),
+                                      onTap: () => _showPhotoOptionsSheet(
+                                        isCover: true,
+                                      ),
+                                      child: Container(
+                                        width: 34,
+                                        height: 34,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          color: cs.surfaceContainerLowest,
+                                          boxShadow: const [
+                                            BoxShadow(
+                                              color: Color(0x22000000),
+                                              blurRadius: 6,
+                                              offset: Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                        child: Icon(
+                                          Icons.photo_camera_outlined,
+                                          size: 18,
+                                          color: cs.secondary,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
-                          );
-                        },
-                      ),
-                      const Divider(height: 1),
-                      _PreferenceActionRow(
-                        title: appState.tr(
-                          'Display & Accessibility',
-                          'Display at Accessibility',
+
+                            // 2. Profile Identity Block (Avatar + 3 Stats + Name + Bio + Edit/Share)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(
+                                BloomSpacing.pageMargin,
+                                BloomSpacing.md,
+                                BloomSpacing.pageMargin,
+                                0,
+                              ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(
+                                          BloomRadius.full,
+                                        ),
+                                        onTap: () => _showPhotoOptionsSheet(
+                                          isCover: false,
+                                        ),
+                                        child: Stack(
+                                          children: [
+                                            Container(
+                                              width: 80,
+                                              height: 80,
+                                              decoration: BoxDecoration(
+                                                shape: BoxShape.circle,
+                                                color: BloomColors.primary,
+                                                border: Border.all(
+                                                  color:
+                                                      cs.surfaceContainerLowest,
+                                                  width: 3,
+                                                ),
+                                                boxShadow: const [
+                                                  BoxShadow(
+                                                    color: Color(0x183A1D0C),
+                                                    blurRadius: 10,
+                                                    offset: Offset(0, 3),
+                                                  ),
+                                                ],
+                                              ),
+                                              clipBehavior: Clip.antiAlias,
+                                              alignment: Alignment.center,
+                                              child: hasAvatar
+                                                  ? Image.file(
+                                                      File(
+                                                        appState
+                                                            .profilePhotoPath!,
+                                                      ),
+                                                      width: 80,
+                                                      height: 80,
+                                                      fit: BoxFit.cover,
+                                                    )
+                                                  : Text(
+                                                      initials,
+                                                      style: BloomTypography
+                                                          .headlineLg(
+                                                        color: BloomColors
+                                                            .onPrimary,
+                                                      ),
+                                                    ),
+                                            ),
+                                            Positioned(
+                                              right: 0,
+                                              bottom: 0,
+                                              child: Container(
+                                                width: 24,
+                                                height: 24,
+                                                decoration: BoxDecoration(
+                                                  shape: BoxShape.circle,
+                                                  color: appState.isSignedIn
+                                                      ? BloomColors.success
+                                                      : cs.secondary,
+                                                  border: Border.all(
+                                                    color: cs
+                                                        .surfaceContainerLowest,
+                                                    width: 2,
+                                                  ),
+                                                ),
+                                                child: Icon(
+                                                  appState.isSignedIn
+                                                      ? Icons.check
+                                                      : Icons
+                                                          .photo_camera_outlined,
+                                                  size: 13,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                      const SizedBox(width: BloomSpacing.md),
+                                      Expanded(
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceAround,
+                                          children: [
+                                            _ProfileStatColumn(
+                                              value:
+                                                  '${appState.drillsCompleted}',
+                                              label: 'Drills',
+                                              onTap: widget.onOpenProgress,
+                                            ),
+                                            _ProfileStatColumn(
+                                              value: hasAccuracy
+                                                  ? '$accuracy%'
+                                                  : '--',
+                                              label: 'Readiness',
+                                              onTap: widget.onOpenProgress,
+                                            ),
+                                            _ProfileStatColumn(
+                                              value: days != null
+                                                  ? '${days}d'
+                                                  : 'Set',
+                                              label: 'To Exam',
+                                              onTap: _pickExamDate,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: BloomSpacing.md),
+                                  Text(
+                                    appState.learnerName,
+                                    style: BloomTypography.headlineMd(
+                                      color: cs.secondary,
+                                    ),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    appState.trackSummary,
+                                    style: BloomTypography.labelMd(
+                                      color: cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    bioText,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onSurface,
+                                    ).copyWith(fontSize: 13.5),
+                                  ),
+                                  const SizedBox(height: BloomSpacing.md),
+
+                                  // 2 Action Buttons: Edit Profile + Share Progress (NO duplicate Settings button!)
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: ElevatedButton.icon(
+                                          onPressed: _openEditProfileSheet,
+                                          style: ElevatedButton.styleFrom(
+                                            backgroundColor:
+                                                BloomColors.primary,
+                                            foregroundColor:
+                                                BloomColors.onPrimary,
+                                            elevation: 0,
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                BloomRadius.md,
+                                              ),
+                                            ),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.edit_outlined,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            appState.tr(
+                                              'Edit Profile',
+                                              'I-edit ang Profile',
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: BloomTypography.labelLg(
+                                              color: BloomColors.onPrimary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: BloomSpacing.sm),
+                                      Expanded(
+                                        child: OutlinedButton.icon(
+                                          onPressed: _shareProgress,
+                                          style: OutlinedButton.styleFrom(
+                                            backgroundColor:
+                                                cs.surfaceContainerLowest,
+                                            foregroundColor: cs.secondary,
+                                            side: BorderSide(
+                                              color: cs.outlineVariant,
+                                            ),
+                                            padding: const EdgeInsets.symmetric(
+                                              vertical: 10,
+                                            ),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(
+                                                BloomRadius.md,
+                                              ),
+                                            ),
+                                          ),
+                                          icon: const Icon(
+                                            Icons.share_outlined,
+                                            size: 16,
+                                          ),
+                                          label: Text(
+                                            appState.tr(
+                                              'Share Progress',
+                                              'I-share',
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: BloomTypography.labelLg(
+                                              color: cs.secondary,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+
+                                  const SizedBox(height: BloomSpacing.lg),
+
+                                  // 3. Featured Achievements (Max 3, Interactive & Persisted)
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          appState.tr(
+                                            'Featured Achievements',
+                                            'Mga Tampok na Badge',
+                                          ),
+                                          style: BloomTypography.titleMd(
+                                            color: cs.secondary,
+                                          ),
+                                        ),
+                                      ),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(
+                                          BloomRadius.full,
+                                        ),
+                                        onTap: () =>
+                                            _openFeaturedPicker(milestones),
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 4,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.primaryContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              BloomRadius.full,
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              Text(
+                                                '${featured.length}/3 • Edit',
+                                                style: BloomTypography.labelSm(
+                                                  color: cs.onPrimaryContainer,
+                                                ).copyWith(
+                                                  fontWeight: FontWeight.w700,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: BloomSpacing.sm),
+                                  Row(
+                                    children: List.generate(featured.length, (i) {
+                                      final m = featured[i];
+                                      return Expanded(
+                                        child: Padding(
+                                          padding: EdgeInsets.only(
+                                            right: i < featured.length - 1
+                                                ? BloomSpacing.sm
+                                                : 0,
+                                          ),
+                                          child: BloomCard(
+                                            onTap: () =>
+                                                _openFeaturedPicker(milestones),
+                                            padding: const EdgeInsets.symmetric(
+                                              horizontal: 8,
+                                              vertical: 12,
+                                            ),
+                                            child: Column(
+                                              children: [
+                                                Container(
+                                                  width: 38,
+                                                  height: 38,
+                                                  decoration: BoxDecoration(
+                                                    shape: BoxShape.circle,
+                                                    color: m.unlocked
+                                                        ? cs.primaryContainer
+                                                        : cs.surfaceContainer,
+                                                  ),
+                                                  alignment: Alignment.center,
+                                                  child: Icon(
+                                                    m.icon,
+                                                    size: 19,
+                                                    color: m.unlocked
+                                                        ? cs.secondary
+                                                        : cs.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 6),
+                                                Text(
+                                                  m.title,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  textAlign: TextAlign.center,
+                                                  style: BloomTypography.labelMd(
+                                                    color: cs.secondary,
+                                                  ),
+                                                ),
+                                                const SizedBox(height: 2),
+                                                Text(
+                                                  m.progressLabel,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  textAlign: TextAlign.center,
+                                                  style: BloomTypography.labelSm(
+                                                    color: m.unlocked
+                                                        ? BloomColors.success
+                                                        : cs.onSurfaceVariant,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ),
+
+                                  const SizedBox(height: BloomSpacing.lg),
+
+                                  // 4. Instagram-Style Underline Tabs: Activity | Badges | Saved
+                                  Container(
+                                    decoration: BoxDecoration(
+                                      border: Border(
+                                        bottom: BorderSide(
+                                          color: cs.outlineVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        _SocialProfileTab(
+                                          icon: Icons.dynamic_feed_outlined,
+                                          label: appState.tr(
+                                            'Activity',
+                                            'Aktibidad',
+                                          ),
+                                          selected: _activeTab == 0,
+                                          onTap: () =>
+                                              setState(() => _activeTab = 0),
+                                        ),
+                                        _SocialProfileTab(
+                                          icon: Icons.workspace_premium_outlined,
+                                          label: 'Badges ($unlockedCount)',
+                                          selected: _activeTab == 1,
+                                          onTap: () =>
+                                              setState(() => _activeTab = 1),
+                                        ),
+                                        _SocialProfileTab(
+                                          icon: Icons.bookmark_outline,
+                                          label:
+                                              'Saved (${appState.bookmarkedCount})',
+                                          selected: _activeTab == 2,
+                                          onTap: () =>
+                                              setState(() => _activeTab = 2),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+
+                                  const SizedBox(height: BloomSpacing.md),
+
+                                  // 5. Active Tab Content
+                                  if (_activeTab == 0)
+                                    _buildActivityTab(context, cs)
+                                  else if (_activeTab == 1)
+                                    _buildMilestonesTab(
+                                      context,
+                                      cs,
+                                      milestones,
+                                      unlockedCount,
+                                    )
+                                  else
+                                    _buildSavedTab(context, cs, savedModules),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
-                        subtitle:
-                            '${appState.isFilipino ? 'Filipino' : 'English'} • Text ${(appState.textScale * 100).round()}%',
-                        onTap: () => _openComfortSheet(context),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: BloomSpacing.xl),
-
-                // 3. Account Section (Single Divided Card — Stitch Layout)
-                Text(
-                  appState.tr('Account', 'Account'),
-                  style: BloomTypography.headlineMd(color: cs.secondary),
-                ),
-                const SizedBox(height: BloomSpacing.md),
-                BloomCard(
-                  radius: BloomRadius.xl,
-                  padding: EdgeInsets.zero,
-                  child: Column(
-                    children: [
-                      _AccountRow(
-                        icon: Icons.school_outlined,
-                        label: appState.tr(
-                          'Specialization & Exam Date',
-                          'Espesyalisasyon at Petsa ng Exam',
-                        ),
-                        onTap: () => _openTrackAndExamDateSheet(context),
-                      ),
-                      const Divider(height: 1),
-                      _AccountRow(
-                        icon: Icons.bookmark_outline,
-                        label:
-                            '${appState.tr('Saved Questions', 'Naka-save na Tanong')} (${appState.bookmarkedCount})',
-                        onTap: () => _handleOpenSavedQuestions(context),
-                      ),
-                      const Divider(height: 1),
-                      _AccountRow(
-                        icon: appState.isPreviewMode
-                            ? Icons.person_add_outlined
-                            : (appState.hasPendingSync
-                                ? Icons.cloud_upload_outlined
-                                : Icons.cloud_done_outlined),
-                        label: appState.isPreviewMode
-                            ? appState.tr(
-                                'Create Account to Sync',
-                                'Gumawa ng Account para Mag-sync',
-                              )
-                            : (appState.isSyncing
-                                ? appState.tr(
-                                    'Syncing with Supabase...',
-                                    'Nagsi-sync sa Supabase...',
-                                  )
-                                : 'Cloud Sync (${appState.userEmail ?? 'Connected'})'),
-                        trailing: appState.isSyncing
-                            ? SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: cs.secondary,
-                                ),
-                              )
-                            : null,
-                        onTap: () => _handleCloudSync(context),
-                      ),
-                      const Divider(height: 1),
-                      _AccountRow(
-                        icon: Icons.delete_outline,
-                        label: appState.tr(
-                          'Reset All Progress',
-                          'I-reset ang Lahat ng Progreso',
-                        ),
-                        onTap: () => _confirmReset(context),
-                      ),
-                    ],
-                  ),
-                ),
-
-                const SizedBox(height: BloomSpacing.lg),
-
-                // 4. Destructive Outlined Log Out Button (Exact Stitch Spec)
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    onPressed: () => _handleLogOut(context),
-                    style: OutlinedButton.styleFrom(
-                      backgroundColor: cs.surfaceContainerLowest,
-                      foregroundColor: cs.error,
-                      side: BorderSide(color: cs.outlineVariant),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 20,
-                        vertical: 14,
-                      ),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(BloomRadius.md),
                       ),
                     ),
-                    icon: const Icon(Icons.logout, size: 18),
-                    label: Text(
-                      appState.isPreviewMode
-                          ? appState.tr(
-                              'Exit Preview & Sign In',
-                              'Lumabas sa Preview at Mag-sign In',
-                            )
-                          : appState.tr('Log Out', 'Mag-log Out'),
-                      style: BloomTypography.labelLg(color: cs.error),
-                    ),
-                  ),
-                ),
-                      ],
-                    ),
-                  ),
                   ),
                 ),
               ],
@@ -1125,211 +1389,578 @@ class ProfileScreen extends StatelessWidget {
       },
     );
   }
-}
 
-class _IdentityStatTile extends StatelessWidget {
-  const _IdentityStatTile({
-    required this.value,
-    required this.label,
-    required this.onTap,
-  });
+  Widget _buildActivityTab(BuildContext context, ColorScheme cs) {
+    final posts = appState.profilePosts;
+    final sessions = appState.recentSessions;
+    final hasAvatar = _hasValidLocalFile(appState.profilePhotoPath);
+    final initials = _initialsFor(appState.learnerName);
 
-  final String value;
-  final String label;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Material(
-      color: cs.surfaceContainerLow,
-      borderRadius: BorderRadius.circular(BloomRadius.md),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(BloomRadius.md),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(
-            vertical: BloomSpacing.sm,
-            horizontal: BloomSpacing.xs,
-          ),
-          child: Column(
-            children: [
-              Text(
-                value,
-                style: BloomTypography.metricMd(color: cs.secondary),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                label,
-                style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _PreferenceActionRow extends StatelessWidget {
-  const _PreferenceActionRow({
-    required this.title,
-    required this.subtitle,
-    required this.onTap,
-  });
-
-  final String title;
-  final String subtitle;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(BloomSpacing.lg),
-        child: Row(
+    if (posts.isEmpty && sessions.isEmpty) {
+      return BloomCard(
+        child: Column(
           children: [
-            Expanded(
+            Icon(Icons.quiz_outlined, size: 32, color: cs.onSurfaceVariant),
+            const SizedBox(height: BloomSpacing.sm),
+            Text(
+              appState.tr(
+                'No study activity yet',
+                'Wala pang natapos na drill',
+              ),
+              style: BloomTypography.titleMd(color: cs.onSurface),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              appState.tr(
+                'Finish a quiz or mock exam and tap "Share to Profile" to post your milestone here.',
+                'Tapusin ang quiz at i-tap ang "Share to Profile" para i-post dito.',
+              ),
+              textAlign: TextAlign.center,
+              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                  .copyWith(fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Stitch Social-Style Shared Quiz Posts
+        ...posts.map((post) {
+          final passed = post.scorePercent >= 75;
+          return Padding(
+            padding: const EdgeInsets.only(bottom: BloomSpacing.md),
+            child: BloomCard(
+              padding: const EdgeInsets.all(BloomSpacing.md),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    title,
-                    style: BloomTypography.titleMd(color: cs.onSurface),
+                  Row(
+                    children: [
+                      Container(
+                        width: 36,
+                        height: 36,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: BloomColors.primary,
+                        ),
+                        clipBehavior: Clip.antiAlias,
+                        alignment: Alignment.center,
+                        child: hasAvatar
+                            ? Image.file(
+                                File(appState.profilePhotoPath!),
+                                width: 36,
+                                height: 36,
+                                fit: BoxFit.cover,
+                              )
+                            : Text(
+                                initials,
+                                style: BloomTypography.labelLg(
+                                  color: BloomColors.onPrimary,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(width: BloomSpacing.sm),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              appState.learnerName,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: BloomTypography.titleMd(
+                                color: cs.secondary,
+                              ),
+                            ),
+                            Text(
+                              '${post.relativeTimeLabel} • ${post.isTimedExam ? 'Mock Exam' : 'Practice Drill'}',
+                              style: BloomTypography.labelSm(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 3,
+                        ),
+                        decoration: BoxDecoration(
+                          color: passed
+                              ? BloomColors.successContainer
+                              : cs.primaryContainer,
+                          borderRadius:
+                              BorderRadius.circular(BloomRadius.full),
+                        ),
+                        child: Text(
+                          passed
+                              ? '${post.scorePercent}% Passed'
+                              : '${post.scorePercent}% Review',
+                          style: BloomTypography.labelSm(
+                            color: passed
+                                ? BloomColors.onSuccessContainer
+                                : cs.onPrimaryContainer,
+                          ).copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      const SizedBox(width: 2),
+                      IconButton(
+                        tooltip: 'Delete post',
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 28,
+                          minHeight: 28,
+                        ),
+                        onPressed: () => appState.deleteProfilePost(post.id),
+                        icon: Icon(
+                          Icons.delete_outline,
+                          size: 16,
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    subtitle,
-                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                  if (post.caption.isNotEmpty) ...[
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      post.caption,
+                      style: BloomTypography.bodyMd(color: cs.onSurface)
+                          .copyWith(fontSize: 13.5),
+                    ),
+                  ],
+                  const SizedBox(height: BloomSpacing.sm),
+                  // Embedded Stitch Quiz Result Box
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 10,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(BloomRadius.md),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          post.isTimedExam
+                              ? Icons.timer_rounded
+                              : Icons.quiz_rounded,
+                          size: 19,
+                          color: cs.secondary,
+                        ),
+                        const SizedBox(width: BloomSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                post.quizTitle,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: BloomTypography.labelLg(
+                                  color: cs.secondary,
+                                ),
+                              ),
+                              if (post.subtitle.isNotEmpty)
+                                Text(
+                                  post.subtitle,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BloomTypography.labelSm(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: BloomSpacing.sm),
+                        Text(
+                          '${post.correctCount} / ${post.totalItems}',
+                          style: BloomTypography.metricMd(color: cs.secondary)
+                              .copyWith(fontSize: 13),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-          ],
-        ),
-      ),
-    );
-  }
-}
+          );
+        }),
 
-class _AccountRow extends StatelessWidget {
-  const _AccountRow({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.trailing,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final Widget? trailing;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(BloomSpacing.lg),
-        child: Row(
-          children: [
-            Icon(icon, size: 20, color: cs.secondary),
-            const SizedBox(width: BloomSpacing.md),
-            Expanded(
+        // Recent Sessions History below shared posts
+        if (sessions.isNotEmpty) ...[
+          if (posts.isNotEmpty) ...[
+            const SizedBox(height: BloomSpacing.xs),
+            Padding(
+              padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
               child: Text(
-                label,
-                style: BloomTypography.titleMd(color: cs.onSurface),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                appState.tr('Recent Drills', 'Mga Kamakailang Drill'),
+                style: BloomTypography.labelLg(color: cs.onSurfaceVariant),
               ),
             ),
-            trailing ?? Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
           ],
-        ),
-      ),
+          ...sessions.take(8).map((s) {
+            final passed = s.scorePercent >= 75;
+            return Padding(
+              padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
+              child: BloomCard(
+                padding: const EdgeInsets.all(BloomSpacing.md),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 40,
+                      height: 40,
+                      decoration: BoxDecoration(
+                        color: passed
+                            ? BloomColors.successContainer
+                            : cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        s.isTimedExam
+                            ? Icons.timer_outlined
+                            : Icons.quiz_outlined,
+                        size: 20,
+                        color: passed
+                            ? BloomColors.onSuccessContainer
+                            : cs.onPrimaryContainer,
+                      ),
+                    ),
+                    const SizedBox(width: BloomSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            s.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${s.correctCount} / ${s.totalItems} correct • ${s.dateLabel}',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: BloomSpacing.sm),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: passed
+                            ? BloomColors.successContainer
+                            : cs.surfaceContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                      ),
+                      child: Text(
+                        '${s.scorePercent}%',
+                        style: BloomTypography.metricMd(
+                          color: passed
+                              ? BloomColors.onSuccessContainer
+                              : cs.secondary,
+                        ).copyWith(fontSize: 12.5, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
+        ],
+      ],
     );
   }
-}
 
-class _EditNameDialog extends StatefulWidget {
-  const _EditNameDialog({
-    required this.initialName,
-    required this.title,
-    required this.cancelLabel,
-    required this.saveLabel,
-  });
-
-  final String initialName;
-  final String title;
-  final String cancelLabel;
-  final String saveLabel;
-
-  @override
-  State<_EditNameDialog> createState() => _EditNameDialogState();
-}
-
-class _EditNameDialogState extends State<_EditNameDialog> {
-  late final TextEditingController _controller;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: widget.initialName);
+  Widget _buildMilestonesTab(
+    BuildContext context,
+    ColorScheme cs,
+    List<_MilestoneItem> milestones,
+    int unlockedCount,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        ...milestones.map((m) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
+            child: BloomCard(
+              padding: const EdgeInsets.all(BloomSpacing.md),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: m.unlocked
+                          ? cs.primaryContainer
+                          : cs.surfaceContainer,
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      m.icon,
+                      size: 21,
+                      color: m.unlocked ? cs.secondary : cs.onSurfaceVariant,
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          m.title,
+                          style: BloomTypography.titleMd(
+                            color: m.unlocked
+                                ? cs.onSurface
+                                : cs.onSurfaceVariant,
+                          ),
+                        ),
+                        Text(
+                          m.subtitle,
+                          style: BloomTypography.bodyMd(
+                            color: cs.onSurfaceVariant,
+                          ).copyWith(fontSize: 12.5),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.sm),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: m.unlocked
+                          ? BloomColors.successContainer
+                          : cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Text(
+                      m.progressLabel,
+                      style: BloomTypography.labelSm(
+                        color: m.unlocked
+                            ? BloomColors.onSuccessContainer
+                            : cs.onSurfaceVariant,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ],
+    );
   }
 
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return AlertDialog(
-      backgroundColor: cs.surface,
-      title: Text(
-        widget.title,
-        style: BloomTypography.titleLg(color: cs.onSurface),
-      ),
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        textCapitalization: TextCapitalization.words,
-        textInputAction: TextInputAction.done,
-        inputFormatters: [
-          LengthLimitingTextInputFormatter(36),
-        ],
-        onSubmitted: (value) => Navigator.pop(context, value),
-        decoration: const InputDecoration(hintText: 'e.g., Maria Clara Santos'),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context),
-          child: Text(widget.cancelLabel),
+  Widget _buildSavedTab(
+    BuildContext context,
+    ColorScheme cs,
+    List<StudyModule> savedModules,
+  ) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        BloomCard(
+          onTap: appState.bookmarkedCount > 0 &&
+                  widget.onOpenSavedQuestions != null
+              ? widget.onOpenSavedQuestions
+              : null,
+          padding: const EdgeInsets.all(BloomSpacing.md),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(
+                  color: cs.primaryContainer,
+                  borderRadius: BorderRadius.circular(BloomRadius.md),
+                ),
+                alignment: Alignment.center,
+                child: Icon(
+                  Icons.bookmark_rounded,
+                  size: 20,
+                  color: cs.onPrimaryContainer,
+                ),
+              ),
+              const SizedBox(width: BloomSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appState.tr('Saved Questions', 'Naka-save na Tanong'),
+                      style: BloomTypography.titleMd(color: cs.onSurface),
+                    ),
+                    Text(
+                      appState.bookmarkedCount == 0
+                          ? appState.tr(
+                              'Tap the bookmark icon during a quiz to save items.',
+                              'I-tap ang bookmark sa quiz para mag-save ng tanong.',
+                            )
+                          : '${appState.bookmarkedCount} bookmarked ${appState.bookmarkedCount == 1 ? 'item' : 'items'} — tap to practice',
+                      style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                          .copyWith(fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              if (appState.bookmarkedCount > 0)
+                Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+            ],
+          ),
         ),
-        TextButton(
-          onPressed: () => Navigator.pop(context, _controller.text),
-          child: Text(widget.saveLabel),
+        const SizedBox(height: BloomSpacing.md),
+        Text(
+          appState.tr(
+            'Saved Reviewers (${savedModules.length})',
+            'Naka-save na Reviewers (${savedModules.length})',
+          ),
+          style: BloomTypography.titleMd(color: cs.secondary),
         ),
+        const SizedBox(height: BloomSpacing.sm),
+        if (savedModules.isEmpty)
+          BloomCard(
+            child: Text(
+              appState.tr(
+                'No saved reviewers yet. Bookmark any lesson in the Learn tab to access it quickly here.',
+                'Wala pang naka-save na reviewer. I-bookmark ang aralin sa Learn tab.',
+              ),
+              style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                  .copyWith(fontSize: 13),
+            ),
+          )
+        else
+          ...savedModules.map(
+            (mod) => Padding(
+              padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
+              child: BloomCard(
+                onTap: () => showStudyModuleReader(
+                  context: context,
+                  appState: appState,
+                  module: mod,
+                ),
+                padding: const EdgeInsets.all(BloomSpacing.md),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.menu_book_outlined,
+                      size: 20,
+                      color: cs.secondary,
+                    ),
+                    const SizedBox(width: BloomSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            mod.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: BloomTypography.titleMd(color: cs.onSurface),
+                          ),
+                          Text(
+                            '${mod.subCategory} • ${(mod.progress * 100).round()}% read',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(fontSize: 12.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
 }
 
-class _ChoicePill extends StatelessWidget {
-  const _ChoicePill({
+class _MilestoneItem {
+  const _MilestoneItem({
+    required this.id,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.unlocked,
+    required this.progressLabel,
+  });
+
+  final String id;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final bool unlocked;
+  final String progressLabel;
+}
+
+class _ProfileStatColumn extends StatelessWidget {
+  const _ProfileStatColumn({
+    required this.value,
+    required this.label,
+    this.onTap,
+  });
+
+  final String value;
+  final String label;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      borderRadius: BorderRadius.circular(BloomRadius.md),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: BloomTypography.metricMd(color: cs.secondary)
+                  .copyWith(fontSize: 18),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SocialProfileTab extends StatelessWidget {
+  const _SocialProfileTab({
+    required this.icon,
     required this.label,
     required this.selected,
     required this.onTap,
   });
 
+  final IconData icon;
   final String label;
   final bool selected;
   final VoidCallback onTap;
@@ -1337,19 +1968,41 @@ class _ChoicePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(BloomRadius.sm),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: selected ? BloomColors.primary : cs.surfaceContainer,
-          borderRadius: BorderRadius.circular(BloomRadius.sm),
-        ),
-        child: Text(
-          label,
-          style: BloomTypography.labelMd(
-            color: selected ? BloomColors.onPrimary : cs.onSurfaceVariant,
+    return Expanded(
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 11),
+          decoration: BoxDecoration(
+            border: Border(
+              bottom: BorderSide(
+                color: selected ? cs.secondary : Colors.transparent,
+                width: 2.5,
+              ),
+            ),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                size: 16,
+                color: selected ? cs.secondary : cs.onSurfaceVariant,
+              ),
+              const SizedBox(width: 4),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BloomTypography.labelSm(
+                    color: selected ? cs.secondary : cs.onSurfaceVariant,
+                  ).copyWith(
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),

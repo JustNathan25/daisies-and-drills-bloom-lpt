@@ -69,7 +69,8 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
     _selectedAnswers = draft != null
         ? Map<String, int>.from(draft.selectedAnswers)
         : <String, int>{};
-    _instantFeedback = widget.mode == QuizMode.practice;
+    _instantFeedback = widget.mode == QuizMode.practice &&
+        widget.appState.defaultInstantFeedback;
     if (_instantFeedback) {
       _checkedQuestionIds.addAll(_selectedAnswers.keys);
     }

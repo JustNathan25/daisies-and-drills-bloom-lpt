@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
 import '../services/device_performance_service.dart';
@@ -30,6 +31,180 @@ class QuizResultScreen extends StatefulWidget {
 
 class _QuizResultScreenState extends State<QuizResultScreen> {
   bool _showAnswerReview = true;
+  bool _sharedToProfile = false;
+
+  Future<void> _openShareToProfileSheet() async {
+    final cs = Theme.of(context).colorScheme;
+    final res = widget.result;
+    final captionController = TextEditingController();
+
+    final posted = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) {
+        final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
+        return SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              BloomSpacing.xl,
+              BloomSpacing.md,
+              BloomSpacing.xl,
+              BloomSpacing.xl + bottomInset,
+            ),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: cs.outlineVariant,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.lg),
+                  Text(
+                    widget.appState.tr(
+                      'Share Result to Profile',
+                      'I-share ang Resulta sa Profile',
+                    ),
+                    style: BloomTypography.headlineMd(color: cs.secondary),
+                  ),
+                  const SizedBox(height: BloomSpacing.sm),
+                  // Preview chip of the score card being posted
+                  Container(
+                    padding: const EdgeInsets.all(BloomSpacing.md),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(BloomRadius.md),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(
+                          res.mode.isTimed
+                              ? Icons.timer_outlined
+                              : Icons.quiz_outlined,
+                          size: 20,
+                          color: cs.secondary,
+                        ),
+                        const SizedBox(width: BloomSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                res.title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: BloomTypography.titleMd(
+                                  color: cs.onSurface,
+                                ),
+                              ),
+                              Text(
+                                '${res.correctCount} / ${res.totalItems} • ${res.scorePercent}%',
+                                style: BloomTypography.labelMd(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: res.meetsPracticeTarget
+                                ? BloomColors.successContainer
+                                : cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                          ),
+                          child: Text(
+                            res.meetsPracticeTarget
+                                ? '${res.scorePercent}% Passed'
+                                : '${res.scorePercent}%',
+                            style: BloomTypography.labelSm(
+                              color: res.meetsPracticeTarget
+                                  ? BloomColors.onSuccessContainer
+                                  : cs.onPrimaryContainer,
+                            ).copyWith(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+                  TextField(
+                    controller: captionController,
+                    maxLines: 3,
+                    minLines: 2,
+                    inputFormatters: [LengthLimitingTextInputFormatter(140)],
+                    decoration: InputDecoration(
+                      hintText: widget.appState.tr(
+                        'Add a quick study note (optional)...',
+                        'Magdagdag ng maikling mensahe (opsyonal)...',
+                      ),
+                      filled: true,
+                      fillColor: cs.surfaceContainerLowest,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                        borderSide: BorderSide(color: cs.outlineVariant),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.lg),
+                  BloomPrimaryButton(
+                    label: widget.appState.tr(
+                      'Post to Profile Feed',
+                      'I-post sa Profile',
+                    ),
+                    icon: Icons.post_add_rounded,
+                    onPressed: () async {
+                      await widget.appState.shareQuizResultToProfile(
+                        res,
+                        caption: captionController.text,
+                      );
+                      if (!sheetCtx.mounted) return;
+                      Navigator.pop(sheetCtx, true);
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+
+    captionController.dispose();
+    if (posted == true && mounted) {
+      setState(() => _sharedToProfile = true);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              widget.appState.tr(
+                'Posted to your Profile Activity feed!',
+                'Na-post na sa iyong Profile Activity!',
+              ),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    }
+  }
 
   void _retakeQuiz() {
     Navigator.of(context).pushReplacement(
@@ -244,13 +419,23 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
 
               const SizedBox(height: BloomSpacing.lg),
 
-              // Actions — Unlimited retakes & always-accessible review
+              // Actions — Unlimited retakes, Share to Profile & Go to Home
               BloomPrimaryButton(
                 label: 'Retake Quiz',
                 icon: Icons.refresh,
                 onPressed: _retakeQuiz,
               ),
               const SizedBox(height: BloomSpacing.md),
+              BloomSecondaryButton(
+                label: _sharedToProfile
+                    ? 'Shared to Profile ✓'
+                    : 'Share to Profile',
+                icon: _sharedToProfile
+                    ? Icons.check_circle_outline
+                    : Icons.post_add_rounded,
+                onPressed: _sharedToProfile ? null : _openShareToProfileSheet,
+              ),
+              const SizedBox(height: BloomSpacing.sm),
               BloomSecondaryButton(
                 label: 'Go to Home',
                 icon: Icons.home_outlined,

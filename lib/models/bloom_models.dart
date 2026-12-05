@@ -553,3 +553,71 @@ class QuizAttemptResult {
     return '${mins}m ${secs.toString().padLeft(2, '0')}s';
   }
 }
+
+/// A learner-shared quiz/exam result post displayed in the Profile Activity feed.
+class ProfileActivityPost {
+  const ProfileActivityPost({
+    required this.id,
+    required this.quizTitle,
+    required this.subtitle,
+    required this.scorePercent,
+    required this.correctCount,
+    required this.totalItems,
+    required this.isTimedExam,
+    required this.createdAtIso,
+    this.caption = '',
+  });
+
+  final String id;
+  final String quizTitle;
+  final String subtitle;
+  final int scorePercent;
+  final int correctCount;
+  final int totalItems;
+  final bool isTimedExam;
+  final String createdAtIso;
+  final String caption;
+
+  String get relativeTimeLabel {
+    final dt = DateTime.tryParse(createdAtIso)?.toLocal();
+    if (dt == null) return 'Recently';
+    final diff = DateTime.now().difference(dt);
+    if (diff.inMinutes < 1) return 'Just now';
+    if (diff.inMinutes < 60) return '${diff.inMinutes}m ago';
+    if (diff.inHours < 24) return '${diff.inHours}h ago';
+    if (diff.inDays == 1) return 'Yesterday';
+    if (diff.inDays < 7) return '${diff.inDays}d ago';
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${months[dt.month - 1]} ${dt.day}';
+  }
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'quizTitle': quizTitle,
+        'subtitle': subtitle,
+        'scorePercent': scorePercent,
+        'correctCount': correctCount,
+        'totalItems': totalItems,
+        'isTimedExam': isTimedExam,
+        'createdAtIso': createdAtIso,
+        'caption': caption,
+      };
+
+  factory ProfileActivityPost.fromJson(Map<String, dynamic> json) {
+    return ProfileActivityPost(
+      id: json['id'] as String? ?? '',
+      quizTitle: json['quizTitle'] as String? ?? 'Practice Drill',
+      subtitle: json['subtitle'] as String? ?? '',
+      scorePercent: (json['scorePercent'] as num?)?.toInt() ?? 0,
+      correctCount: (json['correctCount'] as num?)?.toInt() ?? 0,
+      totalItems: (json['totalItems'] as num?)?.toInt() ?? 0,
+      isTimedExam: json['isTimedExam'] as bool? ?? false,
+      createdAtIso:
+          json['createdAtIso'] as String? ?? DateTime.now().toIso8601String(),
+      caption: json['caption'] as String? ?? '',
+    );
+  }
+}

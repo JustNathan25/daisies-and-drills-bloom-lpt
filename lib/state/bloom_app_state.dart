@@ -24,6 +24,7 @@ class BloomAppState extends ChangeNotifier {
 
   static const String _storageKey = 'bloom_lpt_user_state_v2';
   static const String _cmsCacheKey = 'bloom_lpt_cms_cache_v1';
+  static const String _completedSurveysKey = 'bloom_lpt_completed_surveys_v1';
 
   final SupabaseSyncService _sync;
   final DateTime Function() _now;
@@ -204,7 +205,13 @@ class BloomAppState extends ChangeNotifier {
   bool _studyRemindersEnabled = false;
   int _studyReminderHour = 19; // 7:00 PM default
   int _studyReminderMinute = 0;
+  bool _defaultInstantFeedback = true;
   bool _notificationPromptShown = false;
+  String? _profilePhotoPath;
+  String? _coverPhotoPath;
+  String _profileBio = '';
+  final List<String> _featuredMilestoneIds = [];
+  final List<ProfileActivityPost> _profilePosts = [];
 
   // Home Screen Widget Preferences
   String _widgetSubjectFilter = 'adaptive'; // adaptive, genEd, profEd, specialization
@@ -222,7 +229,8 @@ class BloomAppState extends ChangeNotifier {
   bool get isSignedIn => _sync.isSignedIn;
   bool get isSyncing => _isSyncing;
   bool get isOffline => _isOffline;
-  bool get hasPendingSync => _hasPendingSync || _dirtyQuestionStateIds.isNotEmpty;
+  bool get hasPendingSync =>
+      isSignedIn && (_hasPendingSync || _dirtyQuestionStateIds.isNotEmpty);
   bool get sm2CloudMigrated => _sm2CloudMigrated;
   Set<String> get dirtyQuestionStateIds =>
       Set.unmodifiable(_dirtyQuestionStateIds);
@@ -237,7 +245,15 @@ class BloomAppState extends ChangeNotifier {
   bool get studyRemindersEnabled => _studyRemindersEnabled;
   int get studyReminderHour => _studyReminderHour;
   int get studyReminderMinute => _studyReminderMinute;
+  bool get defaultInstantFeedback => _defaultInstantFeedback;
   bool get notificationPromptShown => _notificationPromptShown;
+  String? get profilePhotoPath => _profilePhotoPath;
+  String? get coverPhotoPath => _coverPhotoPath;
+  String get profileBio => _profileBio;
+  List<String> get featuredMilestoneIds =>
+      List.unmodifiable(_featuredMilestoneIds);
+  List<ProfileActivityPost> get profilePosts =>
+      List.unmodifiable(_profilePosts);
   String get widgetSubjectFilter => _widgetSubjectFilter;
   bool get widgetShowStreak => _widgetShowStreak;
   bool get widgetDarkTheme => _widgetDarkTheme;
@@ -919,6 +935,77 @@ class BloomAppState extends ChangeNotifier {
     await _saveToStorage();
   }
 
+  Future<void> setDefaultInstantFeedback(bool enabled) async {
+    _defaultInstantFeedback = enabled;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setDailyQuestionGoal(int goal) async {
+    final clamped = goal.clamp(5, 100);
+    if (clamped == _dailyQuestionGoal) return;
+    _dailyQuestionGoal = clamped;
+    notifyListeners();
+    await _saveToStorage();
+    _syncProfileInBackground();
+  }
+
+  Future<void> setProfilePhotoPath(String? path) async {
+    _profilePhotoPath = (path != null && path.trim().isNotEmpty) ? path : null;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setCoverPhotoPath(String? path) async {
+    _coverPhotoPath = (path != null && path.trim().isNotEmpty) ? path : null;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setProfileBio(String bio) async {
+    _profileBio = bio.trim();
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> setFeaturedMilestoneIds(List<String> ids) async {
+    _featuredMilestoneIds
+      ..clear()
+      ..addAll(ids.toSet().take(3));
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> shareQuizResultToProfile(
+    QuizAttemptResult result, {
+    String caption = '',
+  }) async {
+    final now = _now();
+    final post = ProfileActivityPost(
+      id: 'post_${now.microsecondsSinceEpoch}',
+      quizTitle: result.title,
+      subtitle: result.subtitle,
+      scorePercent: result.scorePercent,
+      correctCount: result.correctCount,
+      totalItems: result.totalItems,
+      isTimedExam: result.mode.isTimed,
+      createdAtIso: now.toIso8601String(),
+      caption: caption.trim(),
+    );
+    _profilePosts.insert(0, post);
+    if (_profilePosts.length > 30) {
+      _profilePosts.removeRange(30, _profilePosts.length);
+    }
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  Future<void> deleteProfilePost(String postId) async {
+    _profilePosts.removeWhere((p) => p.id == postId);
+    notifyListeners();
+    await _saveToStorage();
+  }
+
   Future<void> setStudyRemindersEnabled(bool value) async {
     _studyRemindersEnabled = value;
     notifyListeners();
@@ -1126,6 +1213,29 @@ class BloomAppState extends ChangeNotifier {
         _studyRemindersEnabled = map['studyRemindersEnabled'] as bool? ?? false;
         _studyReminderHour = (map['studyReminderHour'] as num?)?.toInt() ?? 19;
         _studyReminderMinute = (map['studyReminderMinute'] as num?)?.toInt() ?? 0;
+        _defaultInstantFeedback =
+            map['defaultInstantFeedback'] as bool? ?? true;
+        _profilePhotoPath = map['profilePhotoPath'] as String?;
+        _coverPhotoPath = map['coverPhotoPath'] as String?;
+        _profileBio = map['profileBio'] as String? ?? '';
+        _featuredMilestoneIds
+          ..clear()
+          ..addAll(
+            ((map['featuredMilestoneIds'] as List?) ?? [])
+                .cast<String>()
+                .take(3),
+          );
+        _profilePosts
+          ..clear()
+          ..addAll(
+            ((map['profilePosts'] as List?) ?? [])
+                .whereType<Map>()
+                .map(
+                  (m) => ProfileActivityPost.fromJson(
+                    Map<String, dynamic>.from(m),
+                  ),
+                ),
+          );
         _notificationPromptShown =
             map['notificationPromptShown'] as bool? ?? false;
         _widgetSubjectFilter =
@@ -1315,6 +1425,36 @@ class BloomAppState extends ChangeNotifier {
     _inProgressDraft = null;
   }
 
+  Future<bool> _hasCompletedSurveyLocally({String? uid, String? email}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList(_completedSurveysKey) ?? const [];
+      if (uid != null && uid.isNotEmpty && list.contains('uid:$uid')) {
+        return true;
+      }
+      final normEmail = email?.trim().toLowerCase();
+      if (normEmail != null &&
+          normEmail.isNotEmpty &&
+          list.contains('email:$normEmail')) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<void> _markSurveyCompletedLocally({String? uid, String? email}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final set = (prefs.getStringList(_completedSurveysKey) ?? const []).toSet();
+      if (uid != null && uid.isNotEmpty) set.add('uid:$uid');
+      final normEmail = email?.trim().toLowerCase();
+      if (normEmail != null && normEmail.isNotEmpty) {
+        set.add('email:$normEmail');
+      }
+      await prefs.setStringList(_completedSurveysKey, set.toList());
+    } catch (_) {}
+  }
+
   Future<bool> signUpWithEmail({
     required String email,
     required String password,
@@ -1328,8 +1468,14 @@ class BloomAppState extends ChangeNotifier {
     );
     if (res.session != null) {
       _isPreviewMode = false;
+      _isVerifyLaterSession = false;
+      _pendingVerificationEmail = null;
       _clearAccountLocalState();
       _accountUserId = _sync.userId;
+      _onboardingCompleted = await _hasCompletedSurveyLocally(
+        uid: _accountUserId,
+        email: email,
+      );
       if (trimmedName != null && trimmedName.isNotEmpty) {
         _learnerName = trimmedName;
       } else if (_sync.userFullName != null) {
@@ -1349,8 +1495,14 @@ class BloomAppState extends ChangeNotifier {
   }) async {
     await _sync.verifySignupOtp(email: email, token: code);
     _isPreviewMode = false;
+    _isVerifyLaterSession = false;
+    _pendingVerificationEmail = null;
     _clearAccountLocalState();
     _accountUserId = _sync.userId;
+    _onboardingCompleted = await _hasCompletedSurveyLocally(
+      uid: _accountUserId,
+      email: email,
+    );
     if (_sync.userFullName != null) {
       _learnerName = _sync.userFullName!;
     }
@@ -1377,14 +1529,20 @@ class BloomAppState extends ChangeNotifier {
   }) async {
     await _sync.signIn(email: email, password: password);
     _isPreviewMode = false;
+    _isVerifyLaterSession = false;
+    _pendingVerificationEmail = null;
     final uid = _sync.userId;
     if (uid != null && uid != _accountUserId) {
       _clearAccountLocalState();
       _accountUserId = uid;
     }
+    // Existing accounts signing in should never be forced through the New Account Survey
+    _onboardingCompleted = true;
+    await _markSurveyCompletedLocally(uid: uid, email: email);
     if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
       _learnerName = _sync.userFullName!;
     }
+    await _saveToStorage();
     await syncWithCloud();
     notifyListeners();
   }
@@ -1397,6 +1555,7 @@ class BloomAppState extends ChangeNotifier {
     _isVerifyLaterSession = true;
     _pendingVerificationEmail = email.trim();
     _clearAccountLocalState();
+    _onboardingCompleted = await _hasCompletedSurveyLocally(email: email);
     final trimmedName = fullName?.trim();
     if (trimmedName != null && trimmedName.isNotEmpty) {
       _learnerName = trimmedName;
@@ -1851,6 +2010,12 @@ class BloomAppState extends ChangeNotifier {
         'studyRemindersEnabled': _studyRemindersEnabled,
         'studyReminderHour': _studyReminderHour,
         'studyReminderMinute': _studyReminderMinute,
+        'defaultInstantFeedback': _defaultInstantFeedback,
+        'profilePhotoPath': _profilePhotoPath,
+        'coverPhotoPath': _coverPhotoPath,
+        'profileBio': _profileBio,
+        'featuredMilestoneIds': _featuredMilestoneIds,
+        'profilePosts': _profilePosts.map((p) => p.toJson()).toList(),
         'notificationPromptShown': _notificationPromptShown,
         'widgetSubjectFilter': _widgetSubjectFilter,
         'widgetShowStreak': _widgetShowStreak,
@@ -1948,6 +2113,10 @@ class BloomAppState extends ChangeNotifier {
     if (confidenceLevel != null) _confidenceLevel = confidenceLevel;
     _onboardingCompleted = true;
     _accountUserId = _sync.userId ?? _accountUserId;
+    await _markSurveyCompletedLocally(
+      uid: _accountUserId,
+      email: _sync.userEmail ?? _pendingVerificationEmail,
+    );
     notifyListeners();
     await _saveToStorage();
     _syncProfileInBackground();
