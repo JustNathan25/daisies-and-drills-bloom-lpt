@@ -2,16 +2,16 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import '../data/lpt_content_bank.dart';
 import '../models/bloom_models.dart';
+import '../services/let_pathway_resolver.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 import 'share_story_screen.dart';
 
 /// Full checkpoint-persisted new-account onboarding flow (procs once only):
-/// Stage 0: Animated Bloom LPT Welcome (auto-advances after 3 seconds)
-/// Stage 1: "How should we call our future LPT?" (letters only, max 20 chars)
+/// Stage 0/1: Combined Animated Bloom LPT Welcome + Nickname prompt
+///            (Welcome message blooms in first, then nickname card slides up smoothly)
 /// Stage 2: PRC Track & Major selection (tailors warm-up & Share Story badge)
 /// Stage 3: "Hello, [Name]! How about a little warm-up exercise?"
 /// Stage 4: 5 foundational PRC 2027-relevant questions with instant rationale
@@ -35,12 +35,16 @@ class OnboardingScreen extends StatefulWidget {
 class _OnboardingScreenState extends State<OnboardingScreen>
     with SingleTickerProviderStateMixin {
   late final AnimationController _welcomeAnim;
-  Timer? _welcomeTimer;
 
   late final TextEditingController _nameController;
-  late int _stage; // 0..5
-  late LptLevel _selectedLevel;
-  late String _selectedMajor;
+  late int _stage; // 1..5 (0 normalizes to combined Welcome + Name stage)
+
+  // Stage 2: Guided Conditional LET Degree Selection state (no default major!)
+  int _degreeStep = 0; // 0=Degree, 1=Curriculum, 2=Specialization, 3=Summary
+  LetDegree? _selectedDegree;
+  LetCurriculum? _selectedCurriculum;
+  String? _selectedSpecialization;
+
   String? _nameError;
   bool _saving = false;
 
@@ -59,55 +63,51 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     super.initState();
     _welcomeAnim = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 3000),
+      duration: const Duration(milliseconds: 1600),
     );
 
     final currentName = appState.learnerName;
     final cleanPrefill = (currentName == 'Future Teacher' || currentName == 'Guro')
         ? ''
         : currentName
-            .replaceAll(RegExp(r'[^a-zA-Z ]'), '')
+            .replaceAll(RegExp(r"[^a-zA-Z0-9 .'\-_]"), '')
             .trim();
     _nameController = TextEditingController(
-      text: cleanPrefill.length > 20 ? cleanPrefill.substring(0, 20) : cleanPrefill,
+      text: cleanPrefill.length > 24 ? cleanPrefill.substring(0, 24) : cleanPrefill,
     );
 
-    _selectedLevel = appState.level;
-    _selectedMajor = LptContentBank.secondaryMajors.contains(appState.major)
-        ? appState.major
-        : LptContentBank.secondaryMajors.first;
-
-    // Resume cleanly from saved checkpoint (Stage 4 auto-normalizes to Stage 3 on reload)
+    // Resume cleanly from saved checkpoint (Stage 0/1 share the combined Welcome + Name screen;
+    // Stage 4 auto-normalizes to Stage 3 on reload).
     final savedStage = appState.onboardingStage;
-    _stage = savedStage == 4 ? 3 : savedStage.clamp(0, 5);
+    _stage = savedStage <= 1 ? 1 : (savedStage == 4 ? 3 : savedStage.clamp(1, 5));
     _correctCount = appState.warmupScoreCorrect;
 
-    if (_stage == 0) {
-      _startWelcomeAutoAdvance();
+    // Pre-hydrate degree state only if the user already confirmed Stage 2 previously
+    if (_stage >= 3) {
+      _selectedDegree = LetDegree.fromStorageCode(appState.educationCourse);
+      _selectedCurriculum = LetCurriculum.fromStorageCode(appState.curriculumCode);
+      final savedMajor = appState.major.trim();
+      if (savedMajor.isNotEmpty &&
+          savedMajor != 'Generalist' &&
+          savedMajor != 'Pending Clarification') {
+        _selectedSpecialization = savedMajor;
+      }
+    }
+
+    if (_stage == 1) {
+      if (appState.reducedMotion) {
+        _welcomeAnim.value = 1.0;
+      } else {
+        _welcomeAnim.forward(from: 0);
+      }
     }
   }
 
   @override
   void dispose() {
-    _welcomeTimer?.cancel();
     _welcomeAnim.dispose();
     _nameController.dispose();
     super.dispose();
-  }
-
-  void _startWelcomeAutoAdvance() {
-    _welcomeAnim.forward(from: 0);
-    _welcomeTimer?.cancel();
-    _welcomeTimer = Timer(const Duration(seconds: 3), () {
-      if (!mounted || _stage != 0) return;
-      _goToStage(1);
-    });
-  }
-
-  Future<void> _goToStage(int nextStage) async {
-    FocusScope.of(context).unfocus();
-    setState(() => _stage = nextStage);
-    await appState.saveOnboardingCheckpoint(stage: nextStage);
   }
 
   String get _displayName {
@@ -123,7 +123,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   Future<void> _submitName() async {
     final cleaned = _nameController.text.trim().replaceAll(RegExp(r'\s+'), ' ');
     if (cleaned.isEmpty) {
-      setState(() => _nameError = 'Please enter your name (letters only).');
+      setState(() => _nameError = 'Please enter your name or nickname.');
       return;
     }
     setState(() => _nameError = null);
@@ -136,21 +136,88 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     setState(() => _stage = 2);
   }
 
-  Future<void> _submitTrack() async {
-    final isElem = _selectedLevel == LptLevel.elementary;
-    await appState.saveOnboardingCheckpoint(
-      stage: 3,
-      level: _selectedLevel,
-      major: isElem ? 'Generalist' : _selectedMajor,
-      educationCourse: isElem ? 'BEED' : 'BSED',
-    );
+  LetExamPathwayAssignment get _resolvedPathway => LetPathwayResolver.resolve(
+        degree: _selectedDegree ?? LetDegree.otherNotSure,
+        curriculum: _selectedCurriculum,
+        specialization: _selectedSpecialization,
+      );
+
+  void _onSelectDegree(LetDegree degree) {
+    setState(() {
+      if (_selectedDegree != degree) {
+        _selectedDegree = degree;
+        _selectedCurriculum = null;
+        _selectedSpecialization = null;
+      }
+      if (LetPathwayResolver.needsCurriculumStep(degree)) {
+        _degreeStep = 1;
+      } else {
+        _degreeStep = 3;
+      }
+    });
+  }
+
+  void _onSelectCurriculum(LetCurriculum curriculum) {
+    final degree = _selectedDegree;
+    if (degree == null) return;
+    setState(() {
+      if (_selectedCurriculum != curriculum) {
+        _selectedCurriculum = curriculum;
+        _selectedSpecialization = null;
+      }
+      if (LetPathwayResolver.needsSpecializationStep(degree, curriculum)) {
+        _degreeStep = 2;
+      } else {
+        _degreeStep = 3;
+      }
+    });
+  }
+
+  void _onSelectSpecialization(String specialization) {
+    setState(() {
+      _selectedSpecialization = specialization;
+      _degreeStep = 3;
+    });
+  }
+
+  void _stepBackDegreeFlow() {
+    final degree = _selectedDegree;
+    setState(() {
+      if (_degreeStep == 3) {
+        if (degree != null &&
+            LetPathwayResolver.needsSpecializationStep(
+              degree,
+              _selectedCurriculum,
+            )) {
+          _degreeStep = 2;
+        } else if (degree != null &&
+            LetPathwayResolver.needsCurriculumStep(degree)) {
+          _degreeStep = 1;
+        } else {
+          _degreeStep = 0;
+        }
+      } else if (_degreeStep == 2) {
+        if (degree != null && LetPathwayResolver.needsCurriculumStep(degree)) {
+          _degreeStep = 1;
+        } else {
+          _degreeStep = 0;
+        }
+      } else if (_degreeStep == 1) {
+        _degreeStep = 0;
+      }
+    });
+  }
+
+  Future<void> _confirmPathway() async {
+    final assignment = _resolvedPathway;
+    await appState.applyExamPathway(assignment, stage: 3);
     if (!mounted) return;
     setState(() => _stage = 3);
   }
 
-  /// Builds 5 foundational, PRC 2027-relevant questions matched to the user's
-  /// chosen track & major (2 ProfEd + 2 GenEd + 1 Major for Secondary;
-  /// 3 ProfEd + 2 GenEd for Elementary).
+  /// Builds 5 foundational, PRC 2027-relevant questions matched to the resolved
+  /// examination pathway (2 ProfEd + 2 GenEd + 1 Specialization when a verified
+  /// specialization bank applies; 3 ProfEd + 2 GenEd otherwise — never guesses English).
   List<LptQuestion> _buildPrc2027WarmupQuestions() {
     final all = appState.allQuestions;
     final profEd = all
@@ -159,14 +226,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final genEd = all
         .where((q) => q.subject == LptSubject.genEd)
         .toList(growable: false);
-    final majorQs = all
-        .where(
-          (q) =>
-              q.subject == LptSubject.specialization &&
-              (q.majorTag == null ||
-                  q.majorTag!.toLowerCase() == _selectedMajor.toLowerCase()),
-        )
-        .toList(growable: false);
+    final contentTag = appState.contentMajorTag;
+    final majorQs = contentTag == null
+        ? const <LptQuestion>[]
+        : all
+            .where(
+              (q) =>
+                  q.subject == LptSubject.specialization &&
+                  q.majorTag != null &&
+                  q.majorTag!.toLowerCase() == contentTag.toLowerCase(),
+            )
+            .toList(growable: false);
 
     final picked = <LptQuestion>[];
     final seen = <String>{};
@@ -181,7 +251,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       }
     }
 
-    if (_selectedLevel == LptLevel.secondary) {
+    if (majorQs.isNotEmpty) {
       takeFrom(profEd, 2);
       takeFrom(genEd, 2);
       takeFrom(majorQs, 1);
@@ -297,8 +367,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                   ? Duration.zero
                   : const Duration(milliseconds: 280),
               child: switch (_stage) {
-                0 => _buildAnimatedWelcomeStage(cs),
-                1 => _buildNameStage(cs),
+                0 || 1 => _buildWelcomeAndNameStage(cs),
                 2 => _buildTrackStage(cs),
                 3 => _buildWarmupIntroStage(cs),
                 4 => _buildWarmupExamStage(cs),
@@ -312,93 +381,100 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ---------------------------------------------------------------------------
-  // Stage 0: Animated Theme Welcome (Auto-advances in 3 seconds)
+  // Stage 1 (Combined): Animated Bloom LPT Welcome + Nickname Input
+  // Welcome blooms in first (0..700ms), then the name card glides up smoothly.
   // ---------------------------------------------------------------------------
-  Widget _buildAnimatedWelcomeStage(ColorScheme cs) {
-    return Padding(
-      key: const ValueKey('stage_0_welcome'),
+  Widget _buildWelcomeAndNameStage(ColorScheme cs) {
+    return SingleChildScrollView(
+      key: const ValueKey('stage_1_welcome_name'),
       padding: const EdgeInsets.all(BloomSpacing.xl),
       child: AnimatedBuilder(
         animation: _welcomeAnim,
         builder: (context, _) {
           final t = _welcomeAnim.value;
           final bloomScale = Curves.easeOutBack.transform(
-            (t * 2.2).clamp(0.0, 1.0),
+            (t * 2.4).clamp(0.0, 1.0),
           );
-          final textOpacity = Curves.easeOut.transform(
-            ((t - 0.15) * 2.5).clamp(0.0, 1.0),
+          final welcomeOpacity = Curves.easeOut.transform(
+            ((t - 0.10) * 2.8).clamp(0.0, 1.0),
+          );
+          final nameReveal = Curves.easeOutCubic.transform(
+            ((t - 0.42) / 0.58).clamp(0.0, 1.0),
           );
           final petalSpin = t * math.pi * 0.45;
 
           return Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Spacer(),
-              Stack(
-                alignment: Alignment.center,
-                children: [
-                  // Soft pulsing sunflower aura
-                  Container(
-                    width: 176 + (t * 14),
-                    height: 176 + (t * 14),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: BloomColors.primary.withValues(alpha: 0.16),
-                    ),
-                  ),
-                  // Gently rotating outer daisy petals ring
-                  Transform.rotate(
-                    angle: petalSpin,
-                    child: SizedBox(
-                      width: 146,
-                      height: 146,
-                      child: CustomPaint(
-                        painter: _WelcomeDaisyAuraPainter(),
-                      ),
-                    ),
-                  ),
-                  // Official Bloom LPT emblem scaling into bloom
-                  Transform.scale(
-                    scale: bloomScale.clamp(0.6, 1.05),
-                    child: Container(
-                      width: 102,
-                      height: 102,
+              _StageProgressBar(step: 1, totalSteps: 4),
+              const SizedBox(height: BloomSpacing.lg),
+
+              // 1. Animated Welcome Header (shows first)
+              Center(
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    Container(
+                      width: 136 + (t * 10),
+                      height: 136 + (t * 10),
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: cs.surfaceContainerLowest,
-                        border: Border.all(
-                          color: BloomColors.primary,
-                          width: 4,
-                        ),
-                        boxShadow: [
-                          BoxShadow(
-                            color: BloomColors.secondary.withValues(alpha: 0.14),
-                            blurRadius: 20,
-                            offset: const Offset(0, 8),
-                          ),
-                        ],
+                        color: BloomColors.primary.withValues(alpha: 0.16),
                       ),
-                      child: ClipOval(
-                        child: Image.asset(
-                          'assets/images/app_logo.jpg',
-                          fit: BoxFit.cover,
-                          cacheWidth: 200,
-                          cacheHeight: 200,
+                    ),
+                    Transform.rotate(
+                      angle: petalSpin,
+                      child: SizedBox(
+                        width: 116,
+                        height: 116,
+                        child: CustomPaint(
+                          painter: _WelcomeDaisyAuraPainter(),
                         ),
                       ),
                     ),
-                  ),
-                ],
+                    Transform.scale(
+                      scale: bloomScale.clamp(0.6, 1.05),
+                      child: Container(
+                        width: 84,
+                        height: 84,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: cs.surfaceContainerLowest,
+                          border: Border.all(
+                            color: BloomColors.primary,
+                            width: 3.5,
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color:
+                                  BloomColors.secondary.withValues(alpha: 0.14),
+                              blurRadius: 16,
+                              offset: const Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: ClipOval(
+                          child: Image.asset(
+                            'assets/images/app_logo.jpg',
+                            fit: BoxFit.cover,
+                            cacheWidth: 200,
+                            cacheHeight: 200,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: BloomSpacing.xl),
+              const SizedBox(height: BloomSpacing.md),
               Opacity(
-                opacity: textOpacity,
+                opacity: welcomeOpacity,
                 child: Column(
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 12,
-                        vertical: 5,
+                        vertical: 4,
                       ),
                       decoration: BoxDecoration(
                         color: cs.primaryContainer,
@@ -411,42 +487,139 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         ).copyWith(fontWeight: FontWeight.w700),
                       ),
                     ),
-                    const SizedBox(height: BloomSpacing.md),
+                    const SizedBox(height: BloomSpacing.sm),
                     Text(
                       'Welcome to Bloom LPT',
                       textAlign: TextAlign.center,
-                      style: BloomTypography.displayLgMobile(
-                        color: cs.secondary,
-                      ),
+                      style: BloomTypography.headlineLg(color: cs.secondary),
                     ),
-                    const SizedBox(height: BloomSpacing.xs),
+                    const SizedBox(height: 4),
                     Text(
                       'Grow your confidence one drill at a time.',
                       textAlign: TextAlign.center,
-                      style: BloomTypography.bodyLg(
+                      style: BloomTypography.bodyMd(
                         color: cs.onSurfaceVariant,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Spacer(),
-              // 3-second smooth progress bar
-              ClipRRect(
-                borderRadius: BorderRadius.circular(BloomRadius.full),
-                child: LinearProgressIndicator(
-                  value: t,
-                  minHeight: 5,
-                  backgroundColor: cs.surfaceContainer,
-                  valueColor: const AlwaysStoppedAnimation<Color>(
-                    BloomColors.primary,
+
+              const SizedBox(height: BloomSpacing.xl),
+
+              // 2. Smoothly Revealed Nickname Card (glides up right below Welcome)
+              Opacity(
+                opacity: nameReveal,
+                child: Transform.translate(
+                  offset: Offset(0, 20 * (1 - nameReveal)),
+                  child: IgnorePointer(
+                    ignoring: nameReveal < 0.4,
+                    child: BloomCard(
+                      radius: BloomRadius.xl,
+                      padding: const EdgeInsets.all(BloomSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  color: cs.primaryContainer,
+                                ),
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.waving_hand_rounded,
+                                  size: 20,
+                                  color: cs.secondary,
+                                ),
+                              ),
+                              const SizedBox(width: BloomSpacing.sm),
+                              Expanded(
+                                child: Text(
+                                  'How should we call our future LPT?',
+                                  style: BloomTypography.titleLg(
+                                    color: cs.secondary,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: BloomSpacing.xs),
+                          Text(
+                            'Enter your first name or favorite nickname (up to 24 characters).',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                          const SizedBox(height: BloomSpacing.md),
+                          TextField(
+                            controller: _nameController,
+                            textCapitalization: TextCapitalization.words,
+                            textInputAction: TextInputAction.done,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r"[a-zA-Z0-9 .'\-_]"),
+                              ),
+                              LengthLimitingTextInputFormatter(24),
+                            ],
+                            onChanged: (_) {
+                              if (_nameError != null) {
+                                setState(() => _nameError = null);
+                              }
+                            },
+                            onSubmitted: (_) => _submitName(),
+                            style: BloomTypography.bodyLg(color: cs.onSurface),
+                            decoration: InputDecoration(
+                              hintText: "e.g., Maria, Ma'am Ana, Teacher Jay",
+                              errorText: _nameError,
+                              prefixIcon: Icon(
+                                Icons.person_outline_rounded,
+                                color: cs.secondary,
+                              ),
+                              filled: true,
+                              fillColor: cs.surfaceContainerLowest,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                                vertical: 16,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.lg),
+                                borderSide: BorderSide(
+                                  color: cs.outlineVariant,
+                                ),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.lg),
+                                borderSide: BorderSide(
+                                  color: cs.outlineVariant,
+                                ),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.lg),
+                                borderSide: const BorderSide(
+                                  color: BloomColors.primary,
+                                  width: 2,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: BloomSpacing.lg),
+                          BloomPrimaryButton(
+                            label: 'Continue',
+                            icon: Icons.arrow_forward_rounded,
+                            onPressed: _submitName,
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: BloomSpacing.sm),
-              Text(
-                'Getting things ready...',
-                style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
               ),
             ],
           );
@@ -456,179 +629,435 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ---------------------------------------------------------------------------
-  // Stage 1: "How should we call our future LPT?" (Letters only, max 20 chars)
-  // ---------------------------------------------------------------------------
-  Widget _buildNameStage(ColorScheme cs) {
-    return Padding(
-      key: const ValueKey('stage_1_name'),
-      padding: const EdgeInsets.all(BloomSpacing.xl),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _StageProgressBar(step: 1, totalSteps: 4),
-          const SizedBox(height: BloomSpacing.xl),
-          Container(
-            width: 52,
-            height: 52,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: cs.primaryContainer,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.waving_hand_rounded,
-              size: 26,
-              color: cs.secondary,
-            ),
-          ),
-          const SizedBox(height: BloomSpacing.lg),
-          Text(
-            'How should we call our future LPT?',
-            style: BloomTypography.displayLgMobile(color: cs.secondary),
-          ),
-          const SizedBox(height: BloomSpacing.xs),
-          Text(
-            'Enter your first name or nickname (letters only, up to 20 characters).',
-            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: BloomSpacing.lg),
-          TextField(
-            controller: _nameController,
-            autofocus: true,
-            textCapitalization: TextCapitalization.words,
-            textInputAction: TextInputAction.done,
-            inputFormatters: [
-              FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z ]')),
-              LengthLimitingTextInputFormatter(20),
-            ],
-            onChanged: (_) {
-              if (_nameError != null) setState(() => _nameError = null);
-            },
-            onSubmitted: (_) => _submitName(),
-            style: BloomTypography.bodyLg(color: cs.onSurface),
-            decoration: InputDecoration(
-              hintText: 'e.g., Maria, Teacher Jay',
-              errorText: _nameError,
-              prefixIcon: Icon(
-                Icons.person_outline_rounded,
-                color: cs.secondary,
-              ),
-              filled: true,
-              fillColor: cs.surfaceContainerLowest,
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 16,
-                vertical: 16,
-              ),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BloomRadius.lg),
-                borderSide: BorderSide(color: cs.outlineVariant),
-              ),
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BloomRadius.lg),
-                borderSide: BorderSide(color: cs.outlineVariant),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(BloomRadius.lg),
-                borderSide: const BorderSide(
-                  color: BloomColors.primary,
-                  width: 2,
-                ),
-              ),
-            ),
-          ),
-          const Spacer(),
-          BloomPrimaryButton(
-            label: 'Continue',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: _submitName,
-          ),
-        ],
-      ),
-    );
-  }
-
-  // ---------------------------------------------------------------------------
-  // Stage 2: PRC Track & Major Selection (before warm-up)
+  // Stage 2: Guided Conditional LET Degree Selection (PRC Res. 2053(A), s. 2025)
+  // Step 1: Select Degree -> Step 2: Curriculum (conditional)
+  // -> Step 3: Major/Specialization (conditional) -> Step 4: Summary (Edit/Confirm)
   // ---------------------------------------------------------------------------
   Widget _buildTrackStage(ColorScheme cs) {
+    final degree = _selectedDegree;
+    final hasCurr =
+        degree != null && LetPathwayResolver.needsCurriculumStep(degree);
+    final hasSpec = degree != null &&
+        LetPathwayResolver.needsSpecializationStep(degree, _selectedCurriculum);
+
+    // Dynamic sub-step progress label for clarity
+    final totalSubSteps = 2 + (hasCurr ? 1 : 0) + (hasSpec ? 1 : 0);
+    final currentSubStep = switch (_degreeStep) {
+      0 => 1,
+      1 => 2,
+      2 => hasCurr ? 3 : 2,
+      _ => totalSubSteps,
+    };
+
     return Column(
       key: const ValueKey('stage_2_track'),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(
             BloomSpacing.xl,
-            BloomSpacing.xl,
+            BloomSpacing.lg,
             BloomSpacing.xl,
             0,
           ),
-          child: _StageProgressBar(step: 2, totalSteps: 4),
+          child: Column(
+            children: [
+              _StageProgressBar(step: 2, totalSteps: 4),
+              const SizedBox(height: BloomSpacing.sm),
+              Row(
+                children: [
+                  if (_degreeStep > 0)
+                    InkWell(
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                      onTap: _stepBackDegreeFlow,
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(
+                              Icons.arrow_back_rounded,
+                              size: 16,
+                              color: cs.secondary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              'Back',
+                              style: BloomTypography.labelMd(
+                                color: cs.secondary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    Text(
+                      'Hello, $_displayName!',
+                      style: BloomTypography.labelLg(
+                        color: cs.onPrimaryContainer,
+                      ),
+                    ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Text(
+                      'Question $currentSubStep of $totalSubSteps',
+                      style: BloomTypography.labelSm(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
         Expanded(
+          child: AnimatedSwitcher(
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
+            switchInCurve: Curves.easeOutCubic,
+            switchOutCurve: Curves.easeInCubic,
+            child: switch (_degreeStep) {
+              0 => _buildDegreeStep1(cs),
+              1 => _buildCurriculumStep2(cs),
+              2 => _buildSpecializationStep3(cs),
+              _ => _buildSelectionSummaryStep4(cs),
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// STEP 1 — Select Degree (exact 9 options, acronym + full name at ~60% opacity)
+  Widget _buildDegreeStep1(ColorScheme cs) {
+    return SingleChildScrollView(
+      key: const ValueKey('degree_step_1'),
+      padding: const EdgeInsets.fromLTRB(
+        BloomSpacing.xl,
+        BloomSpacing.md,
+        BloomSpacing.xl,
+        BloomSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Select your education degree',
+            style: BloomTypography.headlineLg(color: cs.secondary),
+          ),
+          const SizedBox(height: BloomSpacing.xs),
+          Text(
+            'Choose the degree you graduated from (or are taking) so we can match your official PRC LET examination pathway.',
+            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: BloomSpacing.lg),
+          for (final d in LetDegree.values) ...[
+            _TrackOptionCard(
+              title: d.acronym,
+              subtitle: d.fullName,
+              subtitleOpacity: 0.60,
+              selected: _selectedDegree == d,
+              onTap: () => _onSelectDegree(d),
+            ),
+            const SizedBox(height: BloomSpacing.sm),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// STEP 2 — Curriculum (shown ONLY for BEEd, BSEd, BTLEd)
+  Widget _buildCurriculumStep2(ColorScheme cs) {
+    final degree = _selectedDegree ?? LetDegree.beed;
+    return SingleChildScrollView(
+      key: ValueKey('degree_step_2_${degree.storageCode}'),
+      padding: const EdgeInsets.fromLTRB(
+        BloomSpacing.xl,
+        BloomSpacing.md,
+        BloomSpacing.xl,
+        BloomSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer,
+              borderRadius: BorderRadius.circular(BloomRadius.full),
+            ),
+            child: Text(
+              '${degree.acronym} • ${degree.fullName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: BloomTypography.labelSm(
+                color: cs.onPrimaryContainer,
+              ).copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: BloomSpacing.md),
+          Text(
+            'Which curriculum did you graduate under?',
+            style: BloomTypography.headlineLg(color: cs.secondary),
+          ),
+          const SizedBox(height: BloomSpacing.xs),
+          Text(
+            'Under PRC guidelines, old and current curricula can follow different specialization pathways. If you are unsure, we will not guess.',
+            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: BloomSpacing.lg),
+          for (final curr in LetCurriculum.values) ...[
+            _TrackOptionCard(
+              title: curr.label,
+              subtitle: curr.subtitle,
+              subtitleOpacity: 0.68,
+              selected: _selectedCurriculum == curr,
+              onTap: () => _onSelectCurriculum(curr),
+            ),
+            const SizedBox(height: BloomSpacing.md),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// STEP 3 — Major / Specialization (shown ONLY when applicable)
+  Widget _buildSpecializationStep3(ColorScheme cs) {
+    final degree = _selectedDegree ?? LetDegree.bsed;
+    final options =
+        LetPathwayResolver.specializationsFor(degree, _selectedCurriculum);
+    final currLabel = _selectedCurriculum?.label;
+
+    return SingleChildScrollView(
+      key: ValueKey(
+        'degree_step_3_${degree.storageCode}_${_selectedCurriculum?.storageCode}',
+      ),
+      padding: const EdgeInsets.fromLTRB(
+        BloomSpacing.xl,
+        BloomSpacing.md,
+        BloomSpacing.xl,
+        BloomSpacing.xl,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              color: cs.primaryContainer,
+              borderRadius: BorderRadius.circular(BloomRadius.full),
+            ),
+            child: Text(
+              currLabel != null
+                  ? '${degree.acronym} • $currLabel'
+                  : degree.acronym,
+              style: BloomTypography.labelSm(
+                color: cs.onPrimaryContainer,
+              ).copyWith(fontWeight: FontWeight.w700),
+            ),
+          ),
+          const SizedBox(height: BloomSpacing.md),
+          Text(
+            'Select your Major / Specialization',
+            style: BloomTypography.headlineLg(color: cs.secondary),
+          ),
+          const SizedBox(height: BloomSpacing.xs),
+          Text(
+            'Only specializations applicable to your degree and curriculum are shown.',
+            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+          ),
+          const SizedBox(height: BloomSpacing.lg),
+          for (final spec in options) ...[
+            _TrackOptionCard(
+              title: spec,
+              subtitle: degree == LetDegree.beed
+                  ? 'BEEd Old-Curriculum Pathway'
+                  : '${degree.acronym} Area of Specialization',
+              subtitleOpacity: 0.60,
+              selected: _selectedSpecialization == spec,
+              onTap: () => _onSelectSpecialization(spec),
+            ),
+            const SizedBox(height: BloomSpacing.sm),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// STEP 4 — Selection Summary (with Edit & Confirm)
+  Widget _buildSelectionSummaryStep4(ColorScheme cs) {
+    final assignment = _resolvedPathway;
+    return Column(
+      key: const ValueKey('degree_step_4_summary'),
+      children: [
+        Expanded(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.all(BloomSpacing.xl),
+            padding: const EdgeInsets.fromLTRB(
+              BloomSpacing.xl,
+              BloomSpacing.md,
+              BloomSpacing.xl,
+              BloomSpacing.lg,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hello, $_displayName!',
-                  style: BloomTypography.labelLg(color: cs.onPrimaryContainer),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  'Which PRC LET track are you preparing for?',
+                  'Confirm your LET pathway',
                   style: BloomTypography.headlineLg(color: cs.secondary),
                 ),
                 const SizedBox(height: BloomSpacing.xs),
                 Text(
-                  'We\'ll match your warm-up questions and reviewers to your exact exam track.',
+                  'Review your assigned PRC examination coverage before starting your warm-up.',
                   style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
                 ),
                 const SizedBox(height: BloomSpacing.lg),
-                _TrackOptionCard(
-                  title: 'Elementary (BEEd / BECEd)',
-                  subtitle: 'GenEd 40% • ProfEd 60%',
-                  selected: _selectedLevel == LptLevel.elementary,
-                  onTap: () =>
-                      setState(() => _selectedLevel = LptLevel.elementary),
-                ),
-                const SizedBox(height: BloomSpacing.md),
-                _TrackOptionCard(
-                  title: 'Secondary (BSEd / BTLEd)',
-                  subtitle: 'GenEd 20% • ProfEd 40% • Major 40%',
-                  selected: _selectedLevel == LptLevel.secondary,
-                  onTap: () =>
-                      setState(() => _selectedLevel = LptLevel.secondary),
-                ),
-                if (_selectedLevel == LptLevel.secondary) ...[
-                  const SizedBox(height: BloomSpacing.xl),
-                  Text(
-                    'Select your Major (Area of Specialization)',
-                    style: BloomTypography.titleMd(color: cs.secondary),
+
+                BloomCard(
+                  radius: BloomRadius.xl,
+                  padding: const EdgeInsets.all(BloomSpacing.lg),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      _SummaryRow(
+                        label: 'Degree',
+                        value: assignment.degree.acronym,
+                        subValue: assignment.degree.fullName,
+                      ),
+                      if (assignment.curriculum != null) ...[
+                        const Divider(height: 22),
+                        _SummaryRow(
+                          label: 'Curriculum',
+                          value: assignment.curriculum!.label,
+                        ),
+                      ],
+                      if (assignment.displaySpecialization != null) ...[
+                        const Divider(height: 22),
+                        _SummaryRow(
+                          label: 'Major / Specialization',
+                          value: assignment.displaySpecialization!,
+                        ),
+                      ],
+                      const Divider(height: 22),
+                      _SummaryRow(
+                        label: 'Assigned Examination Pathway',
+                        value: assignment.pathwayTitle,
+                      ),
+                      const Divider(height: 22),
+                      Text(
+                        'Applicable Examination Components',
+                        style: BloomTypography.labelSm(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.sm),
+                      for (final comp in assignment.components)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                size: 16,
+                                color: BloomColors.success,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  comp,
+                                  style: BloomTypography.bodyMd(
+                                    color: cs.onSurface,
+                                  ).copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                    ],
                   ),
-                  const SizedBox(height: BloomSpacing.sm),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: LptContentBank.secondaryMajors.map((major) {
-                      final selected = _selectedMajor == major;
-                      return ChoiceChip(
-                        label: Text(major),
-                        selected: selected,
-                        showCheckmark: false,
-                        selectedColor: BloomColors.primary,
-                        backgroundColor: cs.surfaceContainerLowest,
-                        side: BorderSide(
-                          color: selected
-                              ? BloomColors.primary
-                              : cs.outlineVariant,
+                ),
+
+                if (assignment.needsClarification &&
+                    assignment.clarificationNote != null) ...[
+                  const SizedBox(height: BloomSpacing.md),
+                  BloomCard(
+                    radius: BloomRadius.lg,
+                    backgroundColor: cs.primaryContainer,
+                    borderColor: BloomColors.primary,
+                    padding: const EdgeInsets.all(BloomSpacing.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.flag_outlined,
+                          size: 18,
+                          color: cs.onPrimaryContainer,
                         ),
-                        labelStyle: BloomTypography.labelMd(
-                          color: selected ? BloomColors.onPrimary : cs.onSurface,
+                        const SizedBox(width: BloomSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Flagged for Clarification',
+                                style: BloomTypography.labelLg(
+                                  color: cs.onPrimaryContainer,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                assignment.clarificationNote!,
+                                style: BloomTypography.bodyMd(
+                                  color: cs.onPrimaryContainer,
+                                ).copyWith(fontSize: 13),
+                              ),
+                            ],
+                          ),
                         ),
-                        onSelected: (_) =>
-                            setState(() => _selectedMajor = major),
-                      );
-                    }).toList(),
+                      ],
+                    ),
+                  ),
+                ],
+
+                if (assignment.needsContentBankReview &&
+                    assignment.contentReviewNote != null) ...[
+                  const SizedBox(height: BloomSpacing.md),
+                  BloomCard(
+                    radius: BloomRadius.lg,
+                    backgroundColor: cs.surfaceContainerLow,
+                    padding: const EdgeInsets.all(BloomSpacing.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 18,
+                          color: cs.secondary,
+                        ),
+                        const SizedBox(width: BloomSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            assignment.contentReviewNote!,
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(fontSize: 13),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ],
@@ -642,10 +1071,26 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             BloomSpacing.xl,
             BloomSpacing.xl,
           ),
-          child: BloomPrimaryButton(
-            label: 'Continue',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: _submitTrack,
+          child: Row(
+            children: [
+              Expanded(
+                flex: 2,
+                child: BloomSecondaryButton(
+                  label: 'Edit',
+                  icon: Icons.edit_outlined,
+                  onPressed: () => setState(() => _degreeStep = 0),
+                ),
+              ),
+              const SizedBox(width: BloomSpacing.md),
+              Expanded(
+                flex: 3,
+                child: BloomPrimaryButton(
+                  label: 'Confirm',
+                  icon: Icons.check_rounded,
+                  onPressed: _confirmPathway,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -656,9 +1101,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   // Stage 3: "Hello, <Name>! How about a little warm-up exercise?"
   // ---------------------------------------------------------------------------
   Widget _buildWarmupIntroStage(ColorScheme cs) {
-    final trackLabel = _selectedLevel == LptLevel.elementary
-        ? 'Elementary (BEEd)'
-        : 'Secondary (BSEd) • $_selectedMajor';
+    final trackLabel = _selectedDegree != null
+        ? _resolvedPathway.pathwayTitle
+        : appState.trackSummary;
 
     return Padding(
       key: const ValueKey('stage_3_warmup_intro'),
@@ -667,57 +1112,71 @@ class _OnboardingScreenState extends State<OnboardingScreen>
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _StageProgressBar(step: 3, totalSteps: 4),
-          const Spacer(),
-          Container(
-            width: 64,
-            height: 64,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: cs.primaryContainer,
-            ),
-            alignment: Alignment.center,
-            child: Icon(
-              Icons.bolt_rounded,
-              size: 32,
-              color: cs.secondary,
-            ),
-          ),
           const SizedBox(height: BloomSpacing.lg),
-          Text(
-            'Hello, $_displayName!',
-            style: BloomTypography.headlineMd(color: cs.onPrimaryContainer),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'How about a little warm-up exercise?',
-            style: BloomTypography.displayLgMobile(color: cs.secondary),
-          ),
-          const SizedBox(height: BloomSpacing.sm),
-          Text(
-            'Answer 5 foundational PRC 2027 questions tailored for $trackLabel — with instant explanations after every item.',
-            style: BloomTypography.bodyLg(color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: BloomSpacing.xl),
-          BloomCard(
-            radius: BloomRadius.xl,
-            padding: const EdgeInsets.all(BloomSpacing.lg),
-            child: const Column(
-              children: [
-                _InfoBullet(
-                  icon: Icons.quiz_outlined,
-                  title: '5 PRC 2027-Relevant Items',
-                  subtitle: 'Real LET concepts — no fluff, ~2 minutes',
-                ),
-                Divider(height: 22),
-                _InfoBullet(
-                  icon: Icons.lightbulb_outline_rounded,
-                  title: 'Instant PRC Rationales',
-                  subtitle: 'See why each answer is right immediately',
-                ),
-              ],
+          Expanded(
+            child: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: cs.primaryContainer,
+                      ),
+                      alignment: Alignment.center,
+                      child: Icon(
+                        Icons.bolt_rounded,
+                        size: 32,
+                        color: cs.secondary,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.lg),
+                  Text(
+                    'Hello, $_displayName!',
+                    style: BloomTypography.headlineMd(
+                      color: cs.onPrimaryContainer,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'How about a little warm-up exercise?',
+                    style: BloomTypography.displayLgMobile(color: cs.secondary),
+                  ),
+                  const SizedBox(height: BloomSpacing.sm),
+                  Text(
+                    'Answer 5 foundational PRC 2027 questions tailored for $trackLabel — with instant explanations after every item.',
+                    style: BloomTypography.bodyLg(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: BloomSpacing.xl),
+                  BloomCard(
+                    radius: BloomRadius.xl,
+                    padding: const EdgeInsets.all(BloomSpacing.lg),
+                    child: const Column(
+                      children: [
+                        _InfoBullet(
+                          icon: Icons.quiz_outlined,
+                          title: '5 PRC 2027-Relevant Items',
+                          subtitle: 'Real LET concepts — no fluff, ~2 minutes',
+                        ),
+                        Divider(height: 22),
+                        _InfoBullet(
+                          icon: Icons.lightbulb_outline_rounded,
+                          title: 'Instant PRC Rationales',
+                          subtitle: 'See why each answer is right immediately',
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          const Spacer(),
+          const SizedBox(height: BloomSpacing.md),
           BloomPrimaryButton(
             label: 'Start Warm-Up Exercise',
             icon: Icons.play_arrow_rounded,
@@ -1126,12 +1585,14 @@ class _TrackOptionCard extends StatelessWidget {
     required this.subtitle,
     required this.selected,
     required this.onTap,
+    this.subtitleOpacity = 0.60,
   });
 
   final String title;
   final String subtitle;
   final bool selected;
   final VoidCallback onTap;
+  final double subtitleOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -1140,8 +1601,14 @@ class _TrackOptionCard extends StatelessWidget {
       borderRadius: BorderRadius.circular(BloomRadius.lg),
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.all(BloomSpacing.lg),
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.symmetric(
+          horizontal: BloomSpacing.lg,
+          vertical: BloomSpacing.md,
+        ),
         decoration: BoxDecoration(
           color: selected ? cs.primaryContainer : cs.surfaceContainerLowest,
           borderRadius: BorderRadius.circular(BloomRadius.lg),
@@ -1158,16 +1625,21 @@ class _TrackOptionCard extends StatelessWidget {
                 children: [
                   Text(
                     title,
-                    style: BloomTypography.titleMd(color: cs.secondary),
+                    style: BloomTypography.titleMd(color: cs.secondary)
+                        .copyWith(fontWeight: FontWeight.w700),
                   ),
-                  const SizedBox(height: 4),
+                  const SizedBox(height: 2),
                   Text(
                     subtitle,
-                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                    style: BloomTypography.bodyMd(
+                      color: (selected ? cs.onPrimaryContainer : cs.onSurface)
+                          .withValues(alpha: subtitleOpacity),
+                    ),
                   ),
                 ],
               ),
             ),
+            const SizedBox(width: BloomSpacing.sm),
             Icon(
               selected
                   ? Icons.check_circle_rounded
@@ -1177,6 +1649,47 @@ class _TrackOptionCard extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _SummaryRow extends StatelessWidget {
+  const _SummaryRow({
+    required this.label,
+    required this.value,
+    this.subValue,
+  });
+
+  final String label;
+  final String value;
+  final String? subValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+        ),
+        const SizedBox(height: 3),
+        Text(
+          value,
+          style: BloomTypography.titleMd(color: cs.secondary)
+              .copyWith(fontWeight: FontWeight.w700),
+        ),
+        if (subValue != null) ...[
+          const SizedBox(height: 2),
+          Text(
+            subValue!,
+            style: BloomTypography.bodyMd(
+              color: cs.onSurface.withValues(alpha: 0.60),
+            ),
+          ),
+        ],
+      ],
     );
   }
 }

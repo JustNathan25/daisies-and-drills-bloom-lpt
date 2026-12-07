@@ -28,38 +28,17 @@ enum _AuthStep { credentials, verifyCode, changeEmail }
 
 class _AuthScreenState extends State<AuthScreen> {
   static const int _maxFullNameLength = 36;
-  static const int _maxEmailLength = 40;
+  static const int _maxEmailLength = 254;
   static const String _supportedPasswordSymbols = r'!@#$%^&*()-_=+[]{};:,.?/';
-  static const Set<String> _supportedEmailDomains = {
-    'gmail.com',
-    'googlemail.com',
-    'yahoo.com',
-    'yahoo.com.ph',
-    'ymail.com',
-    'outlook.com',
-    'hotmail.com',
-    'live.com',
-    'msn.com',
-    'icloud.com',
-    'me.com',
-    'mac.com',
-    'proton.me',
-    'protonmail.com',
-    'zoho.com',
-    'deped.gov.ph',
-  };
   static final RegExp _emailFormatRegex =
       RegExp(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$');
   static final RegExp _uppercaseRegex = RegExp(r'[A-Z]');
   static final RegExp _alphanumericRegex = RegExp(r'^[A-Za-z0-9]$');
 
-  bool _isSupportedEmail(String email) {
+  bool _isValidEmail(String email) {
     if (email.isEmpty || email.length > _maxEmailLength) return false;
-    if (!_emailFormatRegex.hasMatch(email)) return false;
-    final domain = email.split('@').last.toLowerCase();
-    return _supportedEmailDomains.contains(domain) ||
-        domain.endsWith('.edu.ph') ||
-        domain.endsWith('.edu');
+    if (email.contains('..')) return false;
+    return _emailFormatRegex.hasMatch(email);
   }
 
   String? _validateStrongPassword(String password) {
@@ -237,10 +216,9 @@ class _AuthScreenState extends State<AuthScreen> {
       );
       return;
     }
-    if (!_isSupportedEmail(email)) {
+    if (!_isValidEmail(email)) {
       setState(
-        () => _errorText =
-            'Please use a supported email provider (e.g., Gmail, Yahoo, Outlook, iCloud, Proton, or .edu.ph).',
+        () => _errorText = 'Please enter a valid email address.',
       );
       return;
     }
@@ -499,10 +477,9 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _submitChangeEmail() async {
     final newEmail = _changeEmailController.text.trim();
-    if (!_isSupportedEmail(newEmail)) {
+    if (!_isValidEmail(newEmail)) {
       setState(
-        () => _errorText =
-            'Please use a supported email provider (e.g., Gmail, Yahoo, Outlook, iCloud, Proton, or .edu.ph).',
+        () => _errorText = 'Please enter a valid email address.',
       );
       return;
     }

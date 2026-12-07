@@ -8,6 +8,7 @@ import '../models/bloom_models.dart';
 import '../services/connectivity_probe.dart';
 import '../services/device_performance_service.dart';
 import '../services/home_widget_bridge.dart';
+import '../services/let_pathway_resolver.dart';
 import '../services/lpt_study_algorithm.dart';
 import '../services/supabase_sync_service.dart';
 
@@ -54,7 +55,10 @@ class BloomAppState extends ChangeNotifier {
   DateTime? _targetExamDate;
 
   // New Account Survey Preferences (drive recommendation & spaced-repetition algorithm)
-  String _educationCourse = 'BSED'; // BEED, BSED, BECED, BTLED
+  String _educationCourse = 'BSED'; // BEED, BECED, BSNED, BSED, BPED, BCAED, BTLED, BTVTED, OTHER
+  String _curriculumCode = ''; // current, old, notSure, or ''
+  bool _pathwayNeedsClarification = false;
+  String? _contentMajorTag; // Resolved LptContentBank majorTag (null when none/clarification needed)
   String _priorityFocus = 'balanced'; // genEd, profEd, specialization, balanced
   int _dailyQuestionGoal = 15; // 10, 15, 30, 50
   String _studyStyle = 'mixed'; // reviewers, drills, timed, mixed
@@ -262,6 +266,10 @@ class BloomAppState extends ChangeNotifier {
     LptLevel? level,
     String? major,
     String? educationCourse,
+    String? curriculumCode,
+    bool? pathwayNeedsClarification,
+    String? contentMajorTag,
+    bool updateContentMajorTag = false,
     int? warmupCorrect,
     int? warmupTotal,
   }) async {
@@ -274,10 +282,36 @@ class BloomAppState extends ChangeNotifier {
     if (educationCourse != null && educationCourse.isNotEmpty) {
       _educationCourse = educationCourse;
     }
+    if (curriculumCode != null) _curriculumCode = curriculumCode;
+    if (pathwayNeedsClarification != null) {
+      _pathwayNeedsClarification = pathwayNeedsClarification;
+    }
+    if (updateContentMajorTag) {
+      _contentMajorTag = contentMajorTag;
+    }
     if (warmupCorrect != null) _warmupScoreCorrect = warmupCorrect;
     if (warmupTotal != null) _warmupScoreTotal = warmupTotal;
     notifyListeners();
     await _saveToStorage();
+  }
+
+  /// Applies a confirmed [LetExamPathwayAssignment] from the centralized
+  /// PRC Resolution No. 2053(A), s. 2025 pathway resolver.
+  Future<void> applyExamPathway(
+    LetExamPathwayAssignment assignment, {
+    int stage = 3,
+  }) async {
+    _inProgressDraft = null;
+    await saveOnboardingCheckpoint(
+      stage: stage,
+      level: assignment.level,
+      major: assignment.majorForProfile,
+      educationCourse: assignment.educationCourse,
+      curriculumCode: assignment.curriculum?.storageCode ?? '',
+      pathwayNeedsClarification: assignment.needsClarification,
+      contentMajorTag: assignment.contentMajorTag,
+      updateContentMajorTag: true,
+    );
   }
 
   /// Marks onboarding permanently complete (both locally and in Supabase) and
@@ -487,6 +521,24 @@ class BloomAppState extends ChangeNotifier {
   /// Fetches the live total registered learner count for the Auth hero pill.
   Future<int?> fetchTotalLearnerCount() => _sync.fetchTotalLearnerCount();
   String get educationCourse => _educationCourse;
+  String get curriculumCode => _curriculumCode;
+  bool get pathwayNeedsClarification => _pathwayNeedsClarification;
+
+  /// Effective `LptContentBank` majorTag for filtering specialization questions & reviewers.
+  /// Returns `null` when no specialization bank applies (e.g., Elementary Generalist
+  /// or pathways awaiting clarification — never falls back to `English`).
+  String? get contentMajorTag {
+    if (_pathwayNeedsClarification || _level == LptLevel.elementary) {
+      return null;
+    }
+    if (_contentMajorTag != null && _contentMajorTag!.isNotEmpty) {
+      return _contentMajorTag;
+    }
+    if (LptContentBank.secondaryMajors.contains(_major)) {
+      return _major;
+    }
+    return null;
+  }
   String get priorityFocus => _priorityFocus;
   String get studyStyle => _studyStyle;
   String get confidenceLevel => _confidenceLevel;
@@ -562,11 +614,13 @@ class BloomAppState extends ChangeNotifier {
     final cached = _cachedModules;
     if (cached != null) return cached;
     final active = activeSubjects.toSet();
+    final effectiveMajorTag = contentMajorTag;
     final filtered = LptContentBank.modules
         .where(
           (m) =>
               active.contains(m.subject) &&
-              (m.majorTag == null || m.majorTag == _major),
+              (m.majorTag == null ||
+                  (effectiveMajorTag != null && m.majorTag == effectiveMajorTag)),
         )
         .map(
           (m) => m.copyWith(
@@ -581,10 +635,11 @@ class BloomAppState extends ChangeNotifier {
   }
 
   List<LptQuestion> get allQuestions {
+    final effectiveMajorTag = contentMajorTag;
     final cached = _cachedAllQuestions;
     if (cached != null &&
         _qCacheLevel == _level &&
-        _qCacheMajor == _major &&
+        _qCacheMajor == (effectiveMajorTag ?? '') &&
         _qCachePreview == _isPreviewMode &&
         _qCacheRemoteVersion == _remoteCmsVersion) {
       return cached;
@@ -600,13 +655,14 @@ class BloomAppState extends ChangeNotifier {
         .where(
           (q) =>
               active.contains(q.subject) &&
-              (q.majorTag == null || q.majorTag == _major),
+              (q.majorTag == null ||
+                  (effectiveMajorTag != null && q.majorTag == effectiveMajorTag)),
         )
         .toList(growable: false);
     final result =
         _isPreviewMode ? filtered.take(5).toList(growable: false) : filtered;
     _qCacheLevel = _level;
-    _qCacheMajor = _major;
+    _qCacheMajor = effectiveMajorTag ?? '';
     _qCachePreview = _isPreviewMode;
     _qCacheRemoteVersion = _remoteCmsVersion;
     _cachedAllQuestions = result;
@@ -1299,6 +1355,10 @@ class BloomAppState extends ChangeNotifier {
         final examIso = map['targetExamDate'] as String?;
         _targetExamDate = examIso != null ? DateTime.tryParse(examIso) : null;
         _educationCourse = map['educationCourse'] as String? ?? 'BSED';
+        _curriculumCode = map['curriculumCode'] as String? ?? '';
+        _pathwayNeedsClarification =
+            map['pathwayNeedsClarification'] as bool? ?? false;
+        _contentMajorTag = map['contentMajorTag'] as String?;
         _priorityFocus = map['priorityFocus'] as String? ?? 'balanced';
         _dailyQuestionGoal = (map['dailyQuestionGoal'] as num?)?.toInt() ?? 15;
         _studyStyle = map['studyStyle'] as String? ?? 'mixed';
@@ -1509,6 +1569,9 @@ class BloomAppState extends ChangeNotifier {
     _major = 'English';
     _targetExamDate = null;
     _educationCourse = 'BSED';
+    _curriculumCode = '';
+    _pathwayNeedsClarification = false;
+    _contentMajorTag = null;
     _priorityFocus = 'balanced';
     _dailyQuestionGoal = 15;
     _studyStyle = 'mixed';
@@ -2108,6 +2171,9 @@ class BloomAppState extends ChangeNotifier {
         'major': _major,
         'targetExamDate': _targetExamDate?.toIso8601String(),
         'educationCourse': _educationCourse,
+        'curriculumCode': _curriculumCode,
+        'pathwayNeedsClarification': _pathwayNeedsClarification,
+        'contentMajorTag': _contentMajorTag,
         'priorityFocus': _priorityFocus,
         'dailyQuestionGoal': _dailyQuestionGoal,
         'studyStyle': _studyStyle,
@@ -2256,6 +2322,8 @@ class BloomAppState extends ChangeNotifier {
     if (major != null) _major = major;
     if (trackChanged) {
       _inProgressDraft = null;
+      _pathwayNeedsClarification = false;
+      _contentMajorTag = null;
     }
     if (clearExamDate) {
       _targetExamDate = null;
