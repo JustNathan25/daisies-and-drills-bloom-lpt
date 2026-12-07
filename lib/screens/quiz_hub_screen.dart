@@ -502,7 +502,7 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
                         Text(
                           appState.tr(
                             'Mix Subject, Unseen/Missed/Saved, Difficulty & Length',
-                            'Piliin ang Subject, Status, Antas ng Hirap at Haba',
+                            'Pumili ng Subject, Status, Antas ng Hirap, at Bilang ng Tanong',
                           ),
                           style: BloomTypography.bodyMd(
                             color: cs.onSurfaceVariant,

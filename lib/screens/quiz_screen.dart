@@ -25,6 +25,7 @@ class PracticeQuizScreen extends StatefulWidget {
     this.customDurationSeconds,
     this.initialDraft,
     this.showBackButton = true,
+    this.isStarterWarmup = false,
   });
 
   final BloomAppState appState;
@@ -37,6 +38,7 @@ class PracticeQuizScreen extends StatefulWidget {
   final int? customDurationSeconds;
   final InProgressQuizDraft? initialDraft;
   final bool showBackButton;
+  final bool isStarterWarmup;
 
   @override
   State<PracticeQuizScreen> createState() => _PracticeQuizScreenState();
@@ -736,6 +738,41 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
                     child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (widget.isStarterWarmup &&
+                          _currentIndex == 0 &&
+                          selected == null) ...[
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 10,
+                          ),
+                          decoration: BoxDecoration(
+                            color: cs.primaryContainer,
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.md),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                Icons.lightbulb_outline_rounded,
+                                size: 17,
+                                color: cs.onPrimaryContainer,
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  'Tap an answer below to see the PRC explanation right away.',
+                                  style: BloomTypography.labelMd(
+                                    color: cs.onPrimaryContainer,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(height: BloomSpacing.md),
+                      ],
                       BloomCard(
                         radius: BloomRadius.xl,
                         padding: const EdgeInsets.all(20),

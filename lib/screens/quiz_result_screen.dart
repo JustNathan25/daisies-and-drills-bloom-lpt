@@ -630,7 +630,7 @@ class _QuizResultScreenState extends State<QuizResultScreen> {
                                     child: Text(
                                       widget.appState.tr(
                                         'Read Reviewer: ${matchingModule.title}',
-                                        'Basahin: ${matchingModule.title}',
+                                        'Basahin ang Reviewer: ${matchingModule.title}',
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,

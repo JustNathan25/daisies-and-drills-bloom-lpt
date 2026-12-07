@@ -32,7 +32,7 @@ Future<void> showReportQuestionSheet({
         content: Text(
           appState.tr(
             'Thank you! Your report helps keep Bloom LPT accurate.',
-            'Salamat! Nakakatulong ang iyong ulat para manatiling tama ang Bloom LPT.',
+            'Salamat! Malaking tulong ang ulat mo para mapanatiling tumpak ang mga tanong sa Bloom LPT.',
           ),
         ),
         behavior: SnackBarBehavior.floating,
@@ -120,7 +120,7 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
                   child: Text(
                     widget.appState.tr(
                       'Report Question Issue',
-                      'Iulat ang Problema sa Tanong',
+                      'Mag-ulat ng Problema sa Tanong',
                     ),
                     style: BloomTypography.headlineMd(color: cs.secondary),
                   ),
@@ -201,7 +201,7 @@ class _ReportQuestionSheetState extends State<_ReportQuestionSheet> {
             BloomPrimaryButton(
               label: _submitting
                   ? widget.appState.tr('Submitting...', 'Ipinapadala...')
-                  : widget.appState.tr('Submit Report', 'Ipasa ang Ulat'),
+                  : widget.appState.tr('Submit Report', 'Ipadala ang Ulat'),
               icon: Icons.send_rounded,
               onPressed: _submitting ? null : _submit,
             ),

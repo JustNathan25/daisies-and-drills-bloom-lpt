@@ -22,6 +22,8 @@ class HomeDashboardScreen extends StatelessWidget {
     this.onOpenPracticeMode,
     required this.onResumeDraft,
     required this.onCreateAccountFromPreview,
+    this.dailyGoalTourKey,
+    this.upNextTourKey,
   });
 
   final BloomAppState appState;
@@ -40,6 +42,8 @@ class HomeDashboardScreen extends StatelessWidget {
   final ValueChanged<QuizMode>? onOpenPracticeMode;
   final VoidCallback onResumeDraft;
   final VoidCallback onCreateAccountFromPreview;
+  final GlobalKey? dailyGoalTourKey;
+  final GlobalKey? upNextTourKey;
 
   void _runRecommendation(
     BuildContext context,
@@ -168,7 +172,7 @@ class HomeDashboardScreen extends StatelessWidget {
                                   )
                                 : appState.tr(
                                     'Welcome back, ${appState.learnerName}',
-                                    'Magandang balik, ${appState.learnerName}',
+                                    'Maligayang pagbabalik, ${appState.learnerName}',
                                   ),
                             style: BloomTypography.headlineLg(color: headerFg),
                           ),
@@ -181,12 +185,15 @@ class HomeDashboardScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: BloomSpacing.lg),
                           // Unified Daily Study Goal & 3-Column Metrics Card
-                          _UnifiedGoalAndStatsCard(
-                            appState: appState,
-                            accuracy: accuracy,
-                            onTapMetrics: () => onOpenProgress != null
-                                ? onOpenProgress!()
-                                : onNavigateTab(2),
+                          KeyedSubtree(
+                            key: dailyGoalTourKey,
+                            child: _UnifiedGoalAndStatsCard(
+                              appState: appState,
+                              accuracy: accuracy,
+                              onTapMetrics: () => onOpenProgress != null
+                                  ? onOpenProgress!()
+                                  : onNavigateTab(2),
+                            ),
                           ),
                         ],
                       ),
@@ -249,7 +256,7 @@ class HomeDashboardScreen extends StatelessWidget {
                                       child: Text(
                                         appState.tr(
                                           'Offline mode • Progress saves locally',
-                                          'Offline mode • Naka-save sa device ang progreso',
+                                          'Offline mode • Naka-save sa device ang iyong progreso',
                                         ),
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
@@ -270,7 +277,7 @@ class HomeDashboardScreen extends StatelessWidget {
                                           vertical: 2,
                                         ),
                                         child: Text(
-                                          appState.tr('Retry', 'Subukan'),
+                                          appState.tr('Retry', 'Subukan muli'),
                                           style: BloomTypography.labelSm(
                                             color: cs.secondary,
                                           ).copyWith(
@@ -335,7 +342,7 @@ class HomeDashboardScreen extends StatelessWidget {
                         Text(
                           appState.tr(
                             'What to study today',
-                            'Ano ang magandang aralin',
+                            'Ano ang pag-aaralan ngayon?',
                           ),
                           style: BloomTypography.labelSm(
                             color: cs.onSurfaceVariant,
@@ -344,8 +351,10 @@ class HomeDashboardScreen extends StatelessWidget {
                       ],
                     ),
                     const SizedBox(height: BloomSpacing.md),
-                    BloomCard(
-                      radius: BloomRadius.xl,
+                    KeyedSubtree(
+                      key: upNextTourKey,
+                      child: BloomCard(
+                        radius: BloomRadius.xl,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -404,6 +413,7 @@ class HomeDashboardScreen extends StatelessWidget {
                           ),
                         ],
                       ),
+                      ),
                     ),
 
                     // Continue Reviewing Compact Row
@@ -435,7 +445,7 @@ class HomeDashboardScreen extends StatelessWidget {
                                   Text(
                                     appState.tr(
                                       'Continue Unfinished Quiz',
-                                      'Ituloy ang Quiz',
+                                      'Ituloy ang Pagsusulit',
                                     ),
                                     style: BloomTypography.titleMd(
                                       color: cs.secondary,
@@ -488,7 +498,7 @@ class HomeDashboardScreen extends StatelessWidget {
                                   Text(
                                     appState.tr(
                                       'Continue Reviewing',
-                                      'Ituloy ang Pag-aaral',
+                                      'Ituloy ang Pagbabalik-aral',
                                     ),
                                     style: BloomTypography.titleMd(
                                       color: cs.secondary,
@@ -519,7 +529,7 @@ class HomeDashboardScreen extends StatelessWidget {
 
                     // 3. Quick Access 2×2 Grid
                     Text(
-                      appState.tr('Quick Access', 'Mabilisang Access'),
+                      appState.tr('Quick Access', 'Mabilis na Access'),
                       style: BloomTypography.headlineMd(color: cs.secondary),
                     ),
                     const SizedBox(height: BloomSpacing.md),
@@ -571,7 +581,7 @@ class HomeDashboardScreen extends StatelessWidget {
                               title: appState.tr('Mock Exam', 'Mock Exam'),
                               subtitle: appState.tr(
                                 'Timed 150-item',
-                                'Timed na pagsusulit',
+                                '150-item na pagsusulit',
                               ),
                               onTap: () => onOpenPracticeMode != null
                                   ? onOpenPracticeMode!(QuizMode.mockExam)
@@ -585,7 +595,7 @@ class HomeDashboardScreen extends StatelessWidget {
                               title: appState.tr('Bloom Feed', 'Bloom Feed'),
                               subtitle: appState.tr(
                                 'Tips & threads',
-                                'Mga tip at thread',
+                                'Mga tip at usapan',
                               ),
                               onTap: () => onNavigateTab(2),
                             ),
@@ -736,7 +746,7 @@ class _UnifiedGoalAndStatsCard extends StatelessWidget {
               const SizedBox(width: BloomSpacing.sm),
               Expanded(
                 child: Text(
-                  appState.tr('Daily Study Goal', 'Target na Aral Ngayon'),
+                  appState.tr('Daily Study Goal', 'Target sa Pag-aaral Ngayon'),
                   style: BloomTypography.titleMd(color: cs.secondary),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -777,11 +787,11 @@ class _UnifiedGoalAndStatsCard extends StatelessWidget {
             goalMet
                 ? appState.tr(
                     'Daily goal reached — keep the momentum going!',
-                    'Naabot na ang target ngayong araw — tuloy lang!',
+                    'Naabot mo na ang target ngayong araw — ipagpatuloy lang!',
                   )
                 : appState.tr(
                     '$remaining more ${remaining == 1 ? 'question' : 'questions'} to hit your daily target.',
-                    '$remaining pang tanong para maabot ang iyong target ngayon.',
+                    '$remaining tanong na lang para maabot ang target mo ngayon.',
                   ),
             style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
           ),
@@ -803,7 +813,7 @@ class _UnifiedGoalAndStatsCard extends StatelessWidget {
                     Expanded(
                       child: _MetricColumn(
                         value: '${appState.drillsCompleted}',
-                        label: appState.tr('Questions', 'Tanong'),
+                        label: appState.tr('Questions', 'Mga Tanong'),
                       ),
                     ),
                     VerticalDivider(
@@ -814,7 +824,7 @@ class _UnifiedGoalAndStatsCard extends StatelessWidget {
                     Expanded(
                       child: _MetricColumn(
                         value: accuracy == null ? '--' : '$accuracy%',
-                        label: appState.tr('Accuracy', 'Tama'),
+                        label: appState.tr('Accuracy', 'Katumpakan'),
                       ),
                     ),
                     VerticalDivider(

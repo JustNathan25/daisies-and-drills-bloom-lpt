@@ -31,6 +31,11 @@ class BloomAppState extends ChangeNotifier {
 
   bool _isLoaded = false;
   bool _onboardingCompleted = false;
+  bool _pendingStarterWarmup = false;
+  int _onboardingStage = 0; // 0=welcome,1=name,2=track,3=warmupIntro,4=exam,5=result,6=done
+  int _warmupScoreCorrect = 0;
+  int _warmupScoreTotal = 5;
+  bool _showHomeFeatureTour = false;
   String? _accountUserId;
   bool _isPreviewMode = false;
   bool _isVerifyLaterSession = false;
@@ -144,6 +149,13 @@ class BloomAppState extends ChangeNotifier {
     if (wasOffline != _isOffline) {
       notifyListeners();
     }
+    if (online && _sync.isSignedIn) {
+      final active = await _sync.verifyActiveAccount();
+      if (!active && !_isDisposed) {
+        await signOut();
+        return online;
+      }
+    }
     if (online && syncIfOnline && _sync.isSignedIn && hasPendingSync) {
       unawaited(syncWithCloud());
     }
@@ -223,6 +235,67 @@ class BloomAppState extends ChangeNotifier {
   // Getters
   bool get isLoaded => _isLoaded;
   bool get onboardingCompleted => _onboardingCompleted;
+  bool get pendingStarterWarmup => _pendingStarterWarmup;
+  int get onboardingStage => _onboardingStage;
+  int get warmupScoreCorrect => _warmupScoreCorrect;
+  int get warmupScoreTotal => _warmupScoreTotal;
+  bool get showHomeFeatureTour => _showHomeFeatureTour;
+
+  bool consumePendingStarterWarmup() {
+    if (!_pendingStarterWarmup) return false;
+    _pendingStarterWarmup = false;
+    return true;
+  }
+
+  void dismissHomeFeatureTour() {
+    if (!_showHomeFeatureTour) return;
+    _showHomeFeatureTour = false;
+    notifyListeners();
+  }
+
+  /// Persists the exact onboarding step so closing/refreshing the app resumes
+  /// cleanly where the user left off (and re-introduces the warm-up if they
+  /// exited mid-exam).
+  Future<void> saveOnboardingCheckpoint({
+    required int stage,
+    String? learnerName,
+    LptLevel? level,
+    String? major,
+    String? educationCourse,
+    int? warmupCorrect,
+    int? warmupTotal,
+  }) async {
+    _onboardingStage = stage.clamp(0, 6);
+    if (learnerName != null && learnerName.trim().isNotEmpty) {
+      _learnerName = learnerName.trim();
+    }
+    if (level != null) _level = level;
+    if (major != null && major.isNotEmpty) _major = major;
+    if (educationCourse != null && educationCourse.isNotEmpty) {
+      _educationCourse = educationCourse;
+    }
+    if (warmupCorrect != null) _warmupScoreCorrect = warmupCorrect;
+    if (warmupTotal != null) _warmupScoreTotal = warmupTotal;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  /// Marks onboarding permanently complete (both locally and in Supabase) and
+  /// enables the one-shot darkened Home Feature Spotlight Tour for this session
+  /// only (if the user quits during the tour, it will never reappear).
+  Future<void> finishOnboardingIntoHomeTour() async {
+    _onboardingStage = 6;
+    _onboardingCompleted = true;
+    _showHomeFeatureTour = true;
+    _accountUserId = _sync.userId ?? _accountUserId;
+    await _markSurveyCompletedLocally(
+      uid: _accountUserId,
+      email: _sync.userEmail ?? _pendingVerificationEmail,
+    );
+    notifyListeners();
+    await _saveToStorage();
+    _syncProfileInBackground();
+  }
   bool get isPreviewMode => _isPreviewMode;
   bool get isVerifyLaterSession => _isVerifyLaterSession;
   String? get pendingVerificationEmail => _pendingVerificationEmail;
@@ -1000,6 +1073,35 @@ class BloomAppState extends ChangeNotifier {
     await _saveToStorage();
   }
 
+  Future<void> addProfileActivityPost({
+    required String quizTitle,
+    required String subtitle,
+    required int scorePercent,
+    required int correctCount,
+    required int totalItems,
+    bool isTimedExam = false,
+    String caption = '',
+  }) async {
+    final now = _now();
+    final post = ProfileActivityPost(
+      id: 'post_${now.microsecondsSinceEpoch}',
+      quizTitle: quizTitle,
+      subtitle: subtitle,
+      scorePercent: scorePercent,
+      correctCount: correctCount,
+      totalItems: totalItems,
+      isTimedExam: isTimedExam,
+      createdAtIso: now.toIso8601String(),
+      caption: caption.trim(),
+    );
+    _profilePosts.insert(0, post);
+    if (_profilePosts.length > 30) {
+      _profilePosts.removeRange(30, _profilePosts.length);
+    }
+    notifyListeners();
+    await _saveToStorage();
+  }
+
   Future<void> deleteProfilePost(String postId) async {
     _profilePosts.removeWhere((p) => p.id == postId);
     notifyListeners();
@@ -1178,6 +1280,12 @@ class BloomAppState extends ChangeNotifier {
       if (raw != null && raw.isNotEmpty) {
         final map = jsonDecode(raw) as Map<String, dynamic>;
         _onboardingCompleted = map['onboardingCompleted'] as bool? ?? false;
+        final savedStage = (map['onboardingStage'] as num?)?.toInt() ?? 0;
+        // If user exited mid-warmup exam (stage 4), re-introduce the warm-up (stage 3)
+        _onboardingStage = savedStage == 4 ? 3 : savedStage.clamp(0, 6);
+        _warmupScoreCorrect =
+            (map['warmupScoreCorrect'] as num?)?.toInt() ?? 0;
+        _warmupScoreTotal = (map['warmupScoreTotal'] as num?)?.toInt() ?? 5;
         _accountUserId = map['accountUserId'] as String?;
         _isVerifyLaterSession = map['isVerifyLaterSession'] as bool? ?? false;
         _pendingVerificationEmail = map['pendingVerificationEmail'] as String?;
@@ -1392,6 +1500,10 @@ class BloomAppState extends ChangeNotifier {
 
   void _clearAccountLocalState() {
     _onboardingCompleted = false;
+    _onboardingStage = 0;
+    _warmupScoreCorrect = 0;
+    _warmupScoreTotal = 5;
+    _showHomeFeatureTour = false;
     _learnerName = '';
     _level = LptLevel.secondary;
     _major = 'English';
@@ -1985,6 +2097,9 @@ class BloomAppState extends ChangeNotifier {
       final prefs = await SharedPreferences.getInstance();
       final payload = {
         'onboardingCompleted': _onboardingCompleted,
+        'onboardingStage': _onboardingStage,
+        'warmupScoreCorrect': _warmupScoreCorrect,
+        'warmupScoreTotal': _warmupScoreTotal,
         'accountUserId': _accountUserId,
         'isVerifyLaterSession': _isVerifyLaterSession,
         'pendingVerificationEmail': _pendingVerificationEmail,
@@ -2099,6 +2214,7 @@ class BloomAppState extends ChangeNotifier {
     int? dailyQuestionGoal,
     String? studyStyle,
     String? confidenceLevel,
+    bool launchStarterWarmup = false,
   }) async {
     if (learnerName != null && learnerName.trim().isNotEmpty) {
       _learnerName = learnerName.trim();
@@ -2111,6 +2227,10 @@ class BloomAppState extends ChangeNotifier {
     if (dailyQuestionGoal != null) _dailyQuestionGoal = dailyQuestionGoal;
     if (studyStyle != null) _studyStyle = studyStyle;
     if (confidenceLevel != null) _confidenceLevel = confidenceLevel;
+    if (launchStarterWarmup) {
+      _defaultInstantFeedback = true;
+      _pendingStarterWarmup = true;
+    }
     _onboardingCompleted = true;
     _accountUserId = _sync.userId ?? _accountUserId;
     await _markSurveyCompletedLocally(
@@ -2371,6 +2491,10 @@ class BloomAppState extends ChangeNotifier {
     _inProgressDraft = null;
     if (resetOnboarding) {
       _onboardingCompleted = false;
+    _onboardingStage = 0;
+    _warmupScoreCorrect = 0;
+    _warmupScoreTotal = 5;
+    _showHomeFeatureTour = false;
       _learnerName = '';
     }
     notifyListeners();

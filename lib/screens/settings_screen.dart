@@ -63,7 +63,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   String _targetDateSummary(DateTime? date) {
     if (date == null) {
-      return appState.tr('Not set — tap to choose', 'Hindi pa nakatakda');
+      return appState.tr(
+        'Not set — tap to choose',
+        'Hindi pa nakatakda — i-tap para pumili',
+      );
     }
     const months = [
       'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
@@ -289,7 +292,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _showSnack(
           appState.tr(
             'Allow notifications in Android Settings to enable daily reminders.',
-            'Payagan ang notifications sa Android Settings para sa paalala.',
+            'Payagan ang mga notification sa Android Settings para gumana ang pang-araw-araw na paalala.',
           ),
         );
         return;
@@ -304,7 +307,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             )
           : appState.tr(
               'Daily reminder turned off.',
-              'Naka-off ang pang-araw-araw na paalala.',
+              'Naka-off na ang pang-araw-araw na paalala.',
             ),
     );
   }
@@ -323,7 +326,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         _showSnack(
           appState.tr(
             'Notification permission is required for reminders.',
-            'Kailangan ng pahintulot sa notification para sa paalala.',
+            'Kailangan ng pahintulot para sa notification upang gumana ang mga paalala.',
           ),
         );
         return;
@@ -332,7 +335,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _showSnack(
         appState.tr(
           'Reminder updated to ${_formatReminderTime(picked.hour, picked.minute)}.',
-          'Na-update ang paalala sa ${_formatReminderTime(picked.hour, picked.minute)}.',
+          'Inilipat ang paalala sa ${_formatReminderTime(picked.hour, picked.minute)}.',
         ),
       );
     }
@@ -344,11 +347,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ok
           ? appState.tr(
               'Test pop-up notification sent!',
-              'Naipadala ang test notification!',
+              'Naipadala na ang test notification!',
             )
           : appState.tr(
               'Notifications are only available on Android devices.',
-              'Available lamang ang notifications sa Android.',
+              'Sa mga Android device lamang gumagana ang mga notification.',
             ),
     );
   }
@@ -359,7 +362,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _showSnack(
         appState.tr(
           'Sign in with a verified account to enable cloud sync.',
-          'Mag-sign in muna para makapag-cloud sync.',
+          'Mag-sign in gamit ang beripikadong account para ma-enable ang cloud sync.',
         ),
       );
       return;
@@ -372,7 +375,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         appState.hasPendingSync
             ? appState.tr(
                 'Offline — progress saved locally and will sync when online.',
-                'Offline — naka-save sa device at magsi-sync kapag online.',
+                'Offline — naka-save sa device at awtomatikong magsi-sync kapag online na.',
               )
             : appState.tr(
                 'Cloud sync complete!',
@@ -443,7 +446,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           _showSnack(
             appState.tr(
               'Could not check for updates right now.',
-              'Hindi masuri ang updates ngayon.',
+              'Hindi matingnan ang mga update sa ngayon.',
             ),
           );
           return;
@@ -486,7 +489,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _showSnack(
         appState.tr(
           'Unable to check updates offline.',
-          'Hindi masuri ang update habang offline.',
+          'Hindi matingnan ang update habang offline.',
         ),
       );
     } finally {
@@ -593,7 +596,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         final headerSubFg = BloomLivelyHeader.subtitleColor(context);
         final emailDisplay = appState.userEmail ??
             appState.pendingVerificationEmail ??
-            appState.tr('Local study session', 'Lokal na sesyon');
+            appState.tr('Local study session', 'Lokal na study session');
 
         return Scaffold(
           backgroundColor: cs.surface,
@@ -926,7 +929,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           _SettingsSectionTitle(
                             title: appState.tr(
                               'Appearance & Accessibility',
-                              'Hitsura at Accessibility',
+                              'Tema at Accessibility',
                             ),
                           ),
                           BloomCard(
@@ -938,7 +941,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   title: appState.tr('Dark Mode', 'Dark Mode'),
                                   subtitle: appState.tr(
                                     'Warm espresso theme for night review',
-                                    'Madilim na tema para sa gabing pag-aaral',
+                                    'Madilim na tema para sa pag-aaral sa gabi',
                                   ),
                                   value: appState.isDarkMode,
                                   onChanged: appState.setDarkMode,
@@ -1032,11 +1035,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   icon: Icons.motion_photos_off_outlined,
                                   title: appState.tr(
                                     'Reduced Motion',
-                                    'Bawasan ang Galaw',
+                                    'Bawasan ang Animation',
                                   ),
                                   subtitle: appState.tr(
                                     'Disable transitions for faster low-RAM response',
-                                    'Alisin ang animations para mas mabilis',
+                                    'I-off ang mga animation para mas mabilis ang app',
                                   ),
                                   value: appState.reducedMotion,
                                   onChanged: appState.setReducedMotion,
@@ -1081,7 +1084,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                                 )
                                               : appState.tr(
                                                   'All study progress synced',
-                                                  'Naka-sync na lahat ng progreso',
+                                                  'Naka-sync na ang lahat ng iyong progreso',
                                                 )),
                                   trailing: _syncingCloud
                                       ? const SizedBox(
@@ -1133,7 +1136,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   icon: Icons.system_update_outlined,
                                   title: appState.tr(
                                     'Check for App Updates',
-                                    'Suriin kung may Bagong Bersyon',
+                                    'Tingnan kung may Bagong Update',
                                   ),
                                   subtitle: 'Installed: v$_appVersion',
                                   trailing: _checkingUpdates

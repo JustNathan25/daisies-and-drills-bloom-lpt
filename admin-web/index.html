@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bloom LPT — Admin Portal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- ==================== Admin Sign-In Gate ==================== -->
+  <section id="auth-view" class="auth-shell">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <span class="brand-mark">BL</span>
+        <div>
+          <h1>Bloom LPT</h1>
+          <span>Operations &amp; Content Admin</span>
+        </div>
+      </div>
+
+      <h2 class="auth-title">Sign in to Admin Portal</h2>
+      <p class="auth-subtitle">Restricted to authorized Bloom LPT administrators.</p>
+
+      <div id="auth-alert" class="alert alert-error hidden"></div>
+
+      <form id="login-form">
+        <div class="field">
+          <label for="login-email">Admin Email</label>
+          <input id="login-email" type="email" autocomplete="email" placeholder="admin@domain.com" required />
+        </div>
+        <div class="field">
+          <label for="login-password">Password</label>
+          <input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+        </div>
+        <button id="login-submit" type="submit" class="btn btn-primary btn-block">Sign In</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- ==================== Main Admin Portal ==================== -->
+  <div id="app-view" class="app-shell hidden">
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark">BL</span>
+        <div>
+          <strong>Bloom LPT</strong>
+          <span>Admin Portal</span>
+        </div>
+      </div>
+
+      <ul class="nav-list">
+        <li>
+          <button type="button" class="nav-btn active" data-section="overview">
+            <span class="nav-btn-left">Overview</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" data-section="learners">
+            <span class="nav-btn-left">Users &amp; Learners</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" data-section="questions">
+            <span class="nav-btn-left">Question Bank CMS</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" data-section="reports">
+            <span class="nav-btn-left">Question Reports</span>
+            <span id="nav-reports-badge" class="nav-badge hidden">0</span>
+          </button>
+        </li>
+        <li>
+          <button type="button" class="nav-btn" data-section="community">
+            <span class="nav-btn-left">Community</span>
+            <span id="nav-community-badge" class="nav-badge hidden">0</span>
+          </button>
+        </li>
+      </ul>
+
+      <div class="sidebar-footer">
+        <div class="admin-identity">
+          <small>Signed in as</small>
+          <span id="admin-email-label">—</span>
+        </div>
+        <button id="logout-btn" type="button" class="btn btn-sm btn-block">Sign Out</button>
+      </div>
+    </aside>
+
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" type="button" class="btn btn-sm mobile-menu-btn">Menu</button>
+          <h2 id="section-title">Overview</h2>
+        </div>
+        <div class="topbar-actions">
+          <button id="refresh-btn" type="button" class="btn btn-sm">Refresh</button>
+          <button id="topbar-import-btn" type="button" class="btn btn-sm hidden">Bulk Import JSON</button>
+          <button id="topbar-new-question-btn" type="button" class="btn btn-primary btn-sm hidden">+ New Question</button>
+        </div>
+      </header>
+
+      <main class="content">
+
+        <!-- 1. Overview Section -->
+        <section id="section-overview" class="admin-section">
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <div class="kpi-label">Total Learners</div>
+              <div id="kpi-learners" class="kpi-value">—</div>
+              <div id="kpi-learners-sub" class="kpi-sub">Loading...</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Published CMS Questions</div>
+              <div id="kpi-questions" class="kpi-value">—</div>
+              <div id="kpi-questions-sub" class="kpi-sub">Synced live to mobile app</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Open Question Reports</div>
+              <div id="kpi-reports" class="kpi-value">—</div>
+              <div class="kpi-sub">Awaiting editorial review</div>
+            </div>
+            <div class="kpi-card">
+              <div class="kpi-label">Community Threads</div>
+              <div id="kpi-community" class="kpi-value">—</div>
+              <div id="kpi-community-sub" class="kpi-sub">Text-only feed</div>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="panel">
+              <div class="panel-header">
+                <h3>PRC Track Breakdown</h3>
+              </div>
+              <div id="overview-track-bars" class="panel-body">
+                <div class="empty-state">Loading track breakdown...</div>
+              </div>
+            </div>
+
+            <div class="panel">
+              <div class="panel-header">
+                <h3>Latest Open Question Reports</h3>
+                <button type="button" class="btn btn-sm" data-jump="reports">View All</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Question ID</th>
+                      <th>Reason</th>
+                      <th>Submitted</th>
+                    </tr>
+                  </thead>
+                  <tbody id="overview-reports-body">
+                    <tr><td colspan="3" class="empty-state">Loading...</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Recently Active Learners</h3>
+              <button type="button" class="btn btn-sm" data-jump="learners">All Learners</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Learner</th>
+                    <th>Track &amp; Major</th>
+                    <th>Streak</th>
+                    <th>Drills Done</th>
+                    <th>Onboarding</th>
+                  </tr>
+                </thead>
+                <tbody id="overview-learners-body">
+                  <tr><td colspan="5" class="empty-state">Loading...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Users & Learners Management -->
+        <section id="section-learners" class="admin-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Users &amp; Learners Management</h3>
+              <div class="toolbar">
+                <input id="learner-search" type="search" placeholder="Search email, name, or major..." />
+                <select id="learner-track-filter">
+                  <option value="all">All Tracks</option>
+                  <option value="elementary">Elementary (BEEd)</option>
+                  <option value="secondary">Secondary (BSEd)</option>
+                </select>
+                <select id="learner-role-filter">
+                  <option value="all">All Roles</option>
+                  <option value="admin">Admins Only</option>
+                  <option value="learner">Learners Only</option>
+                  <option value="restricted">Banned / Suspended</option>
+                  <option value="unverified">Unverified Email</option>
+                </select>
+                <button id="export-users-btn" type="button" class="btn btn-sm">Export CSV</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>User</th>
+                    <th>Role &amp; Status</th>
+                    <th>PRC Track</th>
+                    <th>Streak / Drills</th>
+                    <th>Last Active</th>
+                    <th>Manage</th>
+                  </tr>
+                </thead>
+                <tbody id="learners-body">
+                  <tr><td colspan="6" class="empty-state">Loading users...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Question Bank CMS -->
+        <section id="section-questions" class="admin-section hidden">
+          <div id="cms-coverage-strip" class="coverage-strip"></div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Remote Question Bank (lpt_questions)</h3>
+              <div class="toolbar">
+                <input id="question-search" type="search" placeholder="Search prompt, topic, ID..." />
+                <select id="question-subject-filter">
+                  <option value="all">All Subjects</option>
+                  <option value="profEd">ProfEd</option>
+                  <option value="genEd">GenEd</option>
+                  <option value="specialization">Specialization</option>
+                </select>
+                <select id="question-major-filter">
+                  <option value="all">All Majors</option>
+                  <option value="English">English</option>
+                  <option value="Filipino">Filipino</option>
+                  <option value="Mathematics">Mathematics</option>
+                  <option value="Biological Science">Biological Science</option>
+                  <option value="Physical Science">Physical Science</option>
+                  <option value="Social Studies">Social Studies</option>
+                  <option value="Values Education">Values Education</option>
+                  <option value="MAPEH">MAPEH</option>
+                  <option value="TLE / TVTEd">TLE / TVTEd</option>
+                </select>
+                <select id="question-status-filter">
+                  <option value="all">All Statuses</option>
+                  <option value="published">Published</option>
+                  <option value="draft">Draft</option>
+                  <option value="in_review">In Review</option>
+                  <option value="archived">Archived</option>
+                </select>
+                <button id="export-questions-btn" type="button" class="btn btn-sm">Export JSON</button>
+              </div>
+            </div>
+
+            <div id="cms-bulk-bar" class="bulk-bar hidden">
+              <span id="cms-bulk-count">0 selected</span>
+              <div class="actions-cell">
+                <button id="bulk-publish-btn" type="button" class="btn btn-sm">Publish Selected</button>
+                <button id="bulk-archive-btn" type="button" class="btn btn-sm">Archive Selected</button>
+                <button id="bulk-delete-btn" type="button" class="btn btn-danger btn-sm">Delete Selected</button>
+                <button id="bulk-clear-btn" type="button" class="btn btn-sm">Clear</button>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th class="checkbox-col"><input id="q-select-all" type="checkbox" aria-label="Select all questions" /></th>
+                    <th>ID / Topic</th>
+                    <th>Subject</th>
+                    <th>Question Prompt</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="questions-body">
+                  <tr><td colspan="6" class="empty-state">Loading questions...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Question Quality Reports -->
+        <section id="section-reports" class="admin-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Reported Question Issues</h3>
+              <div class="toolbar">
+                <select id="report-status-filter">
+                  <option value="open">Open</option>
+                  <option value="resolved">Resolved</option>
+                  <option value="dismissed">Dismissed</option>
+                  <option value="all">All</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Question ID</th>
+                    <th>Reason &amp; Details</th>
+                    <th>Status</th>
+                    <th>Submitted</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="reports-body">
+                  <tr><td colspan="5" class="empty-state">Loading reports...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Bloom Community Moderation -->
+        <section id="section-community" class="admin-section hidden">
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Reported Community Content</h3>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Reason</th>
+                    <th>Target Post / Comment</th>
+                    <th>Reported</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="community-reports-body">
+                  <tr><td colspan="4" class="empty-state">Loading community reports...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="panel">
+            <div class="panel-header">
+              <h3>Live Community Threads</h3>
+              <div class="toolbar">
+                <input id="community-search" type="search" placeholder="Search author or post..." />
+                <select id="community-topic-filter">
+                  <option value="all">All Topics</option>
+                  <option value="ProfEd">ProfEd</option>
+                  <option value="GenEd">GenEd</option>
+                  <option value="Major">Major</option>
+                  <option value="Drill Win">Drill Win</option>
+                </select>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Author</th>
+                    <th>Topic</th>
+                    <th>Content</th>
+                    <th>Engagement</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="community-posts-body">
+                  <tr><td colspan="5" class="empty-state">Loading community threads...</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div>
+  </div>
+
+  <!-- ==================== Question Create / Edit Modal ==================== -->
+  <div id="question-modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="question-modal-title">
+      <div class="modal-header">
+        <h3 id="question-modal-title">New LPT Question</h3>
+        <button id="question-modal-close" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <form id="question-form" class="modal-body">
+        <input id="q-editing-id" type="hidden" />
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-subject">Subject</label>
+            <select id="q-subject" required>
+              <option value="profEd">Professional Education (ProfEd)</option>
+              <option value="genEd">General Education (GenEd)</option>
+              <option value="specialization">Field of Specialization (Major)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="q-status">Review Status</label>
+            <select id="q-status" required>
+              <option value="published">Published (Live in App)</option>
+              <option value="draft">Draft</option>
+              <option value="in_review">In Review</option>
+              <option value="archived">Archived</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-subcategory">Sub-Category / PRC TOS Area</label>
+            <input id="q-subcategory" type="text" placeholder="e.g., Assessment of Learning" required />
+          </div>
+          <div class="field">
+            <label for="q-major-tag">Major Tag (only for Specialization)</label>
+            <select id="q-major-tag">
+              <option value="">None (GenEd / ProfEd)</option>
+              <option value="English">English</option>
+              <option value="Filipino">Filipino</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Biological Science">Biological Science</option>
+              <option value="Physical Science">Physical Science</option>
+              <option value="Social Studies">Social Studies</option>
+              <option value="Values Education">Values Education</option>
+              <option value="MAPEH">MAPEH</option>
+              <option value="TLE / TVTEd">TLE / TVTEd</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-topic">Topic</label>
+            <input id="q-topic" type="text" placeholder="e.g., Formative vs Summative" required />
+          </div>
+          <div class="field">
+            <label for="q-bloom">Bloom's Taxonomy Level</label>
+            <select id="q-bloom">
+              <option value="remember">Remember</option>
+              <option value="understand">Understand</option>
+              <option value="apply" selected>Apply</option>
+              <option value="analyze">Analyze</option>
+              <option value="evaluate">Evaluate</option>
+              <option value="create">Create</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="q-prompt">Question Prompt</label>
+          <textarea id="q-prompt" placeholder="Write the full PRC LET question..." required></textarea>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-choice-0">Choice A</label>
+            <input id="q-choice-0" type="text" required />
+          </div>
+          <div class="field">
+            <label for="q-choice-1">Choice B</label>
+            <input id="q-choice-1" type="text" required />
+          </div>
+          <div class="field">
+            <label for="q-choice-2">Choice C</label>
+            <input id="q-choice-2" type="text" required />
+          </div>
+          <div class="field">
+            <label for="q-choice-3">Choice D</label>
+            <input id="q-choice-3" type="text" required />
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-correct">Correct Answer</label>
+            <select id="q-correct" required>
+              <option value="0">Choice A</option>
+              <option value="1">Choice B</option>
+              <option value="2">Choice C</option>
+              <option value="3">Choice D</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="q-difficulty">Difficulty</label>
+            <select id="q-difficulty">
+              <option value="foundational">Foundational</option>
+              <option value="moderate" selected>Moderate</option>
+              <option value="challenging">Challenging</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="q-rationale">Official PRC Rationale</label>
+          <textarea id="q-rationale" placeholder="Explain clearly why the correct answer is right..." required></textarea>
+        </div>
+
+        <div class="modal-footer">
+          <button id="question-modal-cancel" type="button" class="btn">Cancel</button>
+          <button id="question-modal-save" type="submit" class="btn btn-primary">Save Question</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== Bulk Import JSON Modal ==================== -->
+  <div id="import-modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
+      <div class="modal-header">
+        <h3 id="import-modal-title">Bulk Import LPT Questions (JSON)</h3>
+        <button id="import-modal-close" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div class="modal-body">
+        <div class="alert alert-info">
+          Paste a JSON array of questions or upload a <code>.json</code> file. Published items sync immediately into the Bloom LPT mobile app.
+        </div>
+        <div class="toolbar" style="margin-bottom: 12px;">
+          <input id="import-file-input" type="file" accept=".json,application/json" style="width:auto;" />
+          <button id="download-sample-json-btn" type="button" class="btn btn-sm">Download Sample Template</button>
+        </div>
+        <div class="field">
+          <label for="import-json-text">JSON Array Payload</label>
+          <textarea id="import-json-text" rows="10" class="mono" placeholder='[{"subject_name":"profEd","sub_category":"Assessment","topic":"Formative","bloom_level":"apply","prompt":"...","choices":["A","B","C","D"],"correct_index":1,"rationale":"...","review_status":"published"}]'></textarea>
+        </div>
+        <div id="import-validation-msg" class="cell-sub"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="import-modal-cancel" type="button" class="btn">Cancel</button>
+        <button id="import-submit-btn" type="button" class="btn btn-primary">Import Questions</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== Question Preview Slide-Over Drawer ==================== -->
+  <div id="q-preview-backdrop" class="drawer-backdrop hidden">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="q-preview-title">
+      <div class="modal-header">
+        <div>
+          <h3 id="q-preview-title">Question Preview</h3>
+          <div id="q-preview-meta" class="cell-sub">—</div>
+        </div>
+        <button id="q-preview-close" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div id="q-preview-body" class="modal-body"></div>
+      <div id="q-preview-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- ==================== Learner Detail Slide-Over Drawer ==================== -->
+  <div id="learner-drawer-backdrop" class="drawer-backdrop hidden">
+    <div class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawer-learner-name">
+      <div class="modal-header">
+        <div>
+          <h3 id="drawer-learner-name">Learner Details</h3>
+          <div id="drawer-learner-meta" class="cell-sub">—</div>
+        </div>
+        <button id="drawer-close-btn" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <div id="drawer-body" class="modal-body">
+        <div class="empty-state">Loading learner history...</div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script type="module" src="./app.js"></script>
+</body>
+</html>

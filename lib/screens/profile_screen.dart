@@ -223,153 +223,42 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _openEditProfileSheet() async {
     final cs = Theme.of(context).colorScheme;
-    final nameController = TextEditingController(
-      text: appState.learnerName == 'Future Teacher' ||
-              appState.learnerName == 'Guro'
-          ? ''
-          : appState.learnerName,
-    );
-    final bioController = TextEditingController(text: appState.profileBio);
+    final initialName = appState.learnerName == 'Future Teacher' ||
+            appState.learnerName == 'Guro'
+        ? ''
+        : appState.learnerName;
 
-    await showModalBottomSheet<void>(
+    final result = await showModalBottomSheet<({String? name, String bio})>(
       context: context,
       isScrollControlled: true,
       backgroundColor: cs.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (sheetCtx) {
-        final bottomInset = MediaQuery.of(sheetCtx).viewInsets.bottom;
-        return SafeArea(
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(
-              BloomSpacing.xl,
-              BloomSpacing.md,
-              BloomSpacing.xl,
-              BloomSpacing.xl + bottomInset,
-            ),
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Container(
-                      width: 40,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: cs.outlineVariant,
-                        borderRadius: BorderRadius.circular(BloomRadius.full),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: BloomSpacing.lg),
-                  Text(
-                    appState.tr('Edit Profile', 'I-edit ang Profile'),
-                    style: BloomTypography.headlineMd(color: cs.secondary),
-                  ),
-                  const SizedBox(height: BloomSpacing.md),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(sheetCtx);
-                            _pickImage(isCover: false);
-                          },
-                          icon: const Icon(Icons.person_pin_outlined, size: 17),
-                          label: Text(
-                            appState.tr('Profile Photo', 'Profile Photo'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: BloomSpacing.sm),
-                      Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
-                            Navigator.pop(sheetCtx);
-                            _pickImage(isCover: true);
-                          },
-                          icon: const Icon(Icons.wallpaper_outlined, size: 17),
-                          label: Text(
-                            appState.tr('Cover Photo', 'Cover Photo'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: BloomSpacing.md),
-                  Text(
-                    appState.tr('Full Name', 'Buong Pangalan'),
-                    style: BloomTypography.labelMd(color: cs.secondary),
-                  ),
-                  const SizedBox(height: BloomSpacing.xs),
-                  TextField(
-                    controller: nameController,
-                    textCapitalization: TextCapitalization.words,
-                    inputFormatters: [LengthLimitingTextInputFormatter(36)],
-                    decoration: InputDecoration(
-                      hintText: 'Maria Clara Santos',
-                      filled: true,
-                      fillColor: cs.surfaceContainerLow,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(BloomRadius.md),
-                        borderSide: BorderSide(color: cs.outlineVariant),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: BloomSpacing.md),
-                  Text(
-                    appState.tr('Bio / Study Motto', 'Bio / Motto sa Pag-aaral'),
-                    style: BloomTypography.labelMd(color: cs.secondary),
-                  ),
-                  const SizedBox(height: BloomSpacing.xs),
-                  TextField(
-                    controller: bioController,
-                    maxLines: 2,
-                    inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                    decoration: InputDecoration(
-                      hintText:
-                          'Future LPT blooming one drill at a time!',
-                      filled: true,
-                      fillColor: cs.surfaceContainerLow,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(BloomRadius.md),
-                        borderSide: BorderSide(color: cs.outlineVariant),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: BloomSpacing.lg),
-                  BloomPrimaryButton(
-                    label: appState.tr('Save Profile', 'I-save ang Profile'),
-                    icon: Icons.check_rounded,
-                    onPressed: () async {
-                      final trimmedName = nameController.text.trim();
-                      if (trimmedName.isNotEmpty) {
-                        await appState.updateProfile(learnerName: trimmedName);
-                      }
-                      await appState.setProfileBio(bioController.text);
-                      if (!sheetCtx.mounted) return;
-                      Navigator.pop(sheetCtx);
-                      _showSnack(
-                        appState.tr('Profile updated!', 'Na-update ang profile!'),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-      },
+      builder: (sheetCtx) => _EditProfileSheet(
+        appState: appState,
+        initialName: initialName,
+        initialBio: appState.profileBio,
+        onPickProfilePhoto: () {
+          Navigator.pop(sheetCtx);
+          _pickImage(isCover: false);
+        },
+        onPickCoverPhoto: () {
+          Navigator.pop(sheetCtx);
+          _pickImage(isCover: true);
+        },
+      ),
     );
 
-    nameController.dispose();
-    bioController.dispose();
+    if (result == null || !mounted) return;
+    if (result.name != null && result.name!.isNotEmpty) {
+      await appState.updateProfile(learnerName: result.name);
+    }
+    await appState.setProfileBio(result.bio);
+    if (!mounted) return;
+    _showSnack(
+      appState.tr('Profile updated!', 'Na-update ang profile!'),
+    );
   }
 
   Future<void> _shareProgress() async {
@@ -541,7 +430,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         Text(
                           appState.tr(
                             'Featured Achievements',
-                            'Mga Tampok na Badge',
+                            'Mga Paboritong Badge',
                           ),
                           style: BloomTypography.headlineMd(color: cs.secondary),
                         ),
@@ -590,7 +479,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 _showSnack(
                                   appState.tr(
                                     'Maximum of 3 featured achievements allowed.',
-                                    'Hanggang 3 tampok na badge lamang ang pwede.',
+                                    'Hanggang 3 badge lang ang maaaring piliin.',
                                   ),
                                 );
                               }
@@ -672,7 +561,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         _showSnack(
                           appState.tr(
                             'Featured achievements updated!',
-                            'Na-update ang mga tampok na badge!',
+                            'Na-update na ang mga napiling badge!',
                           ),
                         );
                       },
@@ -709,7 +598,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ? appState.profileBio
             : appState.tr(
                 'Future Licensed Professional Teacher blooming one drill at a time.',
-                'Hinaharap na LPT — isang drill bawat araw tungo sa lisensya.',
+                'Future LPT — isang drill bawat araw tungo sa lisensya.',
               );
 
         return Scaffold(
@@ -1206,7 +1095,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         child: Text(
                                           appState.tr(
                                             'Featured Achievements',
-                                            'Mga Tampok na Badge',
+                                            'Mga Paboritong Badge',
                                           ),
                                           style: BloomTypography.titleMd(
                                             color: cs.secondary,
@@ -1405,7 +1294,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text(
               appState.tr(
                 'No study activity yet',
-                'Wala pang natapos na drill',
+                'Wala pang aktibidad sa pag-aaral',
               ),
               style: BloomTypography.titleMd(color: cs.onSurface),
             ),
@@ -1413,7 +1302,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Text(
               appState.tr(
                 'Finish a quiz or mock exam and tap "Share to Profile" to post your milestone here.',
-                'Tapusin ang quiz at i-tap ang "Share to Profile" para i-post dito.',
+                'Tapusin ang isang quiz o mock exam at i-tap ang "Share to Profile" para mai-post dito.',
               ),
               textAlign: TextAlign.center,
               style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
@@ -1601,7 +1490,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             Padding(
               padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
               child: Text(
-                appState.tr('Recent Drills', 'Mga Kamakailang Drill'),
+                appState.tr('Recent Drills', 'Mga Huling Drill'),
                 style: BloomTypography.labelLg(color: cs.onSurfaceVariant),
               ),
             ),
@@ -1806,14 +1695,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      appState.tr('Saved Questions', 'Naka-save na Tanong'),
+                      appState.tr('Saved Questions', 'Mga Naka-save na Tanong'),
                       style: BloomTypography.titleMd(color: cs.onSurface),
                     ),
                     Text(
                       appState.bookmarkedCount == 0
                           ? appState.tr(
                               'Tap the bookmark icon during a quiz to save items.',
-                              'I-tap ang bookmark sa quiz para mag-save ng tanong.',
+                              'I-tap ang bookmark habang nag-qu-quiz para mai-save ang tanong.',
                             )
                           : '${appState.bookmarkedCount} bookmarked ${appState.bookmarkedCount == 1 ? 'item' : 'items'} — tap to practice',
                       style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
@@ -1831,7 +1720,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Text(
           appState.tr(
             'Saved Reviewers (${savedModules.length})',
-            'Naka-save na Reviewers (${savedModules.length})',
+            'Mga Naka-save na Reviewer (${savedModules.length})',
           ),
           style: BloomTypography.titleMd(color: cs.secondary),
         ),
@@ -1841,7 +1730,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Text(
               appState.tr(
                 'No saved reviewers yet. Bookmark any lesson in the Learn tab to access it quickly here.',
-                'Wala pang naka-save na reviewer. I-bookmark ang aralin sa Learn tab.',
+                'Wala pang naka-save na reviewer. I-bookmark ang anumang aralin sa Mag-aral tab para madaling mabalikan dito.',
               ),
               style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
                   .copyWith(fontSize: 13),
@@ -2001,6 +1890,166 @@ class _SocialProfileTab extends StatelessWidget {
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                   ),
                 ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stateful bottom sheet for editing profile name & bio so TextEditingControllers
+/// are disposed strictly inside `State.dispose()` after the modal route finishes
+/// its closing animation (preventing `_dependents.isEmpty` assertion errors).
+class _EditProfileSheet extends StatefulWidget {
+  const _EditProfileSheet({
+    required this.appState,
+    required this.initialName,
+    required this.initialBio,
+    required this.onPickProfilePhoto,
+    required this.onPickCoverPhoto,
+  });
+
+  final BloomAppState appState;
+  final String initialName;
+  final String initialBio;
+  final VoidCallback onPickProfilePhoto;
+  final VoidCallback onPickCoverPhoto;
+
+  @override
+  State<_EditProfileSheet> createState() => _EditProfileSheetState();
+}
+
+class _EditProfileSheetState extends State<_EditProfileSheet> {
+  late final TextEditingController _nameController =
+      TextEditingController(text: widget.initialName);
+  late final TextEditingController _bioController =
+      TextEditingController(text: widget.initialBio);
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _bioController.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    FocusScope.of(context).unfocus();
+    final trimmedName = _nameController.text.trim();
+    Navigator.of(context).pop<({String? name, String bio})>((
+      name: trimmedName.isNotEmpty ? trimmedName : null,
+      bio: _bioController.text,
+    ));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
+    final appState = widget.appState;
+
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          BloomSpacing.xl,
+          BloomSpacing.md,
+          BloomSpacing.xl,
+          BloomSpacing.xl + bottomInset,
+        ),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.outlineVariant,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              Text(
+                appState.tr('Edit Profile', 'I-edit ang Profile'),
+                style: BloomTypography.headlineMd(color: cs.secondary),
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: widget.onPickProfilePhoto,
+                      icon: const Icon(Icons.person_pin_outlined, size: 17),
+                      label: Text(
+                        appState.tr('Profile Photo', 'Profile Photo'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.sm),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: widget.onPickCoverPhoto,
+                      icon: const Icon(Icons.wallpaper_outlined, size: 17),
+                      label: Text(
+                        appState.tr('Cover Photo', 'Cover Photo'),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Text(
+                appState.tr('Full Name', 'Buong Pangalan'),
+                style: BloomTypography.labelMd(color: cs.secondary),
+              ),
+              const SizedBox(height: BloomSpacing.xs),
+              TextField(
+                controller: _nameController,
+                textCapitalization: TextCapitalization.words,
+                inputFormatters: [LengthLimitingTextInputFormatter(36)],
+                decoration: InputDecoration(
+                  hintText: 'Maria Clara Santos',
+                  filled: true,
+                  fillColor: cs.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BloomRadius.md),
+                    borderSide: BorderSide(color: cs.outlineVariant),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Text(
+                appState.tr('Bio / Study Motto', 'Bio / Motto sa Pag-aaral'),
+                style: BloomTypography.labelMd(color: cs.secondary),
+              ),
+              const SizedBox(height: BloomSpacing.xs),
+              TextField(
+                controller: _bioController,
+                maxLines: 2,
+                inputFormatters: [LengthLimitingTextInputFormatter(100)],
+                decoration: InputDecoration(
+                  hintText: 'Future LPT blooming one drill at a time!',
+                  filled: true,
+                  fillColor: cs.surfaceContainerLow,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(BloomRadius.md),
+                    borderSide: BorderSide(color: cs.outlineVariant),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              BloomPrimaryButton(
+                label: appState.tr('Save Profile', 'I-save ang Profile'),
+                icon: Icons.check_rounded,
+                onPressed: _save,
               ),
             ],
           ),

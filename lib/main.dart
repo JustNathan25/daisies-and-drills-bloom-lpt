@@ -19,6 +19,7 @@ import 'services/supabase_sync_service.dart';
 import 'state/bloom_app_state.dart';
 import 'theme/bloom_theme.dart';
 import 'widgets/bloom_components.dart';
+import 'widgets/feature_spotlight_tour.dart';
 
 void _logDebug(String message) {
   if (!kReleaseMode) {
@@ -267,6 +268,12 @@ class _BloomMainShellState extends State<BloomMainShell> {
   QuizMode? _requestedPracticeMode;
   int _practiceModeRequestToken = 0;
 
+  // GlobalKeys for the one-shot darkened Core Feature Spotlight Tour
+  final GlobalKey _dailyGoalTourKey = GlobalKey();
+  final GlobalKey _upNextTourKey = GlobalKey();
+  final GlobalKey _bloomTabTourKey = GlobalKey();
+  final GlobalKey _navBarTourKey = GlobalKey();
+
   bool _canPushRoute() {
     final now = DateTime.now();
     if (_lastRoutePushAt != null &&
@@ -281,7 +288,10 @@ class _BloomMainShellState extends State<BloomMainShell> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _maybeRequestNotificationApproval();
+      // Do not interrupt the one-shot Home Core Feature Tour with a permission dialog
+      if (!widget.appState.showHomeFeatureTour) {
+        _maybeRequestNotificationApproval();
+      }
     });
   }
 
@@ -386,7 +396,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
         builder: (routeCtx) => Scaffold(
           backgroundColor: Theme.of(routeCtx).colorScheme.surface,
           appBar: AppBar(
-            title: Text(widget.appState.tr('My Progress', 'Progreso Ko')),
+            title: Text(widget.appState.tr('My Progress', 'Aking Progreso')),
           ),
           body: MyProgressScreen(
             appState: widget.appState,
@@ -431,6 +441,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
     LptSubject? subject,
     int? customDurationSeconds,
     InProgressQuizDraft? draft,
+    bool isStarterWarmup = false,
   }) {
     if (!_canPushRoute()) return;
     Navigator.of(context).push(
@@ -445,6 +456,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
           subject: subject,
           customDurationSeconds: customDurationSeconds,
           initialDraft: draft,
+          isStarterWarmup: isStarterWarmup,
         ),
       ),
     );
@@ -488,6 +500,8 @@ class _BloomMainShellState extends State<BloomMainShell> {
               onResumeDraft: _resumeDraft,
               onCreateAccountFromPreview: () =>
                   widget.appState.exitPreviewMode(),
+              dailyGoalTourKey: _dailyGoalTourKey,
+              upNextTourKey: _upNextTourKey,
             ),
           ),
           _visitedTabs.contains(1)
@@ -544,17 +558,72 @@ class _BloomMainShellState extends State<BloomMainShell> {
               : const SizedBox.shrink(),
         ];
 
-        return Scaffold(
-          backgroundColor: cs.surface,
-          body: IndexedStack(
-            index: _tabIndex,
-            children: screens,
-          ),
-          bottomNavigationBar: BloomBottomNavBar(
-            currentIndex: _tabIndex,
-            isFilipino: widget.appState.isFilipino,
-            onTap: _selectTab,
-          ),
+        final showTour = widget.appState.showHomeFeatureTour && _tabIndex == 0;
+
+        return Stack(
+          children: [
+            Scaffold(
+              backgroundColor: cs.surface,
+              body: IndexedStack(
+                index: _tabIndex,
+                children: screens,
+              ),
+              bottomNavigationBar: KeyedSubtree(
+                key: _navBarTourKey,
+                child: BloomBottomNavBar(
+                  currentIndex: _tabIndex,
+                  isFilipino: widget.appState.isFilipino,
+                  onTap: _selectTab,
+                  bloomButtonTourKey: _bloomTabTourKey,
+                ),
+              ),
+            ),
+            if (showTour)
+              Positioned.fill(
+                child: BloomFeatureSpotlightOverlay(
+                  steps: [
+                    SpotlightStep(
+                      targetKey: _dailyGoalTourKey,
+                      icon: Icons.track_changes_rounded,
+                      title: 'Daily Study Goal & Live Stats',
+                      description:
+                          'Track your daily question target, accuracy, and PRC coverage at a glance. Tap the metrics strip anytime for detailed analytics.',
+                      borderRadius: 20,
+                    ),
+                    SpotlightStep(
+                      targetKey: _upNextTourKey,
+                      icon: Icons.auto_awesome,
+                      title: 'Smart "Up Next" Study Guide',
+                      description:
+                          'Never wonder what to study next — Bloom LPT automatically recommends your highest-impact drill or reviewer.',
+                      borderRadius: 20,
+                    ),
+                    SpotlightStep(
+                      targetKey: _bloomTabTourKey,
+                      icon: Icons.local_florist_rounded,
+                      title: 'Bloom Community',
+                      description:
+                          'Tap the Daisy button anytime to share LPT mnemonics, notes, and study tips with fellow Future LPTs.',
+                      padding: 10,
+                      borderRadius: 999,
+                    ),
+                    SpotlightStep(
+                      targetKey: _navBarTourKey,
+                      icon: Icons.explore_outlined,
+                      title: 'Learn, Practice & Profile',
+                      description:
+                          'Jump between 19 PRC reviewers, 435+ topic drills & timed mock exams, and your social study profile anytime.',
+                      padding: 4,
+                      borderRadius: 16,
+                    ),
+                  ],
+                  onFinish: () {
+                    widget.appState.dismissHomeFeatureTour();
+                    _maybeRequestNotificationApproval();
+                  },
+                ),
+              ),
+          ],
         );
       },
     );

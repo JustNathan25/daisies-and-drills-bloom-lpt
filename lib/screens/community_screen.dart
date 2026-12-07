@@ -28,7 +28,6 @@ class BloomCommunityScreen extends StatefulWidget {
 }
 
 class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
-  static const List<String> _composerTopics = ['ProfEd', 'GenEd', 'Major'];
   static const List<String> _filterTopics = [
     'All',
     'ProfEd',
@@ -40,7 +39,6 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
   final ScrollController _scrollController = ScrollController();
   final TextEditingController _composerController = TextEditingController();
 
-  String _selectedComposerTopic = 'ProfEd';
   String _activeFilter = 'All';
 
   final List<CommunityPost> _posts = [];
@@ -178,7 +176,9 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
       final created = await CommunityService.createPost(
         authorName: appState.learnerName,
         authorTrack: appState.trackSummary,
-        topic: _selectedComposerTopic,
+        topic: _activeFilter == 'GenEd' || _activeFilter == 'Major'
+            ? _activeFilter
+            : 'ProfEd',
         body: text,
       );
       if (!mounted) return;
@@ -549,7 +549,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                             Text(
                               appState.tr(
                                 'Share LPT notes, mnemonics, and drill wins with fellow reviewers.',
-                                'Magbahagi ng LPT notes, mnemonics, at mga drill wins.',
+                                'Magbahagi ng LPT notes, mnemonics, at mga nakuhang marka sa kapwa reviewee.',
                               ),
                               style: BloomTypography.bodyMd(color: headerSubFg),
                             ),
@@ -614,7 +614,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                                             counterText: '',
                                             hintText: appState.tr(
                                               'Share an LPT mnemonic, question, or drill win...',
-                                              'Magbahagi ng LPT mnemonic, tanong, o drill win...',
+                                              'Magbahagi ng LPT mnemonic, tanong, o karanasan sa pagre-review...',
                                             ),
                                             hintStyle: BloomTypography.bodyMd(
                                               color: cs.onSurfaceVariant,
@@ -660,98 +660,47 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                                     ],
                                   ),
                                   const SizedBox(height: BloomSpacing.md),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Wrap(
-                                          spacing: 6,
-                                          runSpacing: 6,
-                                          children: _composerTopics.map((topic) {
-                                            final active =
-                                                _selectedComposerTopic == topic;
-                                            return InkWell(
-                                              borderRadius:
-                                                  BorderRadius.circular(
-                                                BloomRadius.full,
-                                              ),
-                                              onTap: () => setState(
-                                                () => _selectedComposerTopic =
-                                                    topic,
-                                              ),
-                                              child: Container(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                  horizontal: 10,
-                                                  vertical: 5,
-                                                ),
-                                                decoration: BoxDecoration(
-                                                  color: active
-                                                      ? cs.primaryContainer
-                                                      : cs.surfaceContainerLow,
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                    BloomRadius.full,
-                                                  ),
-                                                ),
-                                                child: Text(
-                                                  topic,
-                                                  style:
-                                                      BloomTypography.labelSm(
-                                                    color: active
-                                                        ? cs.onPrimaryContainer
-                                                        : cs.onSurfaceVariant,
-                                                  ).copyWith(
-                                                    fontWeight: FontWeight.w600,
-                                                  ),
-                                                ),
-                                              ),
-                                            );
-                                          }).toList(),
+                                  Align(
+                                    alignment: Alignment.centerRight,
+                                    child: ElevatedButton.icon(
+                                      onPressed:
+                                          _isPublishing ? null : _publishPost,
+                                      style: ElevatedButton.styleFrom(
+                                        backgroundColor: BloomColors.primary,
+                                        foregroundColor: BloomColors.onPrimary,
+                                        elevation: 0,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 10,
+                                        ),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.md,
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(width: BloomSpacing.sm),
-                                      ElevatedButton.icon(
-                                        onPressed:
-                                            _isPublishing ? null : _publishPost,
-                                        style: ElevatedButton.styleFrom(
-                                          backgroundColor: BloomColors.primary,
-                                          foregroundColor:
-                                              BloomColors.onPrimary,
-                                          elevation: 0,
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 14,
-                                            vertical: 10,
-                                          ),
-                                          shape: RoundedRectangleBorder(
-                                            borderRadius: BorderRadius.circular(
-                                              BloomRadius.md,
+                                      icon: _isPublishing
+                                          ? const SizedBox(
+                                              width: 14,
+                                              height: 14,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                                color: BloomColors.onPrimary,
+                                              ),
+                                            )
+                                          : const Icon(
+                                              Icons.send_rounded,
+                                              size: 16,
                                             ),
-                                          ),
-                                        ),
-                                        icon: _isPublishing
-                                            ? const SizedBox(
-                                                width: 14,
-                                                height: 14,
-                                                child:
-                                                    CircularProgressIndicator(
-                                                  strokeWidth: 2,
-                                                  color: BloomColors.onPrimary,
-                                                ),
-                                              )
-                                            : const Icon(
-                                                Icons.send_rounded,
-                                                size: 16,
-                                              ),
-                                        label: Text(
-                                          appState.tr('Post', 'I-post'),
-                                          style: BloomTypography.labelMd(
-                                            color: BloomColors.onPrimary,
-                                          ).copyWith(
-                                            fontWeight: FontWeight.w700,
-                                          ),
+                                      label: Text(
+                                        appState.tr('Post', 'I-post'),
+                                        style: BloomTypography.labelMd(
+                                          color: BloomColors.onPrimary,
+                                        ).copyWith(
+                                          fontWeight: FontWeight.w700,
                                         ),
                                       ),
-                                    ],
+                                    ),
                                   ),
                                 ],
                               ),
@@ -781,22 +730,11 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          Text(
-                            appState.tr('Latest Threads', 'Mga Bagong Thread'),
-                            style: BloomTypography.headlineMd(
-                              color: cs.secondary,
-                            ),
-                          ),
-                          Text(
-                            appState.tr('Text-only • Live', 'Text-only • Live'),
-                            style: BloomTypography.labelSm(
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
+                      Text(
+                        appState.tr('Latest Threads', 'Mga Pinakabagong Usapan'),
+                        style: BloomTypography.headlineMd(
+                          color: cs.secondary,
+                        ),
                       ),
                       const SizedBox(height: BloomSpacing.sm),
                       SingleChildScrollView(
@@ -921,7 +859,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                             _activeFilter == 'All'
                                 ? appState.tr(
                                     'No threads yet — start the conversation!',
-                                    'Wala pang thread — ikaw ang mauna!',
+                                    'Wala pang post — ikaw ang mauna!',
                                   )
                                 : 'No $_activeFilter threads yet.',
                             textAlign: TextAlign.center,
@@ -931,7 +869,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                           Text(
                             appState.tr(
                               'Share your favorite LPT mnemonic, a tricky question, or a study tip above.',
-                              'Magbahagi ng LPT mnemonic, mahirap na tanong, o study tip sa itaas.',
+                              'Magbahagi ng paboritong LPT mnemonic, mahirap na tanong, o study tip sa itaas.',
                             ),
                             textAlign: TextAlign.center,
                             style: BloomTypography.bodyMd(
@@ -1025,7 +963,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                           ? Text(
                               appState.tr(
                                 'You\'re all caught up!',
-                                'Nabasa mo na lahat ng thread!',
+                                'Nabasa mo na ang lahat ng post!',
                               ),
                               style: BloomTypography.labelSm(
                                 color: cs.onSurfaceVariant,

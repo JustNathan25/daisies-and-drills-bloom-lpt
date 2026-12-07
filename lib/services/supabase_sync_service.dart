@@ -102,6 +102,35 @@ class SupabaseSyncService {
 
   bool get isSignedIn => currentUser != null;
 
+  /// Verifies directly with Supabase Auth server that the currently signed-in
+  /// account has not been deleted, permanently banned, or temporarily suspended.
+  /// Returns `true` when valid or when unreachable/offline so offline study is
+  /// never interrupted; returns `false` only on confirmed auth revocation.
+  Future<bool> verifyActiveAccount() async {
+    final client = _client;
+    if (client == null || currentUser == null) return true;
+    try {
+      final res = await client.auth.getUser();
+      return res.user != null;
+    } on AuthException catch (e) {
+      final msg = e.message.toLowerCase();
+      final code = e.statusCode ?? '';
+      if (code == '401' ||
+          code == '403' ||
+          msg.contains('banned') ||
+          msg.contains('not found') ||
+          msg.contains('invalid jwt') ||
+          msg.contains('session') ||
+          msg.contains('user from sub claim')) {
+        return false;
+      }
+      return true;
+    } catch (_) {
+      // Network/offline error — keep offline session intact
+      return true;
+    }
+  }
+
   String? get userId => currentUser?.id;
 
   String? get userEmail => currentUser?.email;

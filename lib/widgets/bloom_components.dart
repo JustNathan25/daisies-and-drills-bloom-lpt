@@ -629,11 +629,13 @@ class BloomBottomNavBar extends StatelessWidget {
     required this.currentIndex,
     required this.onTap,
     this.isFilipino = false,
+    this.bloomButtonTourKey,
   });
 
   final int currentIndex;
   final ValueChanged<int> onTap;
   final bool isFilipino;
+  final GlobalKey? bloomButtonTourKey;
 
   @override
   Widget build(BuildContext context) {
@@ -737,7 +739,7 @@ class BloomBottomNavBar extends StatelessWidget {
                     index: 0,
                     icon: Icons.home_outlined,
                     activeIcon: Icons.home_rounded,
-                    label: isFilipino ? 'Tahanan' : 'Home',
+                    label: isFilipino ? 'Home' : 'Home',
                   ),
                   buildNavItem(
                     index: 1,
@@ -756,6 +758,7 @@ class BloomBottomNavBar extends StatelessWidget {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             AnimatedContainer(
+                              key: bloomButtonTourKey,
                               duration: MediaQuery.disableAnimationsOf(context)
                                   ? Duration.zero
                                   : const Duration(milliseconds: 120),
@@ -811,7 +814,7 @@ class BloomBottomNavBar extends StatelessWidget {
                     index: 3,
                     icon: Icons.quiz_outlined,
                     activeIcon: Icons.quiz_rounded,
-                    label: isFilipino ? 'Sanay' : 'Practice',
+                    label: isFilipino ? 'Magsanay' : 'Practice',
                   ),
                   buildNavItem(
                     index: 4,
