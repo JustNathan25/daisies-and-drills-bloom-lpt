@@ -114,13 +114,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
 
     _updateSplash(0.70, 'Checking study reminders...');
     try {
-      if (_appState.studyRemindersEnabled) {
-        await HomeWidgetBridge.scheduleDailyReminder(
-          enabled: true,
-          hour: _appState.studyReminderHour,
-          minute: _appState.studyReminderMinute,
-        );
-      }
+      await _appState.refreshNotificationPermissionAndSync();
     } catch (e) {
       _logDebug('[BLOOM_WARN][INIT] Reminder schedule skipped: $e');
     }
@@ -154,6 +148,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       _appState.reconcileStreakForToday();
       _appState.syncPendingWidgetAnswer();
+      _appState.refreshNotificationPermissionAndSync();
       _appState.checkConnectivity();
     } else if (state == AppLifecycleState.inactive ||
         state == AppLifecycleState.paused) {
@@ -295,77 +290,211 @@ class _BloomMainShellState extends State<BloomMainShell> {
     });
   }
 
-  /// After install / first entry into the dashboard, asks the user's approval
-  /// before invoking Android's system POST_NOTIFICATIONS permission dialog.
+  /// Stage 8: After completing or skipping the 4-step feature spotlight tutorial,
+  /// offers a gentle, non-pressuring Daily Study Reminder opt-in once.
+  /// Never blocks dashboard access, never auto-enables other categories, and
+  /// never prompts again once answered or dismissed.
   Future<void> _maybeRequestNotificationApproval() async {
     if (!mounted || widget.appState.notificationPromptShown) return;
-    final hasPerm = await HomeWidgetBridge.checkNotificationPermission();
-    // `null` means non-Android or test environment; `true` means already granted.
-    if (hasPerm != false || !mounted) return;
+    if (widget.appState.studyRemindersEnabled) {
+      await widget.appState.markNotificationPromptShown();
+      return;
+    }
+
+    final status = await widget.appState.refreshNotificationPermissionAndSync();
+    // Skip on non-Android / unsupported platforms.
+    if (status == NotificationPermissionStatus.unsupported || !mounted) return;
 
     await widget.appState.markNotificationPromptShown();
     if (!mounted) return;
 
     final cs = Theme.of(context).colorScheme;
-    final approve = await showDialog<bool>(
+    final reducedMotion = widget.appState.reducedMotion;
+    final approve = await showGeneralDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: cs.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(BloomRadius.xl),
-        ),
-        title: Row(
-          children: [
-            Container(
-              width: 36,
-              height: 36,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: cs.primaryContainer,
-              ),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.notifications_active_outlined,
-                size: 20,
-                color: cs.secondary,
-              ),
-            ),
-            const SizedBox(width: BloomSpacing.md),
-            Expanded(
-              child: Text(
-                'Allow Study Reminders?',
-                style: BloomTypography.titleLg(color: cs.secondary),
-              ),
-            ),
-          ],
-        ),
-        content: Text(
-          'Allow Daisies&Drills to send gentle pop-up reminders for your daily LPT mini drills and streak alerts. You can turn them off anytime in Profile.',
-          style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Not Now'),
+      barrierDismissible: true,
+      barrierLabel: 'Study reminder prompt',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      transitionBuilder: (ctx, anim, _, child) {
+        if (reducedMotion) return child;
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
           ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: BloomColors.primary,
-              foregroundColor: BloomColors.onPrimary,
-              elevation: 0,
+        );
+      },
+      pageBuilder: (dialogContext, _, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BloomSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Material(
+              color: cs.surface,
+              elevation: 8,
+              borderRadius: BorderRadius.circular(BloomRadius.xl),
+              child: Padding(
+                padding: const EdgeInsets.all(BloomSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cs.primaryContainer,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            Icons.notifications_none_rounded,
+                            size: 22,
+                            color: cs.secondary,
+                          ),
+                        ),
+                        const SizedBox(width: BloomSpacing.md),
+                        Expanded(
+                          child: Text(
+                            'A LITTLE REMINDER GOES A LONG WAY',
+                            style: BloomTypography.labelSm(
+                              color: cs.secondary,
+                            ).copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    Text(
+                      "Would you like a gentle reminder when it's time for your daily review?",
+                      style: BloomTypography.headlineMd(color: cs.secondary),
+                    ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      'Stay consistent with your LET preparation through gentle study reminders that help you maintain your learning routine.',
+                      style: BloomTypography.bodyMd(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      'You can change your reminder preferences or turn them off anytime in Settings.',
+                      style: BloomTypography.bodyMd(
+                        color: cs.onSurfaceVariant,
+                      ).copyWith(fontSize: 13),
+                    ),
+                    const SizedBox(height: BloomSpacing.xl),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () => Navigator.pop(dialogContext, true),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: BloomColors.primary,
+                          foregroundColor: BloomColors.onPrimary,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BloomRadius.md),
+                          ),
+                        ),
+                        child: Text(
+                          'Enable Reminder',
+                          style: BloomTypography.labelLg(
+                            color: BloomColors.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.xs),
+                    SizedBox(
+                      width: double.infinity,
+                      child: TextButton(
+                        onPressed: () => Navigator.pop(dialogContext, false),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 12),
+                        ),
+                        child: Text(
+                          'Not Now',
+                          style: BloomTypography.labelLg(
+                            color: cs.onSurfaceVariant,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
-            child: const Text('Allow Notifications'),
           ),
-        ],
+        ),
       ),
     );
 
-    if (approve == true) {
-      final granted = await HomeWidgetBridge.requestNotificationPermission();
-      if (granted) {
-        await widget.appState.setStudyRemindersEnabled(true);
-      }
+    if (approve != true || !mounted) return;
+
+    final updated =
+        await widget.appState.requestNotificationPermissionExplicitly();
+    if (!mounted) return;
+
+    if (updated.isGranted) {
+      // Enable ONLY the Daily Study Reminder at the default 7:00 PM time.
+      await widget.appState.setStudyRemindersEnabled(true);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Daily study reminder enabled for your preferred time (7:00 PM). You can adjust it anytime in Settings.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+    } else if (updated.requiresSystemSettings) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: const Text(
+              'Notifications are turned off in Android Settings. You can enable reminders anytime in Settings.',
+            ),
+            behavior: SnackBarBehavior.floating,
+            action: SnackBarAction(
+              label: 'Open Settings',
+              onPressed: () {
+                HomeWidgetBridge.openNotificationSettings();
+              },
+            ),
+          ),
+        );
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'No problem — you can enable daily study reminders anytime in Settings.',
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
     }
   }
 

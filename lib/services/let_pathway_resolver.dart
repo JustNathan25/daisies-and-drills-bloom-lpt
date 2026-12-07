@@ -122,6 +122,7 @@ enum LetCurriculum {
 /// Resolved PRC LET / LEPT examination pathway produced by [LetPathwayResolver].
 class LetExamPathwayAssignment {
   const LetExamPathwayAssignment({
+    required this.pathwayId,
     required this.degree,
     required this.curriculum,
     required this.displaySpecialization,
@@ -129,6 +130,7 @@ class LetExamPathwayAssignment {
     required this.educationCourse,
     required this.majorForProfile,
     required this.contentMajorTag,
+    this.diagnosticSpecializationTag,
     required this.pathwayTitle,
     required this.components,
     required this.needsClarification,
@@ -136,6 +138,11 @@ class LetExamPathwayAssignment {
     this.needsContentBankReview = false,
     this.contentReviewNote,
   });
+
+  /// Canonical unique identifier for this PRC LET examination pathway
+  /// (e.g., `bsed_current_mathematics`, `bsed_old_mapeh`, `btled_current_home_economics`,
+  /// `btvted`, `beced`, `bsned`, `beed_current_generalist`, `other_clarification`).
+  final String pathwayId;
 
   final LetDegree degree;
   final LetCurriculum? curriculum;
@@ -156,6 +163,12 @@ class LetExamPathwayAssignment {
   /// `null` when no specialization bank should be loaded (e.g., BEEd Generalist,
   /// undecided / Not Sure, or pathways awaiting dedicated PRC specialization banks).
   final String? contentMajorTag;
+
+  /// Strict specialization tag eligible for Stage 4 Initial Diagnostic selection.
+  /// Remains `null` whenever a pathway's specialization items are not yet cleanly
+  /// separated from other degrees (e.g., BTLEd vs BTVTEd, BPEd/BCAEd vs MAPEH,
+  /// BECEd/BSNEd/BEEd Old ECE-SNE), preventing cross-pathway contamination.
+  final String? diagnosticSpecializationTag;
 
   /// Clear examination pathway title displayed on the Summary screen.
   final String pathwayTitle;
@@ -260,6 +273,12 @@ abstract final class LetPathwayResolver {
   ) =>
       specializationsFor(degree, curriculum).isNotEmpty;
 
+  static String _slug(String value) => value
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+      .replaceAll(RegExp(r'^_+|_+$'), '');
+
   /// Resolves the complete PRC LET / LEPT examination pathway and content mapping.
   static LetExamPathwayAssignment resolve({
     required LetDegree degree,
@@ -269,6 +288,7 @@ abstract final class LetPathwayResolver {
     // 1. Other / Not Sure -> Never guess; flag for clarification & assign universal core.
     if (degree == LetDegree.otherNotSure) {
       return const LetExamPathwayAssignment(
+        pathwayId: 'other_clarification',
         degree: LetDegree.otherNotSure,
         curriculum: null,
         displaySpecialization: null,
@@ -276,6 +296,7 @@ abstract final class LetPathwayResolver {
         educationCourse: 'OTHER',
         majorForProfile: 'Pending Clarification',
         contentMajorTag: null,
+        diagnosticSpecializationTag: null,
         pathwayTitle: 'Core LET Foundation (Clarification Needed)',
         components: [
           'General Education (Core)',
@@ -290,6 +311,7 @@ abstract final class LetPathwayResolver {
     // 2. Any curriculum-sensitive degree where user selected "Not Sure" -> Flag, do not guess.
     if (degree.requiresCurriculumStep && curriculum == LetCurriculum.notSure) {
       return LetExamPathwayAssignment(
+        pathwayId: '${_slug(degree.storageCode)}_curriculum_clarification',
         degree: degree,
         curriculum: LetCurriculum.notSure,
         displaySpecialization: null,
@@ -297,6 +319,7 @@ abstract final class LetPathwayResolver {
         educationCourse: degree.storageCode,
         majorForProfile: 'Pending Clarification',
         contentMajorTag: null,
+        diagnosticSpecializationTag: null,
         pathwayTitle: '${degree.acronym} — Clarification Needed',
         components: const [
           'General Education (Core)',
@@ -315,13 +338,15 @@ abstract final class LetPathwayResolver {
             (specialization == 'Early Childhood Education' ||
                 specialization == 'Special Needs Education')) {
           return LetExamPathwayAssignment(
+            pathwayId: 'beed_old_${_slug(specialization!)}',
             degree: LetDegree.beed,
             curriculum: LetCurriculum.old,
             displaySpecialization: specialization,
             level: LptLevel.elementary,
             educationCourse: 'BEED',
-            majorForProfile: specialization!,
+            majorForProfile: specialization,
             contentMajorTag: null,
+            diagnosticSpecializationTag: null,
             pathwayTitle: 'LET Elementary — $specialization (Old Curriculum)',
             components: [
               'General Education',
@@ -334,7 +359,9 @@ abstract final class LetPathwayResolver {
                 'GenEd and ProfEd reviewers & drills are ready now. Dedicated $specialization specialization items are flagged for PRC content review.',
           );
         }
+        final currSlug = (curriculum ?? LetCurriculum.current).storageCode;
         return LetExamPathwayAssignment(
+          pathwayId: 'beed_${currSlug}_generalist',
           degree: LetDegree.beed,
           curriculum: curriculum ?? LetCurriculum.current,
           displaySpecialization: specialization == 'No Specialization / Other'
@@ -344,6 +371,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BEED',
           majorForProfile: 'Generalist',
           contentMajorTag: null,
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'LET Elementary (Generalist)',
           components: const [
             'General Education (40%)',
@@ -354,6 +382,7 @@ abstract final class LetPathwayResolver {
 
       case LetDegree.beced:
         return const LetExamPathwayAssignment(
+          pathwayId: 'beced_early_childhood',
           degree: LetDegree.beced,
           curriculum: null,
           displaySpecialization: 'Early Childhood Education',
@@ -361,6 +390,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BECED',
           majorForProfile: 'Early Childhood Education',
           contentMajorTag: null,
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'LET BECEd — Early Childhood Education',
           components: [
             'General Education',
@@ -375,6 +405,7 @@ abstract final class LetPathwayResolver {
 
       case LetDegree.bsned:
         return const LetExamPathwayAssignment(
+          pathwayId: 'bsned_special_needs',
           degree: LetDegree.bsned,
           curriculum: null,
           displaySpecialization: 'Special Needs Education',
@@ -382,6 +413,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BSNED',
           majorForProfile: 'Special Needs Education',
           contentMajorTag: null,
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'LET BSNEd — Special Needs Education',
           components: [
             'General Education',
@@ -399,6 +431,7 @@ abstract final class LetPathwayResolver {
         final validOptions = specializationsFor(LetDegree.bsed, curriculum);
         if (chosen.isEmpty || !validOptions.contains(chosen)) {
           return LetExamPathwayAssignment(
+            pathwayId: 'bsed_specialization_clarification',
             degree: LetDegree.bsed,
             curriculum: curriculum,
             displaySpecialization: null,
@@ -406,6 +439,7 @@ abstract final class LetPathwayResolver {
             educationCourse: 'BSED',
             majorForProfile: 'Pending Clarification',
             contentMajorTag: null,
+            diagnosticSpecializationTag: null,
             pathwayTitle: 'BSEd — Specialization Not Selected',
             components: const [
               'General Education (Core)',
@@ -417,7 +451,9 @@ abstract final class LetPathwayResolver {
           );
         }
         final isOldMapeh = curriculum == LetCurriculum.old && chosen == 'MAPEH';
+        final currSlug = (curriculum ?? LetCurriculum.current).storageCode;
         return LetExamPathwayAssignment(
+          pathwayId: 'bsed_${currSlug}_${_slug(chosen)}',
           degree: LetDegree.bsed,
           curriculum: curriculum,
           displaySpecialization: chosen,
@@ -425,6 +461,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BSED',
           majorForProfile: chosen,
           contentMajorTag: chosen,
+          diagnosticSpecializationTag: chosen,
           pathwayTitle: isOldMapeh
               ? 'LET Secondary — MAPEH (Old Curriculum)'
               : 'LET Secondary — $chosen',
@@ -438,6 +475,7 @@ abstract final class LetPathwayResolver {
 
       case LetDegree.bped:
         return const LetExamPathwayAssignment(
+          pathwayId: 'bped_physical_education',
           degree: LetDegree.bped,
           curriculum: null,
           displaySpecialization: 'Physical Education',
@@ -445,6 +483,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BPED',
           majorForProfile: 'Physical Education',
           contentMajorTag: 'MAPEH',
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'LET Secondary — Physical Education',
           components: [
             'General Education (20%)',
@@ -454,11 +493,12 @@ abstract final class LetPathwayResolver {
           needsClarification: false,
           needsContentBankReview: true,
           contentReviewNote:
-              'Uses aligned PE & Health items from the MAPEH bank while a dedicated BPEd-only specialization bank is flagged for review.',
+              'Diagnostic uses verified GenEd & ProfEd core while a dedicated BPEd-only specialization bank (separate from Music/Arts) is flagged for review.',
         );
 
       case LetDegree.bcaed:
         return const LetExamPathwayAssignment(
+          pathwayId: 'bcaed_culture_and_arts',
           degree: LetDegree.bcaed,
           curriculum: null,
           displaySpecialization: 'Culture and Arts Education',
@@ -466,6 +506,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BCAED',
           majorForProfile: 'Culture and Arts Education',
           contentMajorTag: 'MAPEH',
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'LET Secondary — Culture and Arts Education',
           components: [
             'General Education (20%)',
@@ -475,13 +516,14 @@ abstract final class LetPathwayResolver {
           needsClarification: false,
           needsContentBankReview: true,
           contentReviewNote:
-              'Uses aligned Music & Arts items from the MAPEH bank while a dedicated BCAEd-only specialization bank is flagged for review.',
+              'Diagnostic uses verified GenEd & ProfEd core while a dedicated BCAEd-only specialization bank (separate from PE/Health) is flagged for review.',
         );
 
       case LetDegree.btled:
         final chosen = specialization?.trim() ?? '';
         if (chosen.isEmpty || !btledSpecializations.contains(chosen)) {
           return LetExamPathwayAssignment(
+            pathwayId: 'btled_specialization_clarification',
             degree: LetDegree.btled,
             curriculum: curriculum,
             displaySpecialization: null,
@@ -489,6 +531,7 @@ abstract final class LetPathwayResolver {
             educationCourse: 'BTLED',
             majorForProfile: 'Pending Clarification',
             contentMajorTag: null,
+            diagnosticSpecializationTag: null,
             pathwayTitle: 'BTLEd — Specialization Not Selected',
             components: const [
               'General Education (Core)',
@@ -500,7 +543,9 @@ abstract final class LetPathwayResolver {
           );
         }
         final isOld = curriculum == LetCurriculum.old;
+        final currSlug = isOld ? 'old' : 'current';
         return LetExamPathwayAssignment(
+          pathwayId: 'btled_${currSlug}_${_slug(chosen)}',
           degree: LetDegree.btled,
           curriculum: curriculum,
           displaySpecialization: chosen,
@@ -508,6 +553,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BTLED',
           majorForProfile: chosen,
           contentMajorTag: 'TLE / TVTEd',
+          diagnosticSpecializationTag: null,
           pathwayTitle: isOld
               ? 'LET Secondary — TLE (Old Curriculum)'
               : 'LET Secondary — BTLEd ($chosen)',
@@ -521,11 +567,12 @@ abstract final class LetPathwayResolver {
           needsClarification: false,
           needsContentBankReview: true,
           contentReviewNote:
-              'Assigned to the TLE / TVTEd specialization bank. Strand-specific $chosen sub-banks are flagged for future expansion.',
+              'Diagnostic uses GenEd & ProfEd core so BTLEd ($chosen) is not mixed with BTVTEd items. Strand-specific BTLEd banks are flagged for educational validation.',
         );
 
       case LetDegree.btvted:
         return const LetExamPathwayAssignment(
+          pathwayId: 'btvted_tvted',
           degree: LetDegree.btvted,
           curriculum: null,
           displaySpecialization: 'TVTEd',
@@ -533,6 +580,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'BTVTED',
           majorForProfile: 'TVTEd',
           contentMajorTag: 'TLE / TVTEd',
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'LET Secondary — TVTEd Pathway',
           components: [
             'General Education (20%)',
@@ -540,11 +588,14 @@ abstract final class LetPathwayResolver {
             'Specialization: TVTEd (40%)',
           ],
           needsClarification: false,
+          needsContentBankReview: true,
+          contentReviewNote:
+              'Diagnostic uses GenEd & ProfEd core so BTVTEd is not conflated with BTLEd items until dedicated TVTEd items are separated and validated.',
         );
 
       case LetDegree.otherNotSure:
-        // Handled above
         return const LetExamPathwayAssignment(
+          pathwayId: 'other_clarification',
           degree: LetDegree.otherNotSure,
           curriculum: null,
           displaySpecialization: null,
@@ -552,6 +603,7 @@ abstract final class LetPathwayResolver {
           educationCourse: 'OTHER',
           majorForProfile: 'Pending Clarification',
           contentMajorTag: null,
+          diagnosticSpecializationTag: null,
           pathwayTitle: 'Core LET Foundation (Clarification Needed)',
           components: [
             'General Education (Core)',

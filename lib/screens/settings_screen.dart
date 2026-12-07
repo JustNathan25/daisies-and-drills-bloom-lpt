@@ -30,7 +30,8 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
-class _SettingsScreenState extends State<SettingsScreen> {
+class _SettingsScreenState extends State<SettingsScreen>
+    with WidgetsBindingObserver {
   static const String _appVersion = '1.0.0';
   static const String _releasesApiUrl =
       'https://api.github.com/repos/JustNathan25/daisies-and-drills-bloom-lpt/releases/latest';
@@ -42,7 +43,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   BloomAppState get appState => widget.appState;
 
-  void _showSnack(String message) {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    appState.refreshNotificationPermissionAndSync();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      appState.refreshNotificationPermissionAndSync();
+    }
+  }
+
+  void _showSnack(String message, {SnackBarAction? action}) {
     if (!mounted) return;
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
@@ -50,6 +71,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         SnackBar(
           content: Text(message),
           behavior: SnackBarBehavior.floating,
+          action: action,
         ),
       );
   }
@@ -285,30 +307,115 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
-  Future<void> _toggleReminder(bool enabled) async {
-    if (enabled) {
-      final granted = await HomeWidgetBridge.requestNotificationPermission();
-      if (!granted) {
+  Future<void> _requestOrOpenNotificationPermission() async {
+    final status = await appState.refreshNotificationPermissionAndSync();
+    if (!mounted) return;
+
+    if (status.requiresSystemSettings) {
+      await HomeWidgetBridge.openNotificationSettings();
+      return;
+    }
+
+    if (status.canRequestRuntime) {
+      final updated = await appState.requestNotificationPermissionExplicitly();
+      if (!mounted) return;
+      if (updated.isGranted) {
+        // Resume previously enabled daily reminder if the user had it ON;
+        // never auto-enable if the user had it OFF.
+        await appState.refreshNotificationPermissionAndSync();
+        _showSnack(
+          appState.studyRemindersEnabled
+              ? appState.tr(
+                  'Notifications allowed. Your daily study reminder has resumed.',
+                  'Pinayagan ang mga notification. Bumalik na ang iyong pang-araw-araw na paalala.',
+                )
+              : appState.tr(
+                  'Notifications allowed. Turn on Daily Study Reminder below when ready.',
+                  'Pinayagan ang mga notification. I-on ang Daily Study Reminder sa ibaba kung nais mo.',
+                ),
+        );
+      } else if (updated.requiresSystemSettings) {
         _showSnack(
           appState.tr(
-            'Allow notifications in Android Settings to enable daily reminders.',
-            'Payagan ang mga notification sa Android Settings para gumana ang pang-araw-araw na paalala.',
+            'Notifications are off in Android Settings.',
+            'Naka-off ang mga notification sa Android Settings.',
           ),
+          action: SnackBarAction(
+            label: 'Open Android Settings',
+            onPressed: () => HomeWidgetBridge.openNotificationSettings(),
+          ),
+        );
+      } else {
+        _showSnack(
+          appState.tr(
+            'Notification permission was not granted.',
+            'Hindi pinayagan ang notification permission.',
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _toggleReminder(bool enabled) async {
+    if (!enabled) {
+      await appState.setStudyRemindersEnabled(false);
+      _showSnack(
+        appState.tr(
+          'Daily reminder turned off.',
+          'Naka-off na ang pang-araw-araw na paalala.',
+        ),
+      );
+      return;
+    }
+
+    final current = await appState.refreshNotificationPermissionAndSync();
+    if (!mounted) return;
+
+    if (current.requiresSystemSettings) {
+      _showSnack(
+        appState.tr(
+          'Notifications are off in Android Settings. Enable them there to receive daily reminders.',
+          'Naka-off ang mga notification sa Android Settings. I-enable ito roon para makatanggap ng paalala.',
+        ),
+        action: SnackBarAction(
+          label: 'Open Settings',
+          onPressed: () => HomeWidgetBridge.openNotificationSettings(),
+        ),
+      );
+      return;
+    }
+
+    if (current.canRequestRuntime) {
+      final updated = await appState.requestNotificationPermissionExplicitly();
+      if (!mounted) return;
+      if (!updated.isGranted) {
+        _showSnack(
+          updated.requiresSystemSettings
+              ? appState.tr(
+                  'Allow notifications in Android Settings to enable daily reminders.',
+                  'Payagan ang mga notification sa Android Settings para gumana ang pang-araw-araw na paalala.',
+                )
+              : appState.tr(
+                  'Notification permission is needed before scheduling a daily reminder.',
+                  'Kailangan ng pahintulot sa notification bago magtakda ng pang-araw-araw na paalala.',
+                ),
+          action: updated.requiresSystemSettings
+              ? SnackBarAction(
+                  label: 'Open Settings',
+                  onPressed: () => HomeWidgetBridge.openNotificationSettings(),
+                )
+              : null,
         );
         return;
       }
     }
-    await appState.setStudyRemindersEnabled(enabled);
+
+    await appState.setStudyRemindersEnabled(true);
     _showSnack(
-      enabled
-          ? appState.tr(
-              'Daily reminder set for ${_formatReminderTime(appState.studyReminderHour, appState.studyReminderMinute)}.',
-              'Nakatakda ang paalala tuwing ${_formatReminderTime(appState.studyReminderHour, appState.studyReminderMinute)}.',
-            )
-          : appState.tr(
-              'Daily reminder turned off.',
-              'Naka-off na ang pang-araw-araw na paalala.',
-            ),
+      appState.tr(
+        'Daily reminder set for your preferred time (${_formatReminderTime(appState.studyReminderHour, appState.studyReminderMinute)}).',
+        'Nakatakda ang paalala sa napiling oras (${_formatReminderTime(appState.studyReminderHour, appState.studyReminderMinute)}).',
+      ),
     );
   }
 
@@ -321,27 +428,32 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (picked != null) {
-      final granted = await HomeWidgetBridge.requestNotificationPermission();
-      if (!granted) {
-        _showSnack(
-          appState.tr(
-            'Notification permission is required for reminders.',
-            'Kailangan ng pahintulot para sa notification upang gumana ang mga paalala.',
-          ),
-        );
-        return;
-      }
       await appState.setStudyReminderTime(picked.hour, picked.minute);
+      if (!mounted) return;
       _showSnack(
-        appState.tr(
-          'Reminder updated to ${_formatReminderTime(picked.hour, picked.minute)}.',
-          'Inilipat ang paalala sa ${_formatReminderTime(picked.hour, picked.minute)}.',
-        ),
+        appState.isDailyReminderPausedBySystem
+            ? appState.tr(
+                'Preferred time saved (${_formatReminderTime(picked.hour, picked.minute)}). Turn on notifications in Android Settings to resume.',
+                'Na-save ang napiling oras (${_formatReminderTime(picked.hour, picked.minute)}). I-on ang notifications sa Android Settings para magpatuloy.',
+              )
+            : appState.tr(
+                'Preferred reminder time updated to ${_formatReminderTime(picked.hour, picked.minute)}.',
+                'Inilipat ang napiling oras ng paalala sa ${_formatReminderTime(picked.hour, picked.minute)}.',
+              ),
       );
     }
   }
 
   Future<void> _sendTestNotification() async {
+    if (!appState.notificationPermissionStatus.isGranted) {
+      _showSnack(
+        appState.tr(
+          'Allow notifications first to send a test pop-up.',
+          'Payagan muna ang mga notification bago magpadala ng test pop-up.',
+        ),
+      );
+      return;
+    }
     final ok = await HomeWidgetBridge.sendTestNotification();
     _showSnack(
       ok
@@ -350,8 +462,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
               'Naipadala na ang test notification!',
             )
           : appState.tr(
-              'Notifications are only available on Android devices.',
-              'Sa mga Android device lamang gumagana ang mga notification.',
+              'Could not send test notification right now.',
+              'Hindi naipadala ang test notification sa ngayon.',
             ),
     );
   }
@@ -584,6 +696,223 @@ class _SettingsScreenState extends State<SettingsScreen> {
         Navigator.of(context).popUntil((route) => route.isFirst);
       }
     }
+  }
+
+  Widget _buildNotificationsSection(ColorScheme cs) {
+    final status = appState.notificationPermissionStatus;
+    final pausedBySystem = appState.isDailyReminderPausedBySystem;
+    final formattedTime = _formatReminderTime(
+      appState.studyReminderHour,
+      appState.studyReminderMinute,
+    );
+
+    final String permissionSubtitle;
+    final String permissionBadge;
+    final Color badgeBg;
+    final Color badgeFg;
+
+    if (pausedBySystem) {
+      permissionSubtitle = 'Paused — Notifications Off in Android Settings';
+      permissionBadge = 'Paused';
+      badgeBg = cs.errorContainer;
+      badgeFg = cs.onErrorContainer;
+    } else if (status.isGranted) {
+      permissionSubtitle = appState.tr(
+        'Allowed — Android can deliver reminders you turn on below',
+        'Pinayagan — maaaring magpadala ng paalala ang Android',
+      );
+      permissionBadge = appState.tr('Allowed', 'Pinayagan');
+      badgeBg = BloomColors.successContainer;
+      badgeFg = BloomColors.onSuccessContainer;
+    } else if (status.requiresSystemSettings) {
+      permissionSubtitle = appState.tr(
+        'Blocked in Android Settings — open device settings to enable',
+        'Naka-block sa Android Settings — buksan ang settings ng device para i-enable',
+      );
+      permissionBadge = appState.tr('Blocked', 'Naka-off');
+      badgeBg = cs.errorContainer;
+      badgeFg = cs.onErrorContainer;
+    } else if (status == NotificationPermissionStatus.unsupported) {
+      permissionSubtitle = appState.tr(
+        'Android device notification permission',
+        'Pahintulot sa notification sa Android device',
+      );
+      permissionBadge = 'Android';
+      badgeBg = cs.surfaceContainerHigh;
+      badgeFg = cs.onSurfaceVariant;
+    } else {
+      permissionSubtitle = appState.tr(
+        'Not yet enabled — allow notifications to receive study reminders',
+        'Hindi pa naka-on — payagan ang mga notification para makatanggap ng paalala',
+      );
+      permissionBadge = appState.tr('Not Allowed', 'Naka-off');
+      badgeBg = cs.primaryContainer;
+      badgeFg = cs.onPrimaryContainer;
+    }
+
+    final String reminderSubtitle;
+    if (pausedBySystem) {
+      reminderSubtitle =
+          'Paused — Notifications Off in Android Settings ($formattedTime saved)';
+    } else if (appState.studyRemindersEnabled) {
+      reminderSubtitle = appState.tr(
+        'Preferred time: $formattedTime (actual delivery may vary with Android battery optimization)',
+        'Napiling oras: $formattedTime (maaaring magbago ang aktwal na oras dahil sa battery optimization ng Android)',
+      );
+    } else {
+      reminderSubtitle = appState.tr(
+        'Off — turn on for a gentle daily review reminder',
+        'Naka-off — i-on para sa pang-araw-araw na paalala',
+      );
+    }
+
+    return BloomCard(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(BloomSpacing.md),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    const _SettingsIconBox(
+                      icon: Icons.verified_user_outlined,
+                    ),
+                    const SizedBox(width: BloomSpacing.md),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  appState.tr(
+                                    'Android Notification Permission',
+                                    'Pahintulot sa Notification',
+                                  ),
+                                  style: BloomTypography.titleMd(
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: BloomSpacing.xs),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 9,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: badgeBg,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.full),
+                                ),
+                                child: Text(
+                                  permissionBadge,
+                                  style: BloomTypography.labelSm(color: badgeFg)
+                                      .copyWith(fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            permissionSubtitle,
+                            style: BloomTypography.bodyMd(
+                              color: pausedBySystem
+                                  ? cs.error
+                                  : cs.onSurfaceVariant,
+                            ).copyWith(
+                              fontSize: 12.5,
+                              fontWeight: pausedBySystem
+                                  ? FontWeight.w600
+                                  : FontWeight.w400,
+                            ),
+                          ),
+                          if (status.canRequestRuntime ||
+                              status.requiresSystemSettings ||
+                              pausedBySystem) ...[
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 6,
+                              children: [
+                                if (status.canRequestRuntime)
+                                  _TinyActionPill(
+                                    icon: Icons.notifications_active_outlined,
+                                    label: appState.tr('Allow', 'Payagan'),
+                                    onTap: _requestOrOpenNotificationPermission,
+                                  ),
+                                if (status.requiresSystemSettings ||
+                                    pausedBySystem)
+                                  _TinyActionPill(
+                                    icon: Icons.settings_outlined,
+                                    label: 'Open Android Settings',
+                                    onTap: () {
+                                      HomeWidgetBridge
+                                          .openNotificationSettings();
+                                    },
+                                  ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          _SettingsSwitchRow(
+            icon: Icons.notifications_active_outlined,
+            title: appState.tr(
+              'Daily Study Reminder',
+              'Pang-araw-araw na Paalala',
+            ),
+            subtitle: reminderSubtitle,
+            value: appState.studyRemindersEnabled,
+            onChanged: _toggleReminder,
+            extraChild: status.isGranted
+                ? Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        _TinyActionPill(
+                          icon: Icons.notifications_outlined,
+                          label: appState.tr(
+                            'Send Test Pop-up',
+                            'Subukan',
+                          ),
+                          onTap: _sendTestNotification,
+                        ),
+                      ],
+                    ),
+                  )
+                : null,
+          ),
+          const Divider(height: 1),
+          _SettingsNavRow(
+            icon: Icons.schedule_rounded,
+            title: appState.tr(
+              'Preferred Reminder Time',
+              'Napiling Oras ng Paalala',
+            ),
+            subtitle: appState.tr(
+              '$formattedTime • Delivery may be affected by Android background & battery settings',
+              '$formattedTime • Maaaring maapektuhan ng background at battery settings ng Android',
+            ),
+            onTap: _pickReminderTime,
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -827,7 +1156,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
                           const SizedBox(height: BloomSpacing.lg),
 
-                          // 2. Quiz & Home Widget
+                          // 2. Notifications & Study Reminders
+                          _SettingsSectionTitle(
+                            title: appState.tr(
+                              'Notifications & Study Reminders',
+                              'Mga Notification at Paalala',
+                            ),
+                          ),
+                          _buildNotificationsSection(cs),
+
+                          const SizedBox(height: BloomSpacing.lg),
+
+                          // 3. Quiz & Home Widget
                           _SettingsSectionTitle(
                             title: appState.tr(
                               'Quiz & Home Widget',
@@ -850,52 +1190,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                                   ),
                                   value: appState.defaultInstantFeedback,
                                   onChanged: appState.setDefaultInstantFeedback,
-                                ),
-                                const Divider(height: 1),
-                                _SettingsSwitchRow(
-                                  icon: Icons.notifications_active_outlined,
-                                  title: appState.tr(
-                                    'Daily Study Reminder',
-                                    'Pang-araw-araw na Paalala',
-                                  ),
-                                  subtitle: appState.studyRemindersEnabled
-                                      ? 'Alert at ${_formatReminderTime(appState.studyReminderHour, appState.studyReminderMinute)}'
-                                      : appState.tr(
-                                          'Off — tap switch to enable',
-                                          'Naka-off — i-on para sa paalala',
-                                        ),
-                                  value: appState.studyRemindersEnabled,
-                                  onChanged: _toggleReminder,
-                                  extraChild: appState.studyRemindersEnabled
-                                      ? Padding(
-                                          padding: const EdgeInsets.only(
-                                            top: 6,
-                                          ),
-                                          child: Wrap(
-                                            spacing: 8,
-                                            runSpacing: 6,
-                                            children: [
-                                              _TinyActionPill(
-                                                icon: Icons.schedule_rounded,
-                                                label: appState.tr(
-                                                  'Change Time',
-                                                  'Palitan ang Oras',
-                                                ),
-                                                onTap: _pickReminderTime,
-                                              ),
-                                              _TinyActionPill(
-                                                icon: Icons
-                                                    .notifications_outlined,
-                                                label: appState.tr(
-                                                  'Send Test Pop-up',
-                                                  'Subukan',
-                                                ),
-                                                onTap: _sendTestNotification,
-                                              ),
-                                            ],
-                                          ),
-                                        )
-                                      : null,
                                 ),
                                 const Divider(height: 1),
                                 _SettingsNavRow(

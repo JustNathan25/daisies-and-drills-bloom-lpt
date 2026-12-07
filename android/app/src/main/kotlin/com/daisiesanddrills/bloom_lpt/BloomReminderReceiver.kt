@@ -1,5 +1,6 @@
 package com.daisiesanddrills.bloom_lpt
 
+import android.Manifest
 import android.app.AlarmManager
 import android.app.Notification
 import android.app.NotificationChannel
@@ -8,6 +9,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.os.Build
 import java.util.Calendar
 
@@ -23,8 +25,41 @@ class BloomReminderReceiver : BroadcastReceiver() {
         private const val KEY_ENABLED = "reminder_enabled"
         private const val KEY_HOUR = "reminder_hour"
         private const val KEY_MINUTE = "reminder_minute"
+        private const val KEY_PERMISSION_REQUESTED = "notif_permission_requested"
         private const val ACTION_FIRE_REMINDER =
             "com.daisiesanddrills.bloom_lpt.ACTION_FIRE_DAILY_REMINDER"
+
+        /**
+         * Verifies both OS-level app notification enablement (API 24+) and the
+         * Android 13+ POST_NOTIFICATIONS runtime permission.
+         */
+        fun hasNotificationPermission(context: Context): Boolean {
+            val manager =
+                context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            val appEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                manager?.areNotificationsEnabled() ?: false
+            } else {
+                true
+            }
+            if (!appEnabled) return false
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                return context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                    PackageManager.PERMISSION_GRANTED
+            }
+            return true
+        }
+
+        fun hasRequestedNotificationPermission(context: Context): Boolean {
+            return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .getBoolean(KEY_PERMISSION_REQUESTED, false)
+        }
+
+        fun markNotificationPermissionRequested(context: Context) {
+            context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_PERMISSION_REQUESTED, true)
+                .apply()
+        }
 
         private fun buildReminderPendingIntent(context: Context): PendingIntent {
             val intent = Intent(context, BloomReminderReceiver::class.java).apply {
@@ -38,7 +73,12 @@ class BloomReminderReceiver : BroadcastReceiver() {
             )
         }
 
-        fun scheduleDaily(context: Context, hour: Int, minute: Int) {
+        /**
+         * Persists the user's daily reminder preference and schedules the Doze-safe
+         * alarm ONLY when Android notification permission is currently granted.
+         * Returns true if the alarm was scheduled, false if paused due to missing permission.
+         */
+        fun scheduleDaily(context: Context, hour: Int, minute: Int): Boolean {
             val safeHour = hour.coerceIn(0, 23)
             val safeMinute = minute.coerceIn(0, 59)
 
@@ -49,6 +89,11 @@ class BloomReminderReceiver : BroadcastReceiver() {
                 .putInt(KEY_HOUR, safeHour)
                 .putInt(KEY_MINUTE, safeMinute)
                 .apply()
+
+            if (!hasNotificationPermission(context)) {
+                cancelPendingAlarmOnly(context)
+                return false
+            }
 
             val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             val pending = buildReminderPendingIntent(context)
@@ -80,6 +125,16 @@ class BloomReminderReceiver : BroadcastReceiver() {
                     pending
                 )
             }
+            return true
+        }
+
+        /**
+         * Cancels any pending AlarmManager trigger without erasing the user's
+         * saved preference (used when Android notification permission is revoked).
+         */
+        fun cancelPendingAlarmOnly(context: Context) {
+            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+            alarmManager.cancel(buildReminderPendingIntent(context))
         }
 
         fun cancel(context: Context) {
@@ -88,13 +143,19 @@ class BloomReminderReceiver : BroadcastReceiver() {
                 .putBoolean(KEY_ENABLED, false)
                 .apply()
 
-            val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-            alarmManager.cancel(buildReminderPendingIntent(context))
+            cancelPendingAlarmOnly(context)
         }
 
         fun rescheduleIfEnabled(context: Context) {
             val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
-            if (!prefs.getBoolean(KEY_ENABLED, false)) return
+            if (!prefs.getBoolean(KEY_ENABLED, false)) {
+                cancelPendingAlarmOnly(context)
+                return
+            }
+            if (!hasNotificationPermission(context)) {
+                cancelPendingAlarmOnly(context)
+                return
+            }
             val hour = prefs.getInt(KEY_HOUR, 19)
             val minute = prefs.getInt(KEY_MINUTE, 0)
             scheduleDaily(context, hour, minute)
@@ -102,9 +163,10 @@ class BloomReminderReceiver : BroadcastReceiver() {
 
         fun showHeadsUpNotification(
             context: Context,
-            title: String = "Time for your LPT mini drill!",
-            body: String = "Take a quick 5-minute review on Daisies&Drills to keep your streak blooming."
-        ) {
+            title: String = "Time for your daily LET review!",
+            body: String = "Take a quick review session on Daisies&Drills to stay consistent with your preparation."
+        ): Boolean {
+            if (!hasNotificationPermission(context)) return false
             val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -113,7 +175,7 @@ class BloomReminderReceiver : BroadcastReceiver() {
                     "Daily LPT Study Reminders",
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Pop-up reminders to keep your LPT study streak blooming."
+                    description = "Gentle daily study reminders for your LET review."
                     enableVibration(true)
                     lockscreenVisibility = Notification.VISIBILITY_PUBLIC
                 }
@@ -150,6 +212,7 @@ class BloomReminderReceiver : BroadcastReceiver() {
                 .build()
 
             manager.notify(NOTIFICATION_ID, notification)
+            return true
         }
     }
 
@@ -162,6 +225,12 @@ class BloomReminderReceiver : BroadcastReceiver() {
                 rescheduleIfEnabled(context)
             }
             ACTION_FIRE_REMINDER -> {
+                val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                val enabled = prefs.getBoolean(KEY_ENABLED, false)
+                if (!enabled || !hasNotificationPermission(context)) {
+                    cancelPendingAlarmOnly(context)
+                    return
+                }
                 showHeadsUpNotification(context)
                 // Chain tomorrow's Doze-safe reminder automatically
                 rescheduleIfEnabled(context)

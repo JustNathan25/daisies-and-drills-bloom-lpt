@@ -148,47 +148,43 @@ Shows **one question per screen** with smooth transitions, a Back button, and co
 
 ---
 
-### Stage 3 — Warm-Up Exercise Intro *(Step 3 of 4)*
-- **Greeting:** `Hello, <Name>!`
-- **Heading:** `How about a little warm-up exercise?`
-- **Subtitle:** *"Answer 5 foundational PRC 2027 questions tailored for `<Selected Track / Major>` — with instant explanations after every item."*
-- **Quick Overview Card:**
-  - **5 PRC 2027-Relevant Items** — *"Real LET concepts — no fluff, ~2 minutes"*
-  - **Instant PRC Rationales** — *"See why each answer is right immediately"*
-- **Button:** **`Start Warm-Up Exercise`**
+### Stage 3 — Diagnostic Assessment Introduction *(Step 3 of 4)*
+- **Eyebrow Badge:** `YOUR STARTING POINT`
+- **Heading:** `Let's discover what you already know!`
+- **Subtitle:** *"Before beginning your review journey, answer a few questions based on your selected LET examination pathway."*
+- **Overview Card:**
+  - **`5 Questions`** — *Practice questions*
+  - **`Approximately 3 minutes`** — *Estimated time*
+  - **`What you'll get:`**
+    - *An initial indication of your current knowledge.*
+    - *Explanations to help you understand the correct answers.*
+    - *A starting point for your personalized review journey.*
+- **Disclaimer:** *"Note: This is an introductory practice assessment, not an official LET examination or a reliable prediction of your likelihood of passing."*
+- **Primary Button:** **`Start Assessment`**
 
 ---
 
-### Stage 4 — 5-Question PRC 2027 Warm-Up Exercise
-A real, tailored 5-item diagnostic drill that immediately starts the user's learning stats and 1-day streak:
-- **Elementary Track Mix:** 3 ProfEd + 2 GenEd questions
-- **Secondary Track Mix:** 2 ProfEd + 2 GenEd + 1 Major question *(matching their chosen specialization)*
-
-#### What the User Sees on Each Question
-- **Header:** Subject pill (`PRC 2027 Warm-Up • <Subject>`) + `Question <1–5> of 5` + progress bar.
-- **First-Question Hint** *(shown on Q1 before tapping)*: *"Tap an answer to see the PRC explanation right away."*
-- **Question Card + 4 Choices (`A`, `B`, `C`, `D`):**
-  - Tapping a choice locks the answer, highlights the **correct choice in green** (and any wrong pick in red), and reveals an **Instant PRC Rationale Card**:
-    - Correct: **`Correct!`** + explanation
-    - Incorrect: **`Correct Answer: <Letter>`** + explanation
-- **Bottom Button** *(enabled once an answer is tapped)*:
-  - Questions 1–4: **`Next Question`**
-  - Question 5: **`See My Score`**
+### Stage 4 — Five-Question Initial Diagnostic Assessment
+Selects 5 balanced, topic-diverse introductory questions strictly according to the user's Stage 2 pathway via `DiagnosticAssessmentSelector`:
+- **BSEd (Current — 7 majors) & BSEd (Old — 8 majors incl. MAPEH):** `2 GenEd + 2 ProfEd + 1 Exact Major`
+- **BEEd (Current / Old Generalist), BECEd, BSNEd, BTLEd, BTVTEd, BPEd, BCAEd, and Clarification-Needed Pathways:** `2 GenEd + 3 ProfEd` *(never defaults to English and never treats BTLEd/BTVTEd or PE/Music as interchangeable)*
+- **What the User Sees on Each Question:**
+  - Header pill: `Initial Assessment • <Component>` + `Question <1–5> of 5` + smooth progress bar.
+  - Topic subtitle inside the question card (`<Sub-Category> • <Topic>`), 4 interactive `A–D` options, and an instant **Explanation** card after answering.
+  - Bottom CTA: **`Next Question`** (Q1–Q4) / **`View My Results`** (Q5).
 
 ---
 
-### Stage 5 — Warm-Up Score & Optional Share Story *(Step 4 of 4)*
-- **Score Circle (`112×112`):** Shows percentage (e.g., `80%`) and fraction (`4 / 5`).
-  - **75% or higher (Green theme):**
-    - Heading: `Awesome start, <Name>!`
-    - Subtitle: *"You already crossed the 75% PRC benchmark on your very first warm-up!"*
-  - **Below 75% (Sunflower Yellow theme):**
-    - Heading: `Great warm-up, <Name>!`
-    - Subtitle: *"Every missed item is a step closer to passing the PRC LET 2027. You just started your 1-day streak!"*
-- **Achievement Badge Pill:** `First Bloom Badge Unlocked • 1-Day Streak!`
+### Stage 5 — Diagnostic Results *(Step 4 of 4)*
+Communicates raw initial quiz accuracy honestly — **no 75% PRC passing benchmark** and **no unsupported readiness claims**:
+- **Badge:** `ASSESSMENT COMPLETED`
+- **Score:** **`X / 5`** + encouraging headline (`Strong start!`, `Good starting point!`, or `Great first step!`) + *"You answered X out of 5 questions correctly."*
+- **`Your initial assessment` Card:** Shows only components actually represented in the 5 items (e.g., `GenEd: 2/2`, `ProfEd: 2/3`) plus **`Topic Mastery & Exam Readiness: Not enough data yet`**.
+- **`Your next learning opportunity` Card:** Names the actual missed topic(s) / competencies and encourages reviewing explanations first (or suggests broader practice when `5 / 5`).
 - **User Choices:**
-  1. **`Share to Story (Optional)`** *(Outlined button)* — Opens the **Share Story Studio** where they can pick from 3 card styles (*Dark Espresso*, *Sunflower*, *Paper*), copy a caption/link, or post directly to their Profile Activity feed.
-  2. **`Continue to Bloom LPT`** *(Primary button — shows `"Opening Home..."` while finalizing)* — Completes onboarding, saves progress, syncs profile to Supabase, and enters the **Home Dashboard** with the **Interactive Tutorial** active.
+  1. **`Review My Mistakes`** *(Primary CTA when 1+ missed; opens an interactive sheet showing every missed question, chosen answer, correct answer, topic/competency, and full explanation)*
+  2. **`Go to My Study Dashboard`** *(Completes onboarding and enters Home + 4-Step Feature Spotlight Tour)*
+  3. **`Share Initial Assessment (Optional)`** *(Optional Story Studio link — framed strictly as an introductory assessment, never an official LET score)*
 
 ---
 
@@ -213,15 +209,18 @@ Immediately upon landing on the **Home Dashboard** for the first time, a dimmed 
 
 ---
 
-## 5. Post-Tutorial — One-Time Study Reminders Prompt *(Android)*
+## 5. Post-Tutorial — One-Time Study Reminders Prompt *(Stage 8, Android)*
 
-Right after the user finishes or skips the 4-step Spotlight Tour (never during it), Android checks whether notification permission is already granted. If not, a one-time dialog appears:
+Right after the user finishes or skips the 4-step Spotlight Tour (never interrupting it), a warm, one-time modal prompt appears on Android devices:
 
-- **Title:** `Allow Study Reminders?`
-- **Message:** *"Allow Daisies&Drills to send gentle pop-up reminders for your daily LPT mini drills and streak alerts. You can turn them off anytime in Profile."*
+- **Eyebrow:** `A LITTLE REMINDER GOES A LONG WAY`
+- **Heading:** `Would you like a gentle reminder when it's time for your daily review?`
+- **Body:** *"Stay consistent with your LET preparation through gentle study reminders that help you maintain your learning routine. You can change your reminder preferences or turn them off anytime in Settings."*
 - **Choices:**
-  - **`Not Now`** — Closes the dialog without asking again.
-  - **`Allow Notifications`** — Opens Android's system notification permission prompt; if allowed, automatically enables daily study reminders.
+  - **`Enable Reminder`** — On Android 13+, requests runtime `POST_NOTIFICATIONS` permission when needed (on Android 12 and below, checks app-level notification status without a runtime prompt). If permitted, enables **only** the **Daily Study Reminder** at the default preferred time (`7:00 PM`). If denied or blocked at the app level, continues cleanly to the Home Dashboard with a brief note that reminders can be managed anytime in **Settings**.
+  - **`Not Now`** — Continues directly to the Home Dashboard without requesting permission, without scheduling any reminders, and without prompting again.
+
+Android notification permission and Bloom LPT's **Daily Study Reminder** preference are managed separately in **Settings → Notifications & Study Reminders**. If notifications are later turned off in Android Settings, Bloom LPT preserves the user's saved preference and preferred time, pauses alarm delivery (`Paused — Notifications Off in Android Settings`), and resumes scheduling automatically if the user restores permission.
 
 ---
 

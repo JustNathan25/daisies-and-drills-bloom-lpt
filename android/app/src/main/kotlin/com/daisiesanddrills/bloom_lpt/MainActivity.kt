@@ -2,11 +2,15 @@ package com.daisiesanddrills.bloom_lpt
 
 import android.Manifest
 import android.app.ActivityManager
+import android.app.NotificationManager
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,7 +19,6 @@ class MainActivity : FlutterActivity() {
     companion object {
         private const val CHANNEL = "com.daisiesanddrills.bloom_lpt/home_widget"
         private const val NOTIF_PERMISSION_REQ = 7101
-        private const val NOTIF_REMINDER_REQ = 7102
     }
 
     private var pendingPermissionResult: MethodChannel.Result? = null
@@ -148,19 +151,57 @@ class MainActivity : FlutterActivity() {
                     }
 
                     "checkNotificationPermission" -> {
-                        val granted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+                        result.success(BloomReminderReceiver.hasNotificationPermission(this))
+                    }
+
+                    "getNotificationPermissionStatus" -> {
+                        val manager =
+                            getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                        val appNotifsEnabled = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                            manager?.areNotificationsEnabled() ?: false
                         } else {
                             true
                         }
-                        result.success(granted)
+                        val status = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            val runtimeGranted =
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                                    PackageManager.PERMISSION_GRANTED
+                            when {
+                                runtimeGranted && appNotifsEnabled -> "granted"
+                                // Runtime permission granted, but user blocked notifications
+                                // at the app level in Android Settings.
+                                runtimeGranted && !appNotifsEnabled -> "permanentlyDenied"
+                                else -> {
+                                    val previouslyRequested =
+                                        BloomReminderReceiver.hasRequestedNotificationPermission(this)
+                                    val showRationale =
+                                        shouldShowRequestPermissionRationale(
+                                            Manifest.permission.POST_NOTIFICATIONS
+                                        )
+                                    when {
+                                        !previouslyRequested && !showRationale -> "notDetermined"
+                                        showRationale -> "denied"
+                                        else -> "permanentlyDenied"
+                                    }
+                                }
+                            }
+                        } else {
+                            // Android 12 and below do not use a runtime permission prompt.
+                            if (appNotifsEnabled) "granted" else "permanentlyDenied"
+                        }
+                        result.success(status)
                     }
 
                     "requestNotificationPermission" -> {
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED) {
-                                result.success(true)
+                            val runtimeGranted =
+                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) ==
+                                    PackageManager.PERMISSION_GRANTED
+                            if (runtimeGranted) {
+                                // Respect app-level toggle without issuing a futile prompt.
+                                result.success(BloomReminderReceiver.hasNotificationPermission(this))
                             } else {
+                                BloomReminderReceiver.markNotificationPermissionRequested(this)
                                 pendingPermissionResult?.success(false)
                                 pendingPermissionResult = result
                                 requestPermissions(
@@ -169,44 +210,69 @@ class MainActivity : FlutterActivity() {
                                 )
                             }
                         } else {
+                            // Never invoke a runtime permission dialog on Android 12 and below.
+                            result.success(BloomReminderReceiver.hasNotificationPermission(this))
+                        }
+                    }
+
+                    "openNotificationSettings" -> {
+                        try {
+                            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                                }
+                            } else {
+                                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.fromParts("package", packageName, null)
+                                }
+                            }
+                            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                            startActivity(intent)
                             result.success(true)
+                        } catch (_: Exception) {
+                            try {
+                                val fallback = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                                    data = Uri.fromParts("package", packageName, null)
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }
+                                startActivity(fallback)
+                                result.success(true)
+                            } catch (_: Exception) {
+                                result.success(false)
+                            }
                         }
                     }
 
                     "scheduleDailyReminder" -> {
+                        // Never trigger a runtime permission request during scheduling.
                         val args = call.arguments as? Map<*, *>
                         val enabled = args?.get("enabled") as? Boolean ?: false
+                        val cancelOnly = args?.get("cancelOnly") as? Boolean ?: false
                         val hour = (args?.get("hour") as? Number)?.toInt() ?: 19
                         val minute = (args?.get("minute") as? Number)?.toInt() ?: 0
 
-                        if (enabled) {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                                checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                            ) {
-                                requestPermissions(
-                                    arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-                                    NOTIF_REMINDER_REQ
-                                )
-                            }
+                        val scheduled = if (enabled) {
                             BloomReminderReceiver.scheduleDaily(this, hour, minute)
+                        } else if (cancelOnly) {
+                            BloomReminderReceiver.cancelPendingAlarmOnly(this)
+                            true
                         } else {
                             BloomReminderReceiver.cancel(this)
+                            true
                         }
-                        result.success(true)
+                        result.success(scheduled)
                     }
 
                     "sendTestNotification" -> {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-                            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-                        ) {
+                        if (!BloomReminderReceiver.hasNotificationPermission(this)) {
                             result.success(false)
                         } else {
-                            BloomReminderReceiver.showHeadsUpNotification(
+                            val sent = BloomReminderReceiver.showHeadsUpNotification(
                                 this,
                                 title = "Daisies&Drills: Bloom LPT",
-                                body = "Pop-up study reminders are active! Tap to start your daily LPT drill."
+                                body = "Daily study reminders are active! Tap to start your LET review."
                             )
-                            result.success(true)
+                            result.success(sent)
                         }
                     }
 
@@ -245,7 +311,8 @@ class MainActivity : FlutterActivity() {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == NOTIF_PERMISSION_REQ) {
             val granted = grantResults.isNotEmpty() &&
-                grantResults[0] == PackageManager.PERMISSION_GRANTED
+                grantResults[0] == PackageManager.PERMISSION_GRANTED &&
+                BloomReminderReceiver.hasNotificationPermission(this)
             pendingPermissionResult?.success(granted)
             pendingPermissionResult = null
         }

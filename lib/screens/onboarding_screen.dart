@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
+import '../services/diagnostic_assessment_selector.dart';
 import '../services/let_pathway_resolver.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
@@ -48,13 +49,14 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   String? _nameError;
   bool _saving = false;
 
-  // Stage 4: 5-Question PRC 2027 Warm-Up state
+  // Stage 4: 5-Question Initial Diagnostic Assessment state
   List<LptQuestion> _warmupQuestions = const [];
   final Map<String, int> _warmupAnswers = {};
   int _qIndex = 0;
   int? _selectedOptionIndex;
   int _correctCount = 0;
   DateTime? _warmupStartedAt;
+  DiagnosticAssessmentRecord? _diagnosticRecord;
 
   BloomAppState get appState => widget.appState;
 
@@ -81,6 +83,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final savedStage = appState.onboardingStage;
     _stage = savedStage <= 1 ? 1 : (savedStage == 4 ? 3 : savedStage.clamp(1, 5));
     _correctCount = appState.warmupScoreCorrect;
+    _diagnosticRecord = appState.initialDiagnosticResult;
 
     // Pre-hydrate degree state only if the user already confirmed Stage 2 previously
     if (_stage >= 3) {
@@ -215,58 +218,17 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     setState(() => _stage = 3);
   }
 
-  /// Builds 5 foundational, PRC 2027-relevant questions matched to the resolved
-  /// examination pathway (2 ProfEd + 2 GenEd + 1 Specialization when a verified
-  /// specialization bank applies; 3 ProfEd + 2 GenEd otherwise — never guesses English).
-  List<LptQuestion> _buildPrc2027WarmupQuestions() {
-    final all = appState.allQuestions;
-    final profEd = all
-        .where((q) => q.subject == LptSubject.profEd)
-        .toList(growable: false);
-    final genEd = all
-        .where((q) => q.subject == LptSubject.genEd)
-        .toList(growable: false);
-    final contentTag = appState.contentMajorTag;
-    final majorQs = contentTag == null
-        ? const <LptQuestion>[]
-        : all
-            .where(
-              (q) =>
-                  q.subject == LptSubject.specialization &&
-                  q.majorTag != null &&
-                  q.majorTag!.toLowerCase() == contentTag.toLowerCase(),
-            )
-            .toList(growable: false);
-
-    final picked = <LptQuestion>[];
-    final seen = <String>{};
-
-    void takeFrom(List<LptQuestion> source, int count) {
-      for (final q in source) {
-        if (picked.length >= 5 || count <= 0) break;
-        if (seen.add(q.id)) {
-          picked.add(q);
-          count--;
-        }
-      }
-    }
-
-    if (majorQs.isNotEmpty) {
-      takeFrom(profEd, 2);
-      takeFrom(genEd, 2);
-      takeFrom(majorQs, 1);
-    } else {
-      takeFrom(profEd, 3);
-      takeFrom(genEd, 2);
-    }
-    if (picked.length < 5) {
-      takeFrom(all, 5 - picked.length);
-    }
-    return picked;
+  /// Selects 5 balanced introductory questions strictly according to the
+  /// learner's Stage 2 LET examination pathway via [DiagnosticAssessmentSelector].
+  List<LptQuestion> _buildDiagnosticQuestions() {
+    return DiagnosticAssessmentSelector.selectQuestions(
+      pathway: _resolvedPathway,
+      availableQuestions: appState.allQuestions,
+    );
   }
 
   Future<void> _startWarmupExam() async {
-    final questions = _buildPrc2027WarmupQuestions();
+    final questions = _buildDiagnosticQuestions();
     await appState.saveOnboardingCheckpoint(stage: 4);
     if (!mounted) return;
     setState(() {
@@ -296,17 +258,22 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       return;
     }
 
-    // Finished all 5 questions -> record real session & save Stage 5 checkpoint
-    final total = _warmupQuestions.length;
+    // Finished all 5 diagnostic questions -> build record, log session, persist offline-first
     final duration = _warmupStartedAt != null
         ? DateTime.now().difference(_warmupStartedAt!)
         : const Duration(seconds: 90);
+    final pathway = _resolvedPathway;
+    final record = DiagnosticAssessmentSelector.buildRecord(
+      pathway: pathway,
+      questions: _warmupQuestions,
+      selectedAnswers: _warmupAnswers,
+    );
 
     appState.recordQuizResult(
       QuizAttemptResult(
-        quizKey: 'first_five_warmup',
-        title: 'PRC 2027 Warm-Up',
-        subtitle: appState.trackSummary,
+        quizKey: 'initial_diagnostic',
+        title: 'Initial Diagnostic Assessment',
+        subtitle: pathway.pathwayTitle,
         mode: QuizMode.practice,
         questions: _warmupQuestions,
         selectedAnswers: Map<String, int>.from(_warmupAnswers),
@@ -314,33 +281,296 @@ class _OnboardingScreenState extends State<OnboardingScreen>
       ),
     );
 
-    await appState.saveOnboardingCheckpoint(
-      stage: 5,
-      warmupCorrect: nextCorrect,
-      warmupTotal: total,
-    );
+    await appState.saveInitialDiagnosticResult(record);
 
     if (!mounted) return;
     setState(() {
-      _correctCount = nextCorrect;
+      _correctCount = record.correctCount;
+      _diagnosticRecord = record;
       _stage = 5;
     });
   }
 
   void _openShareStory() {
-    final total = appState.warmupScoreTotal > 0 ? appState.warmupScoreTotal : 5;
-    final percent = ((_correctCount / total) * 100).round();
+    final rec = _diagnosticRecord ?? appState.initialDiagnosticResult;
+    final total = rec?.totalItems ?? (appState.warmupScoreTotal > 0 ? appState.warmupScoreTotal : 5);
+    final correct = rec?.correctCount ?? _correctCount;
+    final percent = total == 0 ? 0 : ((correct / total) * 100).round();
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => ShareStoryScreen(
           appState: appState,
-          drillLabel: 'PRC 2027 Warm-Up',
-          subtitle: appState.trackSummary,
+          drillLabel: 'Initial Diagnostic Assessment',
+          subtitle: rec?.pathwayTitle ?? _resolvedPathway.pathwayTitle,
           scorePercent: percent,
-          correctCount: _correctCount,
+          correctCount: correct,
           totalItems: total,
         ),
       ),
+    );
+  }
+
+  void _openReviewMistakesSheet(
+    DiagnosticAssessmentRecord record, {
+    bool reviewAll = false,
+  }) {
+    final targetIds =
+        reviewAll ? record.questionIds : record.missedQuestionIds;
+    final questions = _warmupQuestions.isNotEmpty
+        ? _warmupQuestions
+            .where((q) => targetIds.contains(q.id))
+            .toList(growable: false)
+        : appState.questionsByIdsAnyPool(targetIds);
+    const letters = ['A', 'B', 'C', 'D'];
+
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Theme.of(context).colorScheme.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetContext) {
+        final cs = Theme.of(sheetContext).colorScheme;
+        return DraggableScrollableSheet(
+          expand: false,
+          initialChildSize: 0.85,
+          minChildSize: 0.5,
+          maxChildSize: 0.95,
+          builder: (_, scrollController) {
+            return SafeArea(
+              top: false,
+              child: Column(
+                children: [
+                  const SizedBox(height: 10),
+                  Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: cs.outlineVariant,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BloomSpacing.lg,
+                      BloomSpacing.md,
+                      BloomSpacing.sm,
+                      BloomSpacing.sm,
+                    ),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                reviewAll
+                                    ? 'Review All Explanations'
+                                    : 'Review My Mistakes',
+                                style: BloomTypography.headlineMd(
+                                  color: cs.secondary,
+                                ),
+                              ),
+                              Text(
+                                reviewAll
+                                    ? '${questions.length} introductory items'
+                                    : '${questions.length} ${questions.length == 1 ? 'question' : 'questions'} to strengthen',
+                                style: BloomTypography.bodyMd(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        IconButton(
+                          onPressed: () => Navigator.of(sheetContext).pop(),
+                          icon: Icon(Icons.close_rounded, color: cs.secondary),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const Divider(height: 1),
+                  Expanded(
+                    child: questions.isEmpty
+                        ? Center(
+                            child: Padding(
+                              padding: const EdgeInsets.all(BloomSpacing.xl),
+                              child: Text(
+                                'No missed questions to review.',
+                                style: BloomTypography.bodyLg(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ),
+                          )
+                        : ListView.separated(
+                            controller: scrollController,
+                            padding: const EdgeInsets.all(BloomSpacing.lg),
+                            itemCount: questions.length,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(height: BloomSpacing.md),
+                            itemBuilder: (_, idx) {
+                              final q = questions[idx];
+                              final pickedIdx = record.selectedAnswers[q.id];
+                              final pickedText = (pickedIdx != null &&
+                                      pickedIdx >= 0 &&
+                                      pickedIdx < q.choices.length)
+                                  ? '${letters[pickedIdx]}. ${q.choices[pickedIdx]}'
+                                  : 'Not answered';
+                              final correctText =
+                                  '${letters[q.correctIndex]}. ${q.choices[q.correctIndex]}';
+                              final isCorrect = pickedIdx == q.correctIndex;
+
+                              return BloomCard(
+                                radius: BloomRadius.xl,
+                                padding: const EdgeInsets.all(BloomSpacing.lg),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Wrap(
+                                      spacing: 6,
+                                      runSpacing: 6,
+                                      children: [
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.primaryContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              BloomRadius.full,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            DiagnosticAssessmentSelector
+                                                .componentLabelFor(
+                                              q,
+                                              _resolvedPathway,
+                                            ),
+                                            style: BloomTypography.labelSm(
+                                              color: cs.onPrimaryContainer,
+                                            ).copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: cs.surfaceContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              BloomRadius.full,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            q.topic,
+                                            style: BloomTypography.labelSm(
+                                              color: cs.onSurfaceVariant,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: BloomSpacing.sm),
+                                    Text(
+                                      q.prompt,
+                                      style: BloomTypography.titleMd(
+                                        color: cs.onSurface,
+                                      ).copyWith(height: 1.35),
+                                    ),
+                                    const SizedBox(height: BloomSpacing.md),
+                                    if (!isCorrect) ...[
+                                      Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.all(
+                                          BloomSpacing.sm,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: cs.errorContainer,
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.md,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          'Your answer: $pickedText',
+                                          style: BloomTypography.bodyMd(
+                                            color: cs.onErrorContainer,
+                                          ).copyWith(fontSize: 13),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                    ],
+                                    Container(
+                                      width: double.infinity,
+                                      padding: const EdgeInsets.all(
+                                        BloomSpacing.sm,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: BloomColors.successContainer,
+                                        borderRadius: BorderRadius.circular(
+                                          BloomRadius.md,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Correct answer: $correctText',
+                                        style: BloomTypography.bodyMd(
+                                          color: BloomColors.onSuccessContainer,
+                                        ).copyWith(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(height: BloomSpacing.sm),
+                                    Text(
+                                      'Explanation',
+                                      style: BloomTypography.labelMd(
+                                        color: cs.secondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      q.rationale,
+                                      style: BloomTypography.bodyMd(
+                                        color: cs.onSurfaceVariant,
+                                      ).copyWith(fontSize: 13, height: 1.4),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      'Topic & Competency: ${q.subCategory} — ${q.topic}',
+                                      style: BloomTypography.labelSm(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BloomSpacing.lg,
+                      BloomSpacing.sm,
+                      BloomSpacing.lg,
+                      BloomSpacing.lg,
+                    ),
+                    child: BloomPrimaryButton(
+                      label: 'Done Reviewing',
+                      onPressed: () => Navigator.of(sheetContext).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+      },
     );
   }
 
@@ -1098,15 +1328,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ---------------------------------------------------------------------------
-  // Stage 3: "Hello, <Name>! How about a little warm-up exercise?"
+  // Stage 3: Diagnostic Assessment Introduction
   // ---------------------------------------------------------------------------
   Widget _buildWarmupIntroStage(ColorScheme cs) {
-    final trackLabel = _selectedDegree != null
+    final pathwayTitle = _selectedDegree != null
         ? _resolvedPathway.pathwayTitle
         : appState.trackSummary;
 
     return Padding(
-      key: const ValueKey('stage_3_warmup_intro'),
+      key: const ValueKey('stage_3_diagnostic_intro'),
       padding: const EdgeInsets.all(BloomSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1116,58 +1346,119 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           Expanded(
             child: SingleChildScrollView(
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      width: 64,
-                      height: 64,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: cs.primaryContainer,
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.bolt_rounded,
-                        size: 32,
-                        color: cs.secondary,
-                      ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Text(
+                      'YOUR STARTING POINT',
+                      style: BloomTypography.labelSm(
+                        color: cs.onPrimaryContainer,
+                      ).copyWith(fontWeight: FontWeight.w700),
                     ),
                   ),
-                  const SizedBox(height: BloomSpacing.lg),
+                  const SizedBox(height: BloomSpacing.md),
                   Text(
-                    'Hello, $_displayName!',
-                    style: BloomTypography.headlineMd(
-                      color: cs.onPrimaryContainer,
-                    ),
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    'How about a little warm-up exercise?',
+                    "Let's discover what you already know!",
                     style: BloomTypography.displayLgMobile(color: cs.secondary),
                   ),
                   const SizedBox(height: BloomSpacing.sm),
                   Text(
-                    'Answer 5 foundational PRC 2027 questions tailored for $trackLabel — with instant explanations after every item.',
+                    'Before beginning your review journey, answer a few questions based on your selected LET examination pathway ($pathwayTitle).',
                     style: BloomTypography.bodyLg(color: cs.onSurfaceVariant),
                   ),
-                  const SizedBox(height: BloomSpacing.xl),
+                  const SizedBox(height: BloomSpacing.lg),
+
+                  // Quick 5 Questions / ~3 Minutes summary card
                   BloomCard(
                     radius: BloomRadius.xl,
                     padding: const EdgeInsets.all(BloomSpacing.lg),
-                    child: const Column(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _InfoBullet(
+                        const _InfoBullet(
                           icon: Icons.quiz_outlined,
-                          title: '5 PRC 2027-Relevant Items',
-                          subtitle: 'Real LET concepts — no fluff, ~2 minutes',
+                          title: '5 Questions',
+                          subtitle: 'Practice questions',
                         ),
-                        Divider(height: 22),
-                        _InfoBullet(
-                          icon: Icons.lightbulb_outline_rounded,
-                          title: 'Instant PRC Rationales',
-                          subtitle: 'See why each answer is right immediately',
+                        const Divider(height: 20),
+                        const _InfoBullet(
+                          icon: Icons.schedule_rounded,
+                          title: 'Approximately 3 minutes',
+                          subtitle: 'Estimated time',
+                        ),
+                        const Divider(height: 22),
+                        Text(
+                          "What you'll get:",
+                          style: BloomTypography.titleMd(color: cs.secondary),
+                        ),
+                        const SizedBox(height: BloomSpacing.sm),
+                        for (final benefit in const [
+                          'An initial indication of your current knowledge.',
+                          'Explanations to help you understand the correct answers.',
+                          'A starting point for your personalized review journey.',
+                        ])
+                          Padding(
+                            padding: const EdgeInsets.only(bottom: 6),
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Icon(
+                                  Icons.check_circle_rounded,
+                                  size: 16,
+                                  color: BloomColors.success,
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    benefit,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onSurface,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: BloomSpacing.md),
+
+                  // Short, honest introductory disclaimer
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(BloomSpacing.md),
+                    decoration: BoxDecoration(
+                      color: cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(BloomRadius.md),
+                      border: Border.all(
+                        color: cs.outlineVariant.withValues(alpha: 0.7),
+                      ),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: cs.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            'Note: This is an introductory practice assessment, not an official LET examination or a reliable prediction of your likelihood of passing.',
+                            style: BloomTypography.labelSm(
+                              color: cs.onSurfaceVariant,
+                            ).copyWith(height: 1.35),
+                          ),
                         ),
                       ],
                     ),
@@ -1178,7 +1469,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
           const SizedBox(height: BloomSpacing.md),
           BloomPrimaryButton(
-            label: 'Start Warm-Up Exercise',
+            label: 'Start Assessment',
             icon: Icons.play_arrow_rounded,
             onPressed: _startWarmupExam,
           ),
@@ -1188,7 +1479,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ---------------------------------------------------------------------------
-  // Stage 4: 5-Question PRC 2027 Warm-Up Exercise
+  // Stage 4: Five-Question Initial Diagnostic Assessment
   // ---------------------------------------------------------------------------
   Widget _buildWarmupExamStage(ColorScheme cs) {
     if (_warmupQuestions.isEmpty) {
@@ -1200,13 +1491,15 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     final q = _warmupQuestions[_qIndex];
     final answered = _selectedOptionIndex != null;
     final isLast = _qIndex == _warmupQuestions.length - 1;
+    final componentLabel =
+        DiagnosticAssessmentSelector.componentLabelFor(q, _resolvedPathway);
     const letters = ['A', 'B', 'C', 'D'];
 
     return Column(
       key: ValueKey('stage_4_q_$_qIndex'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // Top Compact Warm-Up Header
+        // Top Compact Diagnostic Header
         Padding(
           padding: const EdgeInsets.fromLTRB(
             BloomSpacing.pageMargin,
@@ -1220,22 +1513,27 @@ class _OnboardingScreenState extends State<OnboardingScreen>
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cs.primaryContainer,
-                      borderRadius: BorderRadius.circular(BloomRadius.full),
-                    ),
-                    child: Text(
-                      'PRC 2027 Warm-Up • ${q.subject.shortLabel}',
-                      style: BloomTypography.labelSm(
-                        color: cs.onPrimaryContainer,
-                      ).copyWith(fontWeight: FontWeight.w700),
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                      ),
+                      child: Text(
+                        'Initial Assessment • $componentLabel',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: BloomTypography.labelSm(
+                          color: cs.onPrimaryContainer,
+                        ).copyWith(fontWeight: FontWeight.w700),
+                      ),
                     ),
                   ),
+                  const SizedBox(width: 8),
                   Text(
                     'Question ${_qIndex + 1} of ${_warmupQuestions.length}',
                     style: BloomTypography.metricMd(color: cs.secondary)
@@ -1253,7 +1551,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
         ),
 
-        // Question, Options & Instant Rationale
+        // Question, Options & Instant Explanation
         Expanded(
           child: SingleChildScrollView(
             padding: const EdgeInsets.fromLTRB(
@@ -1285,7 +1583,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                         const SizedBox(width: 8),
                         Expanded(
                           child: Text(
-                            'Tap an answer to see the PRC explanation right away.',
+                            'Tap an answer to see the explanation right away.',
                             style: BloomTypography.labelSm(
                               color: cs.onPrimaryContainer,
                             ),
@@ -1299,10 +1597,22 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                 BloomCard(
                   radius: BloomRadius.xl,
                   padding: const EdgeInsets.all(20),
-                  child: Text(
-                    q.prompt,
-                    style: BloomTypography.titleLg(color: cs.onSurface)
-                        .copyWith(height: 1.4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        '${q.subCategory} • ${q.topic}',
+                        style: BloomTypography.labelSm(
+                          color: cs.onSurfaceVariant,
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.xs),
+                      Text(
+                        q.prompt,
+                        style: BloomTypography.titleLg(color: cs.onSurface)
+                            .copyWith(height: 1.4),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: BloomSpacing.md),
@@ -1374,7 +1684,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
           ),
         ),
 
-        // Sticky Next Button
+        // Sticky Next / View Results Button
         Padding(
           padding: const EdgeInsets.fromLTRB(
             BloomSpacing.pageMargin,
@@ -1383,9 +1693,9 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             BloomSpacing.lg,
           ),
           child: BloomPrimaryButton(
-            label: isLast ? 'See My Score' : 'Next Question',
+            label: isLast ? 'View My Results' : 'Next Question',
             icon: isLast
-                ? Icons.emoji_events_outlined
+                ? Icons.assessment_outlined
                 : Icons.arrow_forward_rounded,
             onPressed: answered ? _advanceWarmupQuestion : null,
           ),
@@ -1395,123 +1705,242 @@ class _OnboardingScreenState extends State<OnboardingScreen>
   }
 
   // ---------------------------------------------------------------------------
-  // Stage 5: Warm-Up Score Page + Optional Share Story (New-Gen Modern)
+  // Stage 5: Diagnostic Results (Accurate Quiz Accuracy — Zero Readiness Claims)
   // ---------------------------------------------------------------------------
   Widget _buildScoreStage(ColorScheme cs) {
-    final total = appState.warmupScoreTotal > 0 ? appState.warmupScoreTotal : 5;
-    final percent = ((_correctCount / total) * 100).round();
-    final passed = percent >= 75;
+    final record = _diagnosticRecord ?? appState.initialDiagnosticResult;
+    final total = record?.totalItems ??
+        (appState.warmupScoreTotal > 0 ? appState.warmupScoreTotal : 5);
+    final correct = record?.correctCount ?? _correctCount;
+    final missedCount = record?.missedQuestionIds.length ?? (total - correct);
+    final hasMistakes = missedCount > 0 && record != null;
+
+    final String headline;
+    if (correct >= total && total > 0) {
+      headline = 'Strong start, $_displayName!';
+    } else if (correct >= 3) {
+      headline = 'Good starting point!';
+    } else {
+      headline = 'Great first step, $_displayName!';
+    }
+
+    final missedTopics = record?.missedTopics ?? const <String>[];
+    final String opportunityCopy;
+    if (missedTopics.isEmpty && missedCount == 0) {
+      opportunityCopy =
+          'You answered all $total introductory questions correctly! Continue to your study dashboard to explore broader topics across your pathway.';
+    } else if (missedTopics.length == 1) {
+      opportunityCopy =
+          'Your missed question was related to ${missedTopics.first}. Take a moment to review the explanation and strengthen your understanding before moving on to your next practice activity.';
+    } else if (missedTopics.isNotEmpty) {
+      final joined = missedTopics.take(2).join(' and ');
+      final extra =
+          missedTopics.length > 2 ? ' (+${missedTopics.length - 2} more)' : '';
+      opportunityCopy =
+          'Your missed questions were related to $joined$extra. Take a moment to review the explanations and strengthen your understanding before moving on to your next practice activity.';
+    } else {
+      opportunityCopy =
+          'Review the explanations for the questions you missed to build a stronger foundation before your next practice session.';
+    }
 
     return Padding(
-      key: const ValueKey('stage_5_score'),
+      key: const ValueKey('stage_5_diagnostic_results'),
       padding: const EdgeInsets.all(BloomSpacing.xl),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _StageProgressBar(step: 4, totalSteps: 4),
-          const Spacer(),
-          Center(
-            child: Container(
-              width: 112,
-              height: 112,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: passed
-                    ? BloomColors.successContainer
-                    : cs.primaryContainer,
-                border: Border.all(
-                  color: passed ? BloomColors.success : BloomColors.primary,
-                  width: 4,
-                ),
-              ),
-              alignment: Alignment.center,
+          const SizedBox(height: BloomSpacing.md),
+          Expanded(
+            child: SingleChildScrollView(
               child: Column(
-                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Text(
-                    '$percent%',
-                    style: BloomTypography.metricLg(
-                      color: passed
-                          ? BloomColors.onSuccessContainer
-                          : cs.secondary,
-                    ).copyWith(fontSize: 30),
+                  Center(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer,
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                      ),
+                      child: Text(
+                        'ASSESSMENT COMPLETED',
+                        style: BloomTypography.labelSm(
+                          color: cs.onPrimaryContainer,
+                        ).copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
                   ),
+                  const SizedBox(height: BloomSpacing.md),
+                  Center(
+                    child: Text(
+                      '$correct / $total',
+                      style: BloomTypography.displayLgMobile(color: cs.secondary)
+                          .copyWith(fontSize: 44, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                  const SizedBox(height: 4),
                   Text(
-                    '$_correctCount / $total',
-                    style: BloomTypography.labelMd(
-                      color: passed
-                          ? BloomColors.onSuccessContainer
-                          : cs.onPrimaryContainer,
+                    headline,
+                    textAlign: TextAlign.center,
+                    style: BloomTypography.headlineMd(color: cs.secondary),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'You answered $correct out of $total questions correctly.',
+                    textAlign: TextAlign.center,
+                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+                  ),
+                  const SizedBox(height: BloomSpacing.lg),
+
+                  // Dynamic Component Breakdown (only components represented)
+                  if (record != null &&
+                      record.componentBreakdown.isNotEmpty) ...[
+                    BloomCard(
+                      radius: BloomRadius.xl,
+                      padding: const EdgeInsets.all(BloomSpacing.lg),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            'Your initial assessment',
+                            style: BloomTypography.titleMd(color: cs.secondary),
+                          ),
+                          const SizedBox(height: BloomSpacing.sm),
+                          for (final comp in record.componentBreakdown)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 6),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      comp.label,
+                                      style: BloomTypography.bodyMd(
+                                        color: cs.onSurface,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    '${comp.correct}/${comp.total}',
+                                    style: BloomTypography.metricMd(
+                                      color: cs.secondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          const Divider(height: 18),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Topic Mastery & Exam Readiness',
+                                  style: BloomTypography.labelSm(
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              Text(
+                                'Not enough data yet',
+                                style: BloomTypography.labelSm(
+                                  color: cs.onSurfaceVariant,
+                                ).copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                  ],
+
+                  // Next Learning Opportunity Card
+                  BloomCard(
+                    radius: BloomRadius.xl,
+                    backgroundColor: cs.surfaceContainerLow,
+                    padding: const EdgeInsets.all(BloomSpacing.lg),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Icon(
+                              Icons.lightbulb_outline_rounded,
+                              size: 18,
+                              color: cs.secondary,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Your next learning opportunity',
+                                style: BloomTypography.titleMd(
+                                  color: cs.secondary,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: BloomSpacing.xs),
+                        Text(
+                          opportunityCopy,
+                          style: BloomTypography.bodyMd(
+                            color: cs.onSurfaceVariant,
+                          ).copyWith(height: 1.4),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: BloomSpacing.lg),
-          Text(
-            passed
-                ? 'Awesome start, $_displayName!'
-                : 'Great warm-up, $_displayName!',
-            textAlign: TextAlign.center,
-            style: BloomTypography.displayLgMobile(color: cs.secondary),
-          ),
-          const SizedBox(height: BloomSpacing.xs),
-          Text(
-            passed
-                ? 'You already crossed the 75% PRC benchmark on your very first warm-up!'
-                : 'Every missed item is a step closer to passing the PRC LET 2027. You just started your 1-day streak!',
-            textAlign: TextAlign.center,
-            style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
-          ),
-          const SizedBox(height: BloomSpacing.lg),
+          const SizedBox(height: BloomSpacing.md),
+
+          // Primary & Secondary CTAs
+          if (hasMistakes) ...[
+            BloomPrimaryButton(
+              label: 'Review My Mistakes',
+              icon: Icons.menu_book_outlined,
+              onPressed: () => _openReviewMistakesSheet(record),
+            ),
+            const SizedBox(height: BloomSpacing.sm),
+            BloomSecondaryButton(
+              label: _saving ? 'Opening Dashboard...' : 'Go to My Study Dashboard',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: _saving ? null : _enterHomeWithTour,
+            ),
+          ] else ...[
+            BloomPrimaryButton(
+              label: _saving ? 'Opening Dashboard...' : 'Go to My Study Dashboard',
+              icon: Icons.arrow_forward_rounded,
+              onPressed: _saving ? null : _enterHomeWithTour,
+            ),
+            if (record != null) ...[
+              const SizedBox(height: BloomSpacing.sm),
+              BloomSecondaryButton(
+                label: 'Review Explanations',
+                icon: Icons.menu_book_outlined,
+                onPressed: () =>
+                    _openReviewMistakesSheet(record, reviewAll: true),
+              ),
+            ],
+          ],
+          const SizedBox(height: 4),
           Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-              decoration: BoxDecoration(
-                color: cs.primaryContainer,
-                borderRadius: BorderRadius.circular(BloomRadius.full),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.wb_sunny_rounded,
-                    size: 16,
-                    color: cs.secondary,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'First Bloom Badge Unlocked • 1-Day Streak!',
-                    style: BloomTypography.labelMd(
-                      color: cs.onPrimaryContainer,
-                    ),
-                  ),
-                ],
+            child: TextButton.icon(
+              onPressed: _openShareStory,
+              icon: Icon(Icons.auto_awesome, size: 16, color: cs.onSurfaceVariant),
+              label: Text(
+                'Share Initial Assessment (Optional)',
+                style: BloomTypography.labelMd(color: cs.onSurfaceVariant),
               ),
             ),
-          ),
-          const Spacer(),
-          OutlinedButton.icon(
-            onPressed: _openShareStory,
-            style: OutlinedButton.styleFrom(
-              padding: const EdgeInsets.symmetric(vertical: 14),
-              side: BorderSide(color: cs.outlineVariant),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(BloomRadius.md),
-              ),
-            ),
-            icon: Icon(Icons.auto_awesome, size: 18, color: cs.secondary),
-            label: Text(
-              'Share to Story (Optional)',
-              style: BloomTypography.labelLg(color: cs.secondary),
-            ),
-          ),
-          const SizedBox(height: BloomSpacing.sm),
-          BloomPrimaryButton(
-            label: _saving ? 'Opening Home...' : 'Continue to Bloom LPT',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: _saving ? null : _enterHomeWithTour,
           ),
         ],
       ),

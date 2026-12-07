@@ -103,6 +103,10 @@ class LptQuestion {
     required this.correctIndex,
     required this.rationale,
     this.majorTag,
+    this.pathwayIds,
+    this.examLevel,
+    this.blueprintVersion,
+    this.curriculumVersion,
     this.difficultyOverride,
     this.tosCompetencyOverride,
     this.source = 'Daisies&Drills Editorial Bank (PRC Enhanced TOS)',
@@ -119,6 +123,10 @@ class LptQuestion {
   final int correctIndex;
   final String rationale;
   final String? majorTag;
+  final List<String>? pathwayIds;
+  final String? examLevel; // 'elementary', 'secondary', or 'shared'
+  final String? blueprintVersion; // e.g. 'PRC-2053A-2025' once validated
+  final String? curriculumVersion; // 'current', 'old', or null
   final QuestionDifficulty? difficultyOverride;
   final String? tosCompetencyOverride;
   final String source;
@@ -158,6 +166,10 @@ class LptQuestion {
       subject: subject,
       subCategory: json['sub_category'] as String? ?? subject.shortLabel,
       majorTag: json['major_tag'] as String?,
+      pathwayIds: (json['pathway_id'] as List?)?.cast<String>(),
+      examLevel: json['exam_level'] as String?,
+      blueprintVersion: json['blueprint_version'] as String?,
+      curriculumVersion: json['curriculum_version'] as String?,
       topic: json['topic'] as String? ?? 'General',
       bloomLevel: bloom,
       difficultyOverride: diff,
@@ -181,6 +193,10 @@ class LptQuestion {
         'subject_name': subject.name,
         'sub_category': subCategory,
         'major_tag': majorTag,
+        'pathway_id': pathwayIds,
+        'exam_level': examLevel,
+        'blueprint_version': blueprintVersion,
+        'curriculum_version': curriculumVersion,
         'topic': topic,
         'bloom_level': bloomLevel.name,
         'difficulty': difficulty.name,
@@ -618,6 +634,106 @@ class ProfileActivityPost {
       createdAtIso:
           json['createdAtIso'] as String? ?? DateTime.now().toIso8601String(),
       caption: json['caption'] as String? ?? '',
+    );
+  }
+}
+
+/// Per-component accuracy slice for the 5-question Initial Diagnostic Assessment.
+class DiagnosticComponentScore {
+  const DiagnosticComponentScore({
+    required this.label,
+    required this.correct,
+    required this.total,
+  });
+
+  final String label;
+  final int correct;
+  final int total;
+
+  Map<String, dynamic> toJson() => {
+        'label': label,
+        'correct': correct,
+        'total': total,
+      };
+
+  factory DiagnosticComponentScore.fromJson(Map<String, dynamic> json) {
+    return DiagnosticComponentScore(
+      label: json['label'] as String? ?? '',
+      correct: (json['correct'] as num?)?.toInt() ?? 0,
+      total: (json['total'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+/// Offline-first persisted record of the user's Stage 4 Initial Diagnostic Assessment.
+/// Intentionally stores raw quiz accuracy & missed topics only — never fabricates
+/// topic mastery or LET exam readiness from a 5-question sample.
+class DiagnosticAssessmentRecord {
+  const DiagnosticAssessmentRecord({
+    required this.pathwayId,
+    required this.pathwayTitle,
+    required this.questionIds,
+    required this.selectedAnswers,
+    required this.missedQuestionIds,
+    required this.missedTopics,
+    required this.componentBreakdown,
+    required this.correctCount,
+    required this.totalItems,
+    required this.completedAtIso,
+  });
+
+  final String pathwayId;
+  final String pathwayTitle;
+  final List<String> questionIds;
+  final Map<String, int> selectedAnswers;
+  final List<String> missedQuestionIds;
+  final List<String> missedTopics;
+  final List<DiagnosticComponentScore> componentBreakdown;
+  final int correctCount;
+  final int totalItems;
+  final String completedAtIso;
+
+  Map<String, dynamic> toJson() => {
+        'pathwayId': pathwayId,
+        'pathwayTitle': pathwayTitle,
+        'questionIds': questionIds,
+        'selectedAnswers': selectedAnswers,
+        'missedQuestionIds': missedQuestionIds,
+        'missedTopics': missedTopics,
+        'componentBreakdown':
+            componentBreakdown.map((c) => c.toJson()).toList(),
+        'correctCount': correctCount,
+        'totalItems': totalItems,
+        'completedAtIso': completedAtIso,
+      };
+
+  factory DiagnosticAssessmentRecord.fromJson(Map<String, dynamic> json) {
+    final rawSelected = json['selectedAnswers'] as Map? ?? const {};
+    final rawComponents = (json['componentBreakdown'] as List?) ?? const [];
+    return DiagnosticAssessmentRecord(
+      pathwayId: json['pathwayId'] as String? ?? 'core_foundation',
+      pathwayTitle: json['pathwayTitle'] as String? ?? 'Core LET Foundation',
+      questionIds: ((json['questionIds'] as List?) ?? const []).cast<String>(),
+      selectedAnswers: {
+        for (final e in rawSelected.entries)
+          e.key.toString(): (e.value as num).toInt(),
+      },
+      missedQuestionIds:
+          ((json['missedQuestionIds'] as List?) ?? const []).cast<String>(),
+      missedTopics:
+          ((json['missedTopics'] as List?) ?? const []).cast<String>(),
+      componentBreakdown: rawComponents
+          .whereType<Map>()
+          .map(
+            (m) => DiagnosticComponentScore.fromJson(
+              Map<String, dynamic>.from(m),
+            ),
+          )
+          .toList(growable: false),
+      correctCount: (json['correctCount'] as num?)?.toInt() ?? 0,
+      totalItems: (json['totalItems'] as num?)?.toInt() ?? 5,
+      completedAtIso:
+          json['completedAtIso'] as String? ?? DateTime.now().toIso8601String(),
     );
   }
 }

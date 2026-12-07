@@ -215,8 +215,8 @@ void main() {
     await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    // Advances smoothly into existing Stage 3: Warm-Up Intro
-    expect(find.text('How about a little warm-up exercise?'), findsOneWidget);
+    // Advances smoothly into existing Stage 3: Diagnostic Assessment Intro
+    expect(find.text("Let's discover what you already know!"), findsOneWidget);
     expect(state.educationCourse, 'BSED');
     expect(state.curriculumCode, 'old');
     expect(state.major, 'MAPEH');

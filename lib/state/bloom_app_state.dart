@@ -36,6 +36,7 @@ class BloomAppState extends ChangeNotifier {
   int _onboardingStage = 0; // 0=welcome,1=name,2=track,3=warmupIntro,4=exam,5=result,6=done
   int _warmupScoreCorrect = 0;
   int _warmupScoreTotal = 5;
+  DiagnosticAssessmentRecord? _initialDiagnosticResult;
   bool _showHomeFeatureTour = false;
   String? _accountUserId;
   bool _isPreviewMode = false;
@@ -223,6 +224,8 @@ class BloomAppState extends ChangeNotifier {
   int _studyReminderMinute = 0;
   bool _defaultInstantFeedback = true;
   bool _notificationPromptShown = false;
+  NotificationPermissionStatus _notificationPermissionStatus =
+      NotificationPermissionStatus.unsupported;
   String? _profilePhotoPath;
   String? _coverPhotoPath;
   String _profileBio = '';
@@ -243,6 +246,21 @@ class BloomAppState extends ChangeNotifier {
   int get onboardingStage => _onboardingStage;
   int get warmupScoreCorrect => _warmupScoreCorrect;
   int get warmupScoreTotal => _warmupScoreTotal;
+  DiagnosticAssessmentRecord? get initialDiagnosticResult =>
+      _initialDiagnosticResult;
+
+  /// Persists the completed Stage 4 Initial Diagnostic Assessment offline-first
+  /// and advances the onboarding checkpoint to Stage 5 (Diagnostic Results).
+  Future<void> saveInitialDiagnosticResult(
+    DiagnosticAssessmentRecord record,
+  ) async {
+    _initialDiagnosticResult = record;
+    _warmupScoreCorrect = record.correctCount;
+    _warmupScoreTotal = record.totalItems;
+    _onboardingStage = 5;
+    notifyListeners();
+    await _saveToStorage();
+  }
   bool get showHomeFeatureTour => _showHomeFeatureTour;
 
   bool consumePendingStarterWarmup() {
@@ -354,6 +372,12 @@ class BloomAppState extends ChangeNotifier {
   int get studyReminderMinute => _studyReminderMinute;
   bool get defaultInstantFeedback => _defaultInstantFeedback;
   bool get notificationPromptShown => _notificationPromptShown;
+  NotificationPermissionStatus get notificationPermissionStatus =>
+      _notificationPermissionStatus;
+  bool get isDailyReminderPausedBySystem =>
+      _studyRemindersEnabled &&
+      _notificationPermissionStatus != NotificationPermissionStatus.granted &&
+      _notificationPermissionStatus != NotificationPermissionStatus.unsupported;
   String? get profilePhotoPath => _profilePhotoPath;
   String? get coverPhotoPath => _coverPhotoPath;
   String get profileBio => _profileBio;
@@ -705,6 +729,16 @@ class BloomAppState extends ChangeNotifier {
 
   List<LptQuestion> questionsByIds(List<String> ids) {
     final map = _questionsById;
+    return ids.map((id) => map[id]).whereType<LptQuestion>().toList();
+  }
+
+  /// Resolves questions by ID across the full bundled + cached bank (used for
+  /// reviewing missed items from the Initial Diagnostic Assessment).
+  List<LptQuestion> questionsByIdsAnyPool(List<String> ids) {
+    final map = <String, LptQuestion>{
+      for (final q in LptContentBank.questions) q.id: q,
+      for (final q in _remoteCmsQuestions) q.id: q,
+    };
     return ids.map((id) => map[id]).whereType<LptQuestion>().toList();
   }
 
@@ -1164,28 +1198,137 @@ class BloomAppState extends ChangeNotifier {
     await _saveToStorage();
   }
 
+  /// Refreshes OS notification permission status without requesting permission,
+  /// then reconciles the native Daily Study Reminder alarm with the user's
+  /// preserved preference:
+  /// - If permission is granted and [studyRemindersEnabled] is true -> resumes/updates alarm.
+  /// - If permission is revoked and [studyRemindersEnabled] is true -> cancels pending alarm
+  ///   while preserving [studyRemindersEnabled] and preferred time.
+  /// - If [studyRemindersEnabled] is false -> never schedules any reminder.
+  Future<NotificationPermissionStatus>
+      refreshNotificationPermissionAndSync() async {
+    final status = await HomeWidgetBridge.getNotificationPermissionStatus();
+    final changed = _notificationPermissionStatus != status;
+    _notificationPermissionStatus = status;
+    if (changed) notifyListeners();
+
+    if (status == NotificationPermissionStatus.unsupported) {
+      return status;
+    }
+
+    if (_studyRemindersEnabled) {
+      if (status.isGranted) {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: true,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+        );
+      } else {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: false,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+          cancelOnly: true,
+        );
+      }
+    }
+    return status;
+  }
+
+  /// Requests Android notification permission ONLY in response to an explicit
+  /// user action (Stage 8 "Enable Reminder" or Settings "Allow" / toggle).
+  /// Never calls runtime permission request when blocked at app level or
+  /// permanently denied.
+  Future<NotificationPermissionStatus>
+      requestNotificationPermissionExplicitly() async {
+    final current = await HomeWidgetBridge.getNotificationPermissionStatus();
+    if (current.isGranted ||
+        current.requiresSystemSettings ||
+        current == NotificationPermissionStatus.unsupported) {
+      if (_notificationPermissionStatus != current) {
+        _notificationPermissionStatus = current;
+        notifyListeners();
+      }
+      return current;
+    }
+
+    await HomeWidgetBridge.requestNotificationPermission();
+    final updated = await HomeWidgetBridge.getNotificationPermissionStatus();
+    if (_notificationPermissionStatus != updated) {
+      _notificationPermissionStatus = updated;
+      notifyListeners();
+    }
+    return updated;
+  }
+
   Future<void> setStudyRemindersEnabled(bool value) async {
     _studyRemindersEnabled = value;
     notifyListeners();
     await _saveToStorage();
-    await HomeWidgetBridge.scheduleDailyReminder(
-      enabled: _studyRemindersEnabled,
-      hour: _studyReminderHour,
-      minute: _studyReminderMinute,
-    );
+
+    if (value) {
+      final status = await HomeWidgetBridge.getNotificationPermissionStatus();
+      final changed = _notificationPermissionStatus != status;
+      _notificationPermissionStatus = status;
+      if (changed) notifyListeners();
+
+      if (status.isGranted) {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: true,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+        );
+      } else if (status != NotificationPermissionStatus.unsupported) {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: false,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+          cancelOnly: true,
+        );
+      }
+    } else {
+      await HomeWidgetBridge.scheduleDailyReminder(
+        enabled: false,
+        hour: _studyReminderHour,
+        minute: _studyReminderMinute,
+      );
+    }
   }
 
-  Future<void> setStudyReminderTime(int hour, int minute) async {
+  Future<void> setStudyReminderTime(
+    int hour,
+    int minute, {
+    bool enableIfDisabled = false,
+  }) async {
     _studyReminderHour = hour.clamp(0, 23);
     _studyReminderMinute = minute.clamp(0, 59);
-    _studyRemindersEnabled = true;
+    if (enableIfDisabled) {
+      _studyRemindersEnabled = true;
+    }
     notifyListeners();
     await _saveToStorage();
-    await HomeWidgetBridge.scheduleDailyReminder(
-      enabled: true,
-      hour: _studyReminderHour,
-      minute: _studyReminderMinute,
-    );
+
+    if (_studyRemindersEnabled) {
+      final status = await HomeWidgetBridge.getNotificationPermissionStatus();
+      final changed = _notificationPermissionStatus != status;
+      _notificationPermissionStatus = status;
+      if (changed) notifyListeners();
+
+      if (status.isGranted) {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: true,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+        );
+      } else if (status != NotificationPermissionStatus.unsupported) {
+        await HomeWidgetBridge.scheduleDailyReminder(
+          enabled: false,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+          cancelOnly: true,
+        );
+      }
+    }
   }
 
   Future<void> markNotificationPromptShown() async {
@@ -1342,6 +1485,13 @@ class BloomAppState extends ChangeNotifier {
         _warmupScoreCorrect =
             (map['warmupScoreCorrect'] as num?)?.toInt() ?? 0;
         _warmupScoreTotal = (map['warmupScoreTotal'] as num?)?.toInt() ?? 5;
+        if (map['initialDiagnosticResult'] is Map) {
+          _initialDiagnosticResult = DiagnosticAssessmentRecord.fromJson(
+            Map<String, dynamic>.from(map['initialDiagnosticResult'] as Map),
+          );
+        } else {
+          _initialDiagnosticResult = null;
+        }
         _accountUserId = map['accountUserId'] as String?;
         _isVerifyLaterSession = map['isVerifyLaterSession'] as bool? ?? false;
         _pendingVerificationEmail = map['pendingVerificationEmail'] as String?;
@@ -1563,6 +1713,7 @@ class BloomAppState extends ChangeNotifier {
     _onboardingStage = 0;
     _warmupScoreCorrect = 0;
     _warmupScoreTotal = 5;
+    _initialDiagnosticResult = null;
     _showHomeFeatureTour = false;
     _learnerName = '';
     _level = LptLevel.secondary;
@@ -2163,6 +2314,7 @@ class BloomAppState extends ChangeNotifier {
         'onboardingStage': _onboardingStage,
         'warmupScoreCorrect': _warmupScoreCorrect,
         'warmupScoreTotal': _warmupScoreTotal,
+        'initialDiagnosticResult': _initialDiagnosticResult?.toJson(),
         'accountUserId': _accountUserId,
         'isVerifyLaterSession': _isVerifyLaterSession,
         'pendingVerificationEmail': _pendingVerificationEmail,
@@ -2562,6 +2714,7 @@ class BloomAppState extends ChangeNotifier {
     _onboardingStage = 0;
     _warmupScoreCorrect = 0;
     _warmupScoreTotal = 5;
+    _initialDiagnosticResult = null;
     _showHomeFeatureTour = false;
       _learnerName = '';
     }
