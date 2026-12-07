@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -104,6 +105,90 @@ class BloomAppState extends ChangeNotifier {
   bool _hasPendingLocalSave = false;
   bool _isDisposed = false;
   StreamSubscription<AuthState>? _authSub;
+  RealtimeChannel? _activeSessionChannel;
+  String? _localDeviceSessionId;
+  String? _sessionDisplacedNotice;
+  bool _claimingDeviceSession = false;
+
+  String? get sessionDisplacedNotice => _sessionDisplacedNotice;
+  String? get localDeviceSessionId => _localDeviceSessionId;
+
+  void clearSessionDisplacedNotice() {
+    if (_sessionDisplacedNotice == null) return;
+    _sessionDisplacedNotice = null;
+    notifyListeners();
+  }
+
+  static String _generateDeviceSessionId() {
+    final rng = Random.secure();
+    final bytes = List<int>.generate(16, (_) => rng.nextInt(256));
+    return bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
+  }
+
+  void _ensureActiveSessionListener() {
+    if (_activeSessionChannel != null || !_sync.isSignedIn || _isPreviewMode) {
+      return;
+    }
+    _activeSessionChannel = _sync.subscribeToActiveSessionChanges(
+      onSessionChanged: (remoteSessionId) {
+        if (_isDisposed || _claimingDeviceSession) return;
+        if (_localDeviceSessionId != null &&
+            remoteSessionId != _localDeviceSessionId) {
+          unawaited(signOut(displaced: true));
+        }
+      },
+    );
+  }
+
+  void _teardownActiveSessionListener() {
+    final ch = _activeSessionChannel;
+    _activeSessionChannel = null;
+    if (ch != null) {
+      unawaited(_sync.unsubscribeChannel(ch));
+    }
+  }
+
+  /// Claims this device as the sole active device for the signed-in account,
+  /// revoking other devices' sessions and updating `user_profiles.active_session_id`.
+  Future<void> _claimLocalDeviceSession() async {
+    if (!_sync.isSignedIn || _isPreviewMode) return;
+    _claimingDeviceSession = true;
+    try {
+      _localDeviceSessionId = _generateDeviceSessionId();
+      _sessionDisplacedNotice = null;
+      await _saveToStorage();
+      await _sync.claimSingleDeviceSession(_localDeviceSessionId!);
+      _ensureActiveSessionListener();
+    } finally {
+      _claimingDeviceSession = false;
+    }
+  }
+
+  /// Verifies that this device is still the sole active session for the account.
+  /// Returns `false` (and signs out locally with a notice) if another device
+  /// has logged into this account; returns `true` if valid or offline.
+  Future<bool> verifySingleDeviceSession({String? knownRemoteSessionId}) async {
+    if (!_sync.isSignedIn || _isPreviewMode || _claimingDeviceSession) {
+      return true;
+    }
+    final remote = knownRemoteSessionId ?? await _sync.fetchActiveSessionId();
+    if (_isDisposed || !_sync.isSignedIn) return false;
+    if (remote == null || remote.isEmpty) {
+      // Upgraded or first-time session with no token recorded yet — claim it.
+      if (_localDeviceSessionId == null) {
+        await _claimLocalDeviceSession();
+      } else {
+        unawaited(_sync.claimSingleDeviceSession(_localDeviceSessionId!));
+      }
+      return true;
+    }
+    if (_localDeviceSessionId == null || remote != _localDeviceSessionId) {
+      await signOut(displaced: true);
+      return false;
+    }
+    _ensureActiveSessionListener();
+    return true;
+  }
 
   @override
   void notifyListeners() {
@@ -120,19 +205,30 @@ class BloomAppState extends ChangeNotifier {
       if (_isDisposed) return;
       if (authState.event == AuthChangeEvent.signedIn) {
         final uid = _sync.userId;
-        if (uid != null && uid != _accountUserId) {
+        final switchedAccount = uid != null && uid != _accountUserId;
+        if (switchedAccount) {
           _clearAccountLocalState();
           _accountUserId = uid;
         }
         _isPreviewMode = false;
         _isVerifyLaterSession = false;
         _pendingVerificationEmail = null;
+        _sessionDisplacedNotice = null;
         if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
           _learnerName = _sync.userFullName!;
         }
         notifyListeners();
-        unawaited(syncWithCloud());
+        if (switchedAccount || _localDeviceSessionId == null) {
+          unawaited(
+            _claimLocalDeviceSession().then((_) => syncWithCloud()),
+          );
+        } else {
+          _ensureActiveSessionListener();
+          unawaited(syncWithCloud());
+        }
       } else if (authState.event == AuthChangeEvent.signedOut) {
+        _teardownActiveSessionListener();
+        _localDeviceSessionId = null;
         _isPreviewMode = false;
         _isVerifyLaterSession = false;
         _pendingVerificationEmail = null;
@@ -158,6 +254,10 @@ class BloomAppState extends ChangeNotifier {
       final active = await _sync.verifyActiveAccount();
       if (!active && !_isDisposed) {
         await signOut();
+        return online;
+      }
+      final soleDevice = await verifySingleDeviceSession();
+      if (!soleDevice || _isDisposed) {
         return online;
       }
     }
@@ -207,6 +307,7 @@ class BloomAppState extends ChangeNotifier {
     _isDisposed = true;
     _authSub?.cancel();
     _authSub = null;
+    _teardownActiveSessionListener();
     if (_saveDebounceTimer?.isActive ?? false) {
       _saveDebounceTimer?.cancel();
       unawaited(_saveToStorage());
@@ -1556,6 +1657,7 @@ class BloomAppState extends ChangeNotifier {
           );
         _notificationPromptShown =
             map['notificationPromptShown'] as bool? ?? false;
+        _localDeviceSessionId = map['localDeviceSessionId'] as String?;
         _widgetSubjectFilter =
             map['widgetSubjectFilter'] as String? ?? 'adaptive';
         _widgetShowStreak = map['widgetShowStreak'] as bool? ?? true;
@@ -1704,6 +1806,7 @@ class BloomAppState extends ChangeNotifier {
     }
 
     if (_sync.isSignedIn) {
+      _ensureActiveSessionListener();
       unawaited(syncWithCloud());
     }
   }
@@ -1833,6 +1936,7 @@ class BloomAppState extends ChangeNotifier {
       _learnerName = _sync.userFullName!;
     }
     await _saveToStorage();
+    await _claimLocalDeviceSession();
     await syncWithCloud();
     notifyListeners();
   }
@@ -1869,6 +1973,7 @@ class BloomAppState extends ChangeNotifier {
       _learnerName = _sync.userFullName!;
     }
     await _saveToStorage();
+    await _claimLocalDeviceSession();
     await syncWithCloud();
     notifyListeners();
   }
@@ -1890,9 +1995,10 @@ class BloomAppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool displaced = false}) async {
+    _teardownActiveSessionListener();
     try {
-      await _sync.signOut();
+      await _sync.signOut(localOnly: true);
     } catch (_) {
       // Allow clean local logout even when offline
     } finally {
@@ -1900,9 +2006,22 @@ class BloomAppState extends ChangeNotifier {
       _isVerifyLaterSession = false;
       _pendingVerificationEmail = null;
       _accountUserId = null;
+      _localDeviceSessionId = null;
       _syncQueuedAfterCurrent = false;
+      _sessionDisplacedNotice = displaced
+          ? 'You were signed out because this account was logged in on another device.'
+          : null;
       _clearAccountLocalState();
       _remoteCmsQuestions.clear();
+      // Cancel any scheduled native Android reminder so a logged-out device
+      // never receives study alerts.
+      unawaited(
+        HomeWidgetBridge.scheduleDailyReminder(
+          enabled: false,
+          hour: _studyReminderHour,
+          minute: _studyReminderMinute,
+        ),
+      );
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.remove(_storageKey);
@@ -1985,6 +2104,17 @@ class BloomAppState extends ChangeNotifier {
         if (snapshot.hasAnyData) {
           final profile = snapshot.profile;
           if (profile != null) {
+            final remoteSessionId =
+                (profile['active_session_id'] as String?)?.trim();
+            if (remoteSessionId != null &&
+                remoteSessionId.isNotEmpty &&
+                !_claimingDeviceSession) {
+              if (_localDeviceSessionId == null ||
+                  remoteSessionId != _localDeviceSessionId) {
+                await signOut(displaced: true);
+                return;
+              }
+            }
             final cloudName = (profile['learner_name'] as String?)?.trim();
             if (cloudName != null && cloudName.isNotEmpty) {
               _learnerName = cloudName;
@@ -2350,6 +2480,7 @@ class BloomAppState extends ChangeNotifier {
         'featuredMilestoneIds': _featuredMilestoneIds,
         'profilePosts': _profilePosts.map((p) => p.toJson()).toList(),
         'notificationPromptShown': _notificationPromptShown,
+        'localDeviceSessionId': _localDeviceSessionId,
         'widgetSubjectFilter': _widgetSubjectFilter,
         'widgetShowStreak': _widgetShowStreak,
         'widgetDarkTheme': _widgetDarkTheme,
@@ -2476,6 +2607,8 @@ class BloomAppState extends ChangeNotifier {
       _inProgressDraft = null;
       _pathwayNeedsClarification = false;
       _contentMajorTag = null;
+      _educationCourse = _level == LptLevel.elementary ? 'BEED' : 'BSED';
+      _curriculumCode = '';
     }
     if (clearExamDate) {
       _targetExamDate = null;

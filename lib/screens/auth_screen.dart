@@ -98,6 +98,13 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   void initState() {
     super.initState();
+    final displaced = widget.appState.sessionDisplacedNotice;
+    if (displaced != null && displaced.isNotEmpty) {
+      _infoText = displaced;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        widget.appState.clearSessionDisplacedNotice();
+      });
+    }
     _loadLiveLearnerCount();
   }
 

@@ -942,7 +942,7 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
   }
 
   @override
-  Future<void> signOut() async {
+  Future<void> signOut({bool localOnly = true}) async {
     _uid = null;
     _email = null;
   }

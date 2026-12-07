@@ -224,15 +224,105 @@ class SupabaseSyncService {
     );
   }
 
-  Future<void> signOut() async {
+  Future<void> signOut({bool localOnly = true}) async {
     try {
       final client = _client;
       if (client != null) {
-        await client.auth.signOut();
+        await client.auth.signOut(
+          scope: localOnly ? SignOutScope.local : SignOutScope.global,
+        );
       }
     } finally {
       await _secureStorage.removePersistedSession();
     }
+  }
+
+  /// Claims this device as the sole active session for the signed-in account:
+  /// 1) Revokes refresh tokens on all other devices via SignOutScope.others.
+  /// 2) Records [sessionId] in `public.user_profiles.active_session_id` so
+  ///    older devices detect displacement immediately (via Realtime or next sync).
+  Future<void> claimSingleDeviceSession(String sessionId) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null || sessionId.isEmpty) return;
+    try {
+      await client.auth.signOut(scope: SignOutScope.others);
+    } catch (_) {
+      // Non-fatal if network hiccups; active_session_id still enforces displacement.
+    }
+    try {
+      final nowIso = DateTime.now().toUtc().toIso8601String();
+      await client.from('user_profiles').upsert({
+        'user_id': user.id,
+        'active_session_id': sessionId,
+        'active_session_updated_at': nowIso,
+        'updated_at': nowIso,
+      });
+    } catch (_) {
+      // Will retry on next online sync.
+    }
+  }
+
+  /// Fetches the currently active device session token for this account.
+  /// Returns `null` when offline/unreachable or if no session token is set yet.
+  Future<String?> fetchActiveSessionId() async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return null;
+    try {
+      final rows = await client
+          .from('user_profiles')
+          .select('active_session_id')
+          .eq('user_id', user.id)
+          .limit(1);
+      if (rows.isEmpty) return null;
+      final raw = rows.first['active_session_id'] as String?;
+      return (raw != null && raw.trim().isNotEmpty) ? raw.trim() : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Subscribes to Realtime updates on `public.user_profiles` for the signed-in
+  /// user so an online device is signed out immediately if another device logs in.
+  RealtimeChannel? subscribeToActiveSessionChanges({
+    required void Function(String remoteSessionId) onSessionChanged,
+  }) {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null) return null;
+    try {
+      final channel = client.channel('bloom_active_session_${user.id}');
+      channel
+          .onPostgresChanges(
+            event: PostgresChangeEvent.update,
+            schema: 'public',
+            table: 'user_profiles',
+            filter: PostgresChangeFilter(
+              type: PostgresChangeFilterType.eq,
+              column: 'user_id',
+              value: user.id,
+            ),
+            callback: (payload) {
+              final raw = payload.newRecord['active_session_id'] as String?;
+              if (raw != null && raw.trim().isNotEmpty) {
+                onSessionChanged(raw.trim());
+              }
+            },
+          )
+          .subscribe();
+      return channel;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> unsubscribeChannel(RealtimeChannel? channel) async {
+    final client = _client;
+    if (client == null || channel == null) return;
+    try {
+      await client.removeChannel(channel);
+    } catch (_) {}
   }
 
   Future<List<LptQuestion>> fetchPublishedCmsQuestions({
