@@ -28,7 +28,7 @@
     let isDrill = false;
 
     const INTERACTIVE_SELECTOR =
-      'button, a, [role="button"], input, select, textarea, label, .flashcard, .tour-btn, .pathway-chip, .deck-filter-btn, .dl-tab-btn';
+      'button, a, [role="button"], input, select, textarea, label, .flashcard, .feature-step-card, .pathway-chip, .deck-filter-btn, .dl-tab-btn';
 
     function updateHoverState(target) {
       const overInteractive = Boolean(target && target.closest && target.closest(INTERACTIVE_SELECTOR));
@@ -553,116 +553,139 @@
   renderHeroFeed();
 
   /* =========================================================================
-   * 6. INTERACTIVE FEATURES SHOWCASE (6 Real Built-In App Features)
+   * 6. SCROLL-ANIMATED FEATURES SHOWCASE & STICKY CELLPHONE EMULATOR
    * ========================================================================= */
-  const tourData = {
-    autosave: {
-      icon: 'bolt',
-      title: 'Auto-Save Drills & Timed Mock Exams',
-      sub: 'PracticeQuizScreen • Auto-saved on every tap & app pause',
-      badge: 'Live in App',
-      body: 'Pick 5, 10, 15, or All items across GenEd, ProfEd, or your Major, toggle Instant Feedback & Rationales, and jump via the Question Navigator grid. Every answer and timer tick auto-saves live—reopen the app anytime and tap Continue to pick up right where you stopped.',
-      highlights: ['Instant Rationale Toggle', 'Continue / Later / Discard Pop-up', 'Countdown Auto-Submit'],
-      previewTitle: 'InProgressQuizDraft Auto-Resume',
-      previewSub: 'Saves answers, question index & remaining seconds on every tap',
-      previewMetric: '0 Lost'
-    },
-    scoring: {
-      icon: 'calculate',
-      title: 'PRC Weighted Rating & 50% Floor Rule',
-      sub: 'QuizResultScreen & MyProgressScreen • Real PRC Grading',
-      badge: 'PRC Accurate',
-      body: 'No generic raw percentages. Bloom LPT computes your true PRC LET rating—40% GenEd / 60% ProfEd for BEEd or 20% GenEd / 40% ProfEd / 40% Major for Secondary degrees—enforces the 50% subject floor rule, and applies a 2-Retake Review Lock so you review rationales before retrying.',
-      highlights: ['75% Passing Benchmark', '50% Subject Floor Alert', '2-Retake Review Lock'],
-      previewTitle: 'True PRC Weighting Engine',
-      previewSub: 'Flags any subject below 50% even if overall average ≥ 75%',
-      previewMetric: '75% / 50%'
-    },
-    diagnostic: {
-      icon: 'history_edu',
-      title: '5-Item Diagnostic & Mistake Notebook',
-      sub: 'Pathway-Aware Onboarding + Review My Mistakes',
-      badge: 'Pathway-Aware',
-      body: 'Begin onboarding with a fast 5-question Initial Diagnostic matched to your exact degree and major—with honest feedback (never a fake 75% claim on 5 items). Missed questions and bookmarks flow directly into Review My Mistakes for targeted weak-topic recovery.',
-      highlights: ['5-Item Diagnostic Onboarding', 'Review My Mistakes', 'Bookmarks & Weak-Topic Drills'],
-      previewTitle: 'Focused Competency Recovery',
-      previewSub: 'Every missed item saved automatically with plain-language rationale',
-      previewMetric: '5-Item Start'
-    },
-    streaks: {
-      icon: 'local_fire_department',
-      title: 'Study Streaks, 7 PM Reminders & Widget',
-      sub: 'Calendar Streaks + Opt-In Notifications + Android Home Widget',
-      badge: 'Daily Habit',
-      body: 'Build a real 15-minute daily habit with automatic midnight calendar streak reconciliation and personal-best tracking. Opt in to gentle 7:00 PM Daily Study Reminders (respecting Android permissions) and glance at your daily quiz right from our Android Home Screen Widget.',
-      highlights: ['Midnight Streak Reconciliation', 'Opt-In 7:00 PM Reminder', 'Android Home Screen Widget'],
-      previewTitle: 'HomeWidgetBridge + Streak Engine',
-      previewSub: 'Daily drill prompt on your home screen + personal best record',
-      previewMetric: '7:00 PM'
-    },
-    offline: {
-      icon: 'cloud_done',
-      title: 'Offline-First Sync & Single-Device Guard',
-      sub: 'Supabase Cloud + EN/FIL + Dark Mode + Active Session Lock',
-      badge: 'Offline-Ready',
-      body: 'Review on the jeepney or without Wi-Fi—your cached questions, quiz drafts, and progress stay available offline and auto-reconnect to Supabase every 15 seconds. Includes Email OTP signup, English/Filipino toggle, Dark Mode, Reduced Motion, natural Android Back history, and Single Active Device security.',
-      highlights: ['15s Auto-Reconnect Sync', 'EN / FIL & Dark Mode', 'Single Active Device Lock'],
-      previewTitle: 'Realtime Session Displacement',
-      previewSub: 'One active login per account keeps your study progress conflict-free',
-      previewMetric: 'Offline OK'
-    },
-    feed: {
-      icon: 'local_florist',
-      title: 'Bloom Feed & Shareable Story Cards',
-      sub: 'Pure-Text Mnemonic Threads + 3-Vibe Milestone Cards',
-      badge: 'Text-Only',
-      body: 'Share Republic Act mnemonics, ask quick ProfEd questions, and tap the yellow daisy on helpful tips without noisy image clutter. Celebrate quiz milestones with built-in Share Story Cards in 3 signature vibes—Dark Espresso, Sunflower, and Paper.',
-      highlights: ['Pure-Text Study Threads', 'Yellow Daisy Likes', '3-Vibe Story Cards'],
-      previewTitle: 'ShareStoryScreen Export',
-      previewSub: 'Dark Espresso, Sunflower & Paper cards ready for IG/FB Stories',
-      previewMetric: '3 Vibes'
+  const featureCards = Array.from(document.querySelectorAll('.feature-step-card[data-feature-step]'));
+  const phoneScreens = Array.from(document.querySelectorAll('.phone-screen[data-phone-screen]'));
+  const phoneTabs = Array.from(document.querySelectorAll('#phone-bottom-nav .phone-nav-tab'));
+  const phoneDotsWrap = document.getElementById('phone-dots');
+  const phoneStepLabel = document.getElementById('phone-step-label');
+  const phonePrevBtn = document.getElementById('phone-prev-btn');
+  const phoneNextBtn = document.getElementById('phone-next-btn');
+  const phoneEmulatorEl = document.getElementById('phone-emulator');
+
+  if (featureCards.length && phoneScreens.length) {
+    const stepKeys = featureCards.map((c) => c.getAttribute('data-feature-step'));
+    let activeStepIdx = 0;
+    let pulseTimer = null;
+
+    // Build 6 interactive dots under the phone emulator
+    const dotBtns = [];
+    if (phoneDotsWrap) {
+      phoneDotsWrap.innerHTML = '';
+      stepKeys.forEach((key, idx) => {
+        const dot = document.createElement('button');
+        dot.type = 'button';
+        dot.setAttribute('aria-label', `Show feature ${idx + 1}`);
+        dot.className = 'h-2 rounded-full transition-all duration-300';
+        dot.addEventListener('click', () => {
+          setActiveFeature(idx, true);
+          featureCards[idx].scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
+        });
+        phoneDotsWrap.appendChild(dot);
+        dotBtns.push(dot);
+      });
     }
-  };
 
-  const tourIcon = document.getElementById('tour-icon');
-  const tourTitle = document.getElementById('tour-title');
-  const tourSub = document.getElementById('tour-sub');
-  const tourBadge = document.getElementById('tour-badge');
-  const tourBody = document.getElementById('tour-body');
-  const tourHighlights = document.getElementById('tour-highlights');
-  const tourPreview = document.getElementById('tour-preview');
+    function setActiveFeature(idx, animatePulse) {
+      const clamped = Math.max(0, Math.min(stepKeys.length - 1, idx));
+      const changed = clamped !== activeStepIdx;
+      activeStepIdx = clamped;
+      const activeKey = stepKeys[clamped];
 
-  document.querySelectorAll('.tour-btn').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const item = tourData[btn.getAttribute('data-tour')];
-      if (!item) return;
-
-      document.querySelectorAll('.tour-btn').forEach((b) => {
-        const active = b === btn;
-        b.className = active
-          ? 'tour-btn text-left px-4 py-3 rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-3 transition-colors duration-state-change'
-          : 'tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary';
-        const titleEl = b.querySelector('p:first-child');
-        const subEl = b.querySelector('p:last-child');
-        const arrowEl = b.querySelector('.material-symbols-outlined');
-        if (titleEl) titleEl.className = active ? 'font-title text-title-md' : 'font-title text-title-md text-secondary';
-        if (subEl) subEl.className = active ? 'font-body text-[13px] leading-[18px]' : 'font-body text-[13px] leading-[18px] text-on-surface-variant';
-        if (arrowEl) arrowEl.className = active ? 'material-symbols-outlined text-title-lg' : 'material-symbols-outlined text-title-lg text-on-surface-variant';
+      // 1. Update feature story cards
+      featureCards.forEach((card, i) => {
+        const active = i === clamped;
+        card.classList.toggle('is-active', active);
+        const badge = card.querySelector('span:first-child');
+        if (badge) {
+          badge.classList.toggle('bg-primary', active);
+          badge.classList.toggle('border', active);
+          badge.classList.toggle('border-secondary', active);
+          badge.classList.toggle('bg-primary-container', !active);
+        }
       });
 
-      tourIcon.querySelector('span').textContent = item.icon;
-      tourTitle.textContent = item.title;
-      tourSub.textContent = item.sub;
-      tourBadge.textContent = item.badge;
-      tourBody.textContent = item.body;
-      tourHighlights.innerHTML = item.highlights
-        .map((h) => `<span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">${h}</span>`)
-        .join('');
-      tourPreview.querySelector('p:first-child').textContent = item.previewTitle;
-      tourPreview.querySelector('p:last-child').textContent = item.previewSub;
-      tourPreview.querySelector('span').textContent = item.previewMetric;
+      // 2. Update directional phone screen transitions
+      phoneScreens.forEach((screen) => {
+        const key = screen.getAttribute('data-phone-screen');
+        const screenIdx = stepKeys.indexOf(key);
+        const isActive = screenIdx === clamped;
+        const isAbove = screenIdx < clamped;
+        screen.classList.toggle('is-active', isActive);
+        screen.classList.toggle('is-above', isAbove);
+      });
+
+      // 3. Highlight matching 4-tab bottom nav inside phone
+      const targetTab = featureCards[clamped].getAttribute('data-phone-target-tab') || 'home';
+      phoneTabs.forEach((tab) => {
+        const isCurrent = tab.getAttribute('data-phone-tab') === targetTab;
+        tab.classList.toggle('text-secondary', isCurrent);
+        tab.classList.toggle('font-bold', isCurrent);
+        tab.classList.toggle('text-on-surface-variant', !isCurrent);
+      });
+
+      // 4. Update pager dots & counter
+      dotBtns.forEach((dot, i) => {
+        const active = i === clamped;
+        dot.style.width = active ? '22px' : '8px';
+        dot.style.backgroundColor = active ? '#3A1D0C' : '#E2C98A';
+      });
+
+      if (phoneStepLabel) {
+        phoneStepLabel.textContent = `0${clamped + 1} / 0${stepKeys.length}`;
+      }
+
+      // 5. Subtle tactile phone bounce on screen switch
+      if (changed && animatePulse && phoneEmulatorEl && !reducedMotion) {
+        phoneEmulatorEl.style.transform = 'translateY(-4px) scale(1.012)';
+        clearTimeout(pulseTimer);
+        pulseTimer = setTimeout(() => {
+          phoneEmulatorEl.style.transform = '';
+        }, 260);
+      }
+    }
+
+    // Click any story card to lock/show its exact phone screen
+    featureCards.forEach((card, idx) => {
+      card.addEventListener('click', () => {
+        setActiveFeature(idx, true);
+      });
     });
-  });
+
+    // Prev / Next buttons under the phone
+    if (phonePrevBtn) {
+      phonePrevBtn.addEventListener('click', () => {
+        const prev = (activeStepIdx - 1 + stepKeys.length) % stepKeys.length;
+        setActiveFeature(prev, true);
+      });
+    }
+    if (phoneNextBtn) {
+      phoneNextBtn.addEventListener('click', () => {
+        const next = (activeStepIdx + 1) % stepKeys.length;
+        setActiveFeature(next, true);
+      });
+    }
+
+    // Scroll-driven automatic phone screen sync as user scrolls through the 6 feature cards
+    if ('IntersectionObserver' in window) {
+      const featureObserver = new IntersectionObserver(
+        (entries) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const idx = featureCards.indexOf(entry.target);
+            if (idx !== -1 && idx !== activeStepIdx) {
+              setActiveFeature(idx, true);
+            }
+          });
+        },
+        { rootMargin: '-34% 0px -38% 0px', threshold: 0.1 }
+      );
+      featureCards.forEach((card) => featureObserver.observe(card));
+    }
+
+    setActiveFeature(0, false);
+  }
 
   /* =========================================================================
    * 7. PRC RES. NO. 2053(A) 8-DEGREE & 17-SPECIALIZATION PATHWAY EXPLORER

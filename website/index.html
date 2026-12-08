@@ -356,9 +356,9 @@
         </div>
       </section>
 
-      <!-- SECTION 1: FEATURES (6 Real Unique App Features — Interactive Showcase) -->
-      <section id="features" class="relative py-14 md:py-16 bg-surface overflow-hidden">
-        <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
+      <!-- SECTION 1: FEATURES (Scroll-Animated Showcase + Sticky Cellphone Emulator) -->
+      <section id="features" class="relative py-16 md:py-24 bg-surface overflow-x-clip">
+        <div class="interactive-bg-layer absolute inset-0 z-0 overflow-hidden" aria-hidden="true">
           <svg data-parallax="20" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-8 right-6 md:top-12 md:right-10 w-20 h-20 md:w-28 md:h-28 text-primary" viewBox="0 0 24 24" fill="none">
             <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1" fill="currentColor">
               <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
@@ -378,99 +378,478 @@
           </svg>
         </div>
 
-        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
-          <!-- Left: 6 Unique Built-In App Features -->
-          <div class="reveal reveal-left lg:col-span-5 flex flex-col gap-2.5">
-            <span class="font-label text-label-md text-secondary">Built Inside Bloom LPT</span>
-            <h2 class="font-headline text-headline-lg text-secondary">
-              Unique features crafted for real LET prep
-            </h2>
-            <p class="font-body text-body-md text-on-surface-variant pb-2">
-              Every feature below is live in our Flutter Android &amp; iOS build — click any feature to inspect how it works.
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-10 md:gap-14">
+          <!-- Section Header -->
+          <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div class="max-w-2xl">
+              <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm mb-2">
+                <span class="material-symbols-outlined text-label-lg" aria-hidden="true">smartphone</span>
+                <span>Interactive App Walkthrough • Scroll to Explore</span>
+              </span>
+              <h2 class="font-headline text-headline-lg md:text-[34px] md:leading-[40px] text-secondary text-balance">
+                See every real Bloom LPT screen in action
+              </h2>
+            </div>
+            <p class="font-body text-body-md text-on-surface-variant max-w-md text-pretty">
+              Scroll through our 6 signature features—the live cellphone preview smoothly animates to the exact screen built inside our Flutter Android &amp; iOS app.
             </p>
-
-            <button type="button" data-tour="autosave" class="tour-btn text-left px-4 py-3 rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-3 transition-colors duration-state-change">
-              <div>
-                <p class="font-title text-title-md">1. Auto-Save Drills &amp; Timed Mock Exams</p>
-                <p class="font-body text-[13px] leading-[18px]">Resume mid-quiz seamlessly + 5/10/15/All lengths</p>
-              </div>
-              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
-            </button>
-
-            <button type="button" data-tour="scoring" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
-              <div>
-                <p class="font-title text-title-md text-secondary">2. PRC Weighted Rating &amp; 50% Floor Rule</p>
-                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Real 40/60 &amp; 20/40/40 grading + 2-Retake Review Lock</p>
-              </div>
-              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
-            </button>
-
-            <button type="button" data-tour="diagnostic" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
-              <div>
-                <p class="font-title text-title-md text-secondary">3. 5-Item Diagnostic &amp; Mistake Notebook</p>
-                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Pathway-aware onboarding check + Review My Mistakes</p>
-              </div>
-              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
-            </button>
-
-            <button type="button" data-tour="streaks" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
-              <div>
-                <p class="font-title text-title-md text-secondary">4. Study Streaks, 7 PM Reminders &amp; Widget</p>
-                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Calendar streaks, opt-in notifications &amp; Home Widget</p>
-              </div>
-              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
-            </button>
-
-            <button type="button" data-tour="offline" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
-              <div>
-                <p class="font-title text-title-md text-secondary">5. Offline-First Sync &amp; Single-Device Guard</p>
-                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">EN/FIL toggle, Dark Mode, OTP &amp; active session lock</p>
-              </div>
-              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
-            </button>
-
-            <button type="button" data-tour="feed" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
-              <div>
-                <p class="font-title text-title-md text-secondary">6. Bloom Feed &amp; Shareable Story Cards</p>
-                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Pure-text mnemonic threads &amp; 3-vibe milestone cards</p>
-              </div>
-              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
-            </button>
           </div>
 
-          <!-- Right: Live Feature Detail Stage Card -->
-          <div class="reveal reveal-right lg:col-span-7 lg:sticky lg:top-24" data-delay="120">
-            <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_10px_28px_rgba(58,29,12,0.08)] flex flex-col gap-gutter-lg">
-              <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
-                <div class="flex items-center gap-gutter-sm">
-                  <span id="tour-icon" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary border border-secondary shrink-0">
-                    <span class="material-symbols-outlined text-headline-md" aria-hidden="true">bolt</span>
-                  </span>
-                  <div>
-                    <h3 id="tour-title" class="font-headline text-headline-md text-secondary">Auto-Save Drills &amp; Timed Mock Exams</h3>
-                    <p id="tour-sub" class="font-label text-label-md text-on-surface-variant">PracticeQuizScreen • Auto-saved on every tap &amp; app pause</p>
+          <!-- Split Grid: Scroll-Animated Story Cards (Left) + Sticky Cellphone Emulator (Right) -->
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12 items-start">
+
+            <!-- RIGHT ON DESKTOP / TOP ON MOBILE: Sticky Cellphone Emulator -->
+            <div class="order-1 lg:order-2 lg:col-span-5 lg:sticky lg:top-24 flex flex-col items-center gap-4">
+              <div class="phone-emulator" id="phone-emulator" aria-label="Bloom LPT interactive cellphone preview">
+                <div class="phone-viewport">
+                  <!-- Phone Status Bar + Dynamic Island -->
+                  <div class="px-4 pt-2.5 pb-1.5 flex items-center justify-between bg-surface-container-lowest border-b border-outline-variant/60 shrink-0">
+                    <span class="font-metric text-[11px] font-bold text-secondary">9:41</span>
+                    <div class="phone-island" aria-hidden="true">
+                      <span class="phone-island-lens"></span>
+                    </div>
+                    <div class="flex items-center gap-1 text-secondary" aria-hidden="true">
+                      <span class="material-symbols-outlined text-[13px]">signal_cellular_alt</span>
+                      <span class="material-symbols-outlined text-[13px]">wifi</span>
+                      <span class="material-symbols-outlined text-[14px]">battery_full</span>
+                    </div>
+                  </div>
+
+                  <!-- 6 Animated App Screens -->
+                  <div class="phone-screens-stage">
+
+                    <!-- SCREEN 1: PracticeQuizScreen (Auto-Save Drills & Timed Mock Exams) -->
+                    <div class="phone-screen is-active" data-phone-screen="autosave">
+                      <div class="flex items-center justify-between">
+                        <span class="px-2 py-0.5 rounded-full bg-primary-container text-secondary font-label text-[10px]">ProfEd • Q8 / 15</span>
+                        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary text-on-secondary font-metric text-[10px]">
+                          <span class="material-symbols-outlined text-[11px]">timer</span>09:42
+                        </span>
+                      </div>
+                      <div class="w-full h-1.5 rounded-full bg-surface-container overflow-hidden">
+                        <div class="h-full w-[54%] rounded-full bg-primary"></div>
+                      </div>
+                      <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 flex flex-col gap-1.5 shadow-sm">
+                        <p class="font-title text-[12px] leading-[16px] text-secondary">
+                          Which Republic Act is known as the Magna Carta for Public School Teachers?
+                        </p>
+                        <div class="flex flex-col gap-1">
+                          <div class="px-2.5 py-1.5 rounded-lg bg-primary border border-secondary font-label text-[11px] text-secondary flex items-center justify-between">
+                            <span>A. R.A. 4670</span>
+                            <span class="material-symbols-outlined text-[14px] text-success">check_circle</span>
+                          </div>
+                          <div class="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-[11px] text-on-surface-variant">B. R.A. 7836</div>
+                          <div class="px-2.5 py-1.5 rounded-lg bg-surface-container-low border border-outline-variant font-label text-[11px] text-on-surface-variant">C. R.A. 10533</div>
+                        </div>
+                      </div>
+                      <div class="bg-success-container/80 border border-success/30 rounded-lg p-2">
+                        <p class="font-label text-[10px] text-on-success-container">Instant Rationale ON</p>
+                        <p class="font-body text-[10px] leading-[14px] text-secondary">R.A. 4670 protects public school teachers' rights, tenure, and study leave benefits.</p>
+                      </div>
+                      <div class="flex items-center justify-between px-1">
+                        <span class="font-label text-[10px] text-on-surface-variant">Navigator</span>
+                        <div class="flex gap-1">
+                          <span class="w-4 h-4 rounded bg-success-container text-on-success-container font-metric text-[9px] flex items-center justify-center">6</span>
+                          <span class="w-4 h-4 rounded bg-success-container text-on-success-container font-metric text-[9px] flex items-center justify-center">7</span>
+                          <span class="w-4 h-4 rounded bg-primary border border-secondary text-secondary font-metric text-[9px] flex items-center justify-center">8</span>
+                          <span class="w-4 h-4 rounded bg-surface-container text-on-surface-variant font-metric text-[9px] flex items-center justify-center">9</span>
+                          <span class="w-4 h-4 rounded bg-surface-container text-on-surface-variant font-metric text-[9px] flex items-center justify-center">10</span>
+                        </div>
+                      </div>
+                      <div class="mt-auto bg-secondary text-on-secondary rounded-xl p-2.5 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between">
+                          <span class="font-title text-[11px] text-primary">Auto-Saved Draft Ready</span>
+                          <span class="font-metric text-[9px] text-on-secondary/75">0 Lost</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-1 text-center font-label text-[10px]">
+                          <span class="py-1 rounded-md bg-primary text-secondary">Continue</span>
+                          <span class="py-1 rounded-md bg-surface-container-lowest/15 text-on-secondary">Later</span>
+                          <span class="py-1 rounded-md bg-surface-container-lowest/10 text-on-secondary/75">Discard</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- SCREEN 2: QuizResultScreen (PRC Weighted Rating & 50% Floor Rule) -->
+                    <div class="phone-screen" data-phone-screen="scoring">
+                      <div class="bg-primary border border-secondary rounded-xl p-3 text-center flex flex-col items-center gap-1">
+                        <span class="font-label text-[10px] text-secondary/80">PRC Weighted Rating (Secondary)</span>
+                        <span class="font-metric text-[28px] leading-[30px] font-bold text-secondary">84.0%</span>
+                        <div class="flex items-center gap-1.5">
+                          <span class="px-2 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-[9px]">PASSED ≥ 75%</span>
+                          <span class="px-2 py-0.5 rounded-full bg-secondary text-on-secondary font-label text-[9px]">50% Floor OK</span>
+                        </div>
+                      </div>
+                      <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 flex flex-col gap-2">
+                        <p class="font-title text-[11px] text-secondary">PRC Subject Weight Breakdown</p>
+                        <div class="flex flex-col gap-1">
+                          <div class="flex justify-between text-[10px] font-label text-secondary"><span>GenEd (20%)</span><span class="font-metric">84%</span></div>
+                          <div class="h-1.5 rounded-full bg-surface-container"><div class="h-full w-[84%] rounded-full bg-primary"></div></div>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <div class="flex justify-between text-[10px] font-label text-secondary"><span>ProfEd (40%)</span><span class="font-metric">82%</span></div>
+                          <div class="h-1.5 rounded-full bg-surface-container"><div class="h-full w-[82%] rounded-full bg-secondary"></div></div>
+                        </div>
+                        <div class="flex flex-col gap-1">
+                          <div class="flex justify-between text-[10px] font-label text-secondary"><span>Major (40%)</span><span class="font-metric">86%</span></div>
+                          <div class="h-1.5 rounded-full bg-surface-container"><div class="h-full w-[86%] rounded-full bg-success"></div></div>
+                        </div>
+                      </div>
+                      <div class="bg-surface-container-low border border-outline-variant rounded-xl p-2.5 flex items-center justify-between gap-2">
+                        <div>
+                          <p class="font-title text-[11px] text-secondary">50% Subject Floor Check</p>
+                          <p class="font-body text-[10px] text-on-surface-variant">Flags any subject below 50% even if avg ≥ 75%</p>
+                        </div>
+                        <span class="material-symbols-outlined text-success text-[20px]">verified</span>
+                      </div>
+                      <div class="mt-auto bg-primary-container border border-secondary/40 rounded-xl p-2.5 flex items-center justify-between">
+                        <div>
+                          <p class="font-title text-[11px] text-secondary">2-Retake Review Lock</p>
+                          <p class="font-body text-[10px] text-on-surface-variant">Review rationales first to master mistakes</p>
+                        </div>
+                        <span class="px-2 py-1 rounded-full bg-secondary text-on-secondary font-metric text-[9px] shrink-0">1 Left</span>
+                      </div>
+                    </div>
+
+                    <!-- SCREEN 3: 5-Item Onboarding Diagnostic & Review My Mistakes -->
+                    <div class="phone-screen" data-phone-screen="diagnostic">
+                      <div class="bg-secondary text-on-secondary rounded-xl p-2.5 flex items-center justify-between">
+                        <div>
+                          <p class="font-label text-[10px] text-primary">Initial Diagnostic • 3 / 5</p>
+                          <p class="font-title text-[12px]">BSEd • English Pathway</p>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-primary text-secondary font-metric text-[10px]">60%</span>
+                      </div>
+                      <div class="bg-primary-container/70 border border-outline-variant rounded-lg p-2">
+                        <p class="font-body text-[10px] leading-[14px] text-secondary">
+                          <strong class="font-title">Honest Readiness:</strong> 5 items spot your starting focus—never a fake 75% pass claim.
+                        </p>
+                      </div>
+                      <div class="flex items-center justify-between pt-0.5">
+                        <p class="font-title text-[12px] text-secondary">Review My Mistakes</p>
+                        <span class="px-2 py-0.5 rounded-full bg-error-container text-on-error-container font-metric text-[10px]">4 Saved</span>
+                      </div>
+                      <div class="flex flex-col gap-1.5">
+                        <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-2 flex flex-col gap-1">
+                          <div class="flex items-center justify-between">
+                            <span class="px-1.5 py-0.5 rounded bg-error-container text-on-error-container font-label text-[9px]">ProfEd • Assessment</span>
+                            <span class="material-symbols-outlined text-[14px] text-primary">bookmark</span>
+                          </div>
+                          <p class="font-body text-[10px] leading-[13px] text-secondary">Differentiating Assessment FOR vs. OF Learning in classroom exit tickets.</p>
+                        </div>
+                        <div class="bg-surface-container-lowest border border-outline-variant rounded-lg p-2 flex flex-col gap-1">
+                          <div class="flex items-center justify-between">
+                            <span class="px-1.5 py-0.5 rounded bg-primary-container text-on-primary-container font-label text-[9px]">Major • Linguistics</span>
+                            <span class="material-symbols-outlined text-[14px] text-primary">bookmark</span>
+                          </div>
+                          <p class="font-body text-[10px] leading-[13px] text-secondary">Identifying Krashen’s Input Hypothesis (i+1) in communicative classrooms.</p>
+                        </div>
+                      </div>
+                      <div class="mt-auto py-2 rounded-full bg-primary border border-secondary text-center font-label text-[11px] text-secondary">
+                        Start Weak-Topic Recovery Drill →
+                      </div>
+                    </div>
+
+                    <!-- SCREEN 4: Study Streaks, 7:00 PM Reminders & Android Home Widget -->
+                    <div class="phone-screen" data-phone-screen="streaks">
+                      <div class="flex items-center justify-between">
+                        <div class="flex items-center gap-1.5">
+                          <img src="./assets/bloom_logo.png" alt="" class="w-6 h-6 rounded-full border border-secondary object-cover">
+                          <span class="font-title text-[12px] text-secondary">Bloom LPT</span>
+                        </div>
+                        <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary border border-secondary font-metric text-[10px] text-secondary">
+                          🔥 12-Day Streak
+                        </span>
+                      </div>
+                      <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                          <span class="font-title text-[11px] text-secondary">Daily Study Streak</span>
+                          <span class="font-metric text-[10px] text-on-surface-variant">Best: 19 days</span>
+                        </div>
+                        <div class="grid grid-cols-7 gap-1 text-center">
+                          <span class="py-1 rounded-md bg-primary text-secondary font-metric text-[9px]">M ✓</span>
+                          <span class="py-1 rounded-md bg-primary text-secondary font-metric text-[9px]">T ✓</span>
+                          <span class="py-1 rounded-md bg-primary text-secondary font-metric text-[9px]">W ✓</span>
+                          <span class="py-1 rounded-md bg-primary text-secondary font-metric text-[9px]">T ✓</span>
+                          <span class="py-1 rounded-md bg-primary text-secondary font-metric text-[9px]">F ✓</span>
+                          <span class="py-1 rounded-md bg-primary text-secondary font-metric text-[9px]">S ✓</span>
+                          <span class="py-1 rounded-md bg-secondary text-primary font-metric text-[9px]">S ★</span>
+                        </div>
+                      </div>
+                      <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 flex items-center justify-between">
+                        <div>
+                          <p class="font-title text-[11px] text-secondary">7:00 PM Study Reminder</p>
+                          <p class="font-body text-[10px] text-on-surface-variant">Opt-in gentle daily nudge</p>
+                        </div>
+                        <span class="inline-flex items-center w-9 h-5 rounded-full bg-success p-0.5 justify-end">
+                          <span class="w-4 h-4 rounded-full bg-surface-container-lowest"></span>
+                        </span>
+                      </div>
+                      <div class="mt-auto bg-secondary text-on-secondary rounded-xl p-2.5 flex flex-col gap-1.5 border border-primary/50">
+                        <div class="flex items-center justify-between">
+                          <span class="font-label text-[9px] text-primary uppercase tracking-wider">Android Home Widget</span>
+                          <span class="font-metric text-[9px] text-on-secondary/75">Daily Q</span>
+                        </div>
+                        <p class="font-title text-[11px] leading-[15px]">Which DepEd School Form logs learners’ daily attendance?</p>
+                        <div class="flex items-center justify-between pt-0.5">
+                          <span class="px-2 py-0.5 rounded bg-primary text-secondary font-label text-[9px]">Tap to Answer</span>
+                          <span class="font-metric text-[9px] text-on-secondary/70">SF2 • ProfEd</span>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- SCREEN 5: Offline-First Sync, EN/FIL, Dark Mode & Single-Device Guard -->
+                    <div class="phone-screen" data-phone-screen="offline">
+                      <div class="bg-secondary text-on-secondary rounded-xl p-2.5 flex items-center justify-between">
+                        <div class="flex items-center gap-2">
+                          <span class="material-symbols-outlined text-primary text-[18px]">cloud_done</span>
+                          <div>
+                            <p class="font-title text-[11px]">Offline-First Sync</p>
+                            <p class="font-body text-[9px] text-on-secondary/80">Auto-reconnects every 15s</p>
+                          </div>
+                        </div>
+                        <span class="px-2 py-0.5 rounded-full bg-primary text-secondary font-label text-[9px]">Cached</span>
+                      </div>
+                      <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 flex flex-col gap-2">
+                        <div class="flex items-center justify-between">
+                          <span class="font-title text-[11px] text-secondary">App Language</span>
+                          <div class="inline-flex rounded-full bg-surface-container p-0.5 font-label text-[9px]">
+                            <span class="px-2 py-0.5 rounded-full bg-primary text-secondary border border-secondary">EN</span>
+                            <span class="px-2 py-0.5 text-on-surface-variant">FIL</span>
+                          </div>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-outline-variant/60 pt-1.5">
+                          <span class="font-title text-[11px] text-secondary">Dark Espresso Mode</span>
+                          <span class="inline-flex items-center w-8 h-4 rounded-full bg-secondary p-0.5 justify-end">
+                            <span class="w-3 h-3 rounded-full bg-primary"></span>
+                          </span>
+                        </div>
+                        <div class="flex items-center justify-between border-t border-outline-variant/60 pt-1.5">
+                          <span class="font-title text-[11px] text-secondary">Reduced Motion</span>
+                          <span class="inline-flex items-center w-8 h-4 rounded-full bg-surface-container-high p-0.5">
+                            <span class="w-3 h-3 rounded-full bg-surface-container-lowest"></span>
+                          </span>
+                        </div>
+                      </div>
+                      <div class="bg-success-container/75 border border-success/30 rounded-xl p-2.5 flex items-center gap-2">
+                        <span class="material-symbols-outlined text-success text-[18px]">verified_user</span>
+                        <div>
+                          <p class="font-title text-[11px] text-secondary">Email OTP Verified</p>
+                          <p class="font-body text-[9px] text-on-surface-variant">Supabase Auth + Row-Level Security</p>
+                        </div>
+                      </div>
+                      <div class="mt-auto bg-primary-container border border-secondary rounded-xl p-2.5 flex items-start gap-2">
+                        <span class="material-symbols-outlined text-secondary text-[18px] mt-0.5">security</span>
+                        <div>
+                          <p class="font-title text-[11px] text-secondary">Single Active Device Guard</p>
+                          <p class="font-body text-[10px] leading-[13px] text-on-surface-variant">Active on this phone. New logins safely displace old sessions.</p>
+                        </div>
+                      </div>
+                    </div>
+
+                    <!-- SCREEN 6: Bloom Feed & 3-Vibe Shareable Story Cards -->
+                    <div class="phone-screen" data-phone-screen="feed">
+                      <div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-2.5 flex flex-col gap-1.5">
+                        <div class="flex items-center justify-between">
+                          <div class="flex items-center gap-1.5">
+                            <span class="w-5 h-5 rounded-full bg-secondary text-on-secondary font-metric text-[9px] flex items-center justify-center">JR</span>
+                            <span class="font-title text-[11px] text-secondary">Bloom Feed • Text-Only</span>
+                          </div>
+                          <span class="px-1.5 py-0.5 rounded bg-primary-container text-secondary font-label text-[9px]">ProfEd</span>
+                        </div>
+                        <p class="font-body text-[10px] leading-[14px] text-on-surface">
+                          Piaget’s 4 stages: <strong class="font-title text-secondary">Some People Can Fly</strong> (Sensorimotor, Preoperational, Concrete, Formal).
+                        </p>
+                        <div class="flex items-center justify-between pt-1 border-t border-outline-variant/60">
+                          <span class="font-metric text-[10px] text-secondary">🌼 42 daisies</span>
+                          <span class="font-label text-[9px] text-on-surface-variant">No image clutter</span>
+                        </div>
+                      </div>
+
+                      <div class="mt-auto bg-secondary text-on-secondary rounded-xl p-3 flex flex-col gap-2 border-2 border-primary">
+                        <div class="flex items-center justify-between">
+                          <span class="font-label text-[9px] text-primary uppercase tracking-wider">Share Story Card</span>
+                          <div class="flex gap-1">
+                            <span class="px-1.5 py-0.5 rounded-full bg-primary text-secondary font-label text-[8px]">Espresso</span>
+                            <span class="px-1.5 py-0.5 rounded-full bg-surface-container-lowest/15 text-on-secondary font-label text-[8px]">Sunflower</span>
+                            <span class="px-1.5 py-0.5 rounded-full bg-surface-container-lowest/15 text-on-secondary font-label text-[8px]">Paper</span>
+                          </div>
+                        </div>
+                        <div class="text-center py-1">
+                          <p class="font-metric text-[22px] leading-[24px] font-bold text-primary">92% • 12-Day Streak</p>
+                          <p class="font-body text-[10px] text-on-secondary/85">Blooming toward Future LPT 🌼</p>
+                        </div>
+                        <div class="flex items-center justify-between pt-1.5 border-t border-on-secondary/15">
+                          <span class="font-metric text-[9px] text-primary">daisiesanddrills.vercel.app</span>
+                          <span class="px-2 py-0.5 rounded-full bg-primary text-secondary font-label text-[9px]">Share</span>
+                        </div>
+                      </div>
+                    </div>
+
+                  </div>
+
+                  <!-- Authentic 4-Tab Bloom LPT Bottom Nav Inside Phone -->
+                  <div id="phone-bottom-nav" class="px-2 py-2 bg-surface-container-lowest border-t border-outline-variant grid grid-cols-4 gap-1 shrink-0">
+                    <div data-phone-tab="home" class="phone-nav-tab flex flex-col items-center gap-0.5 text-on-surface-variant">
+                      <span class="material-symbols-outlined text-[16px]">home</span>
+                      <span class="font-label text-[9px]">Home</span>
+                    </div>
+                    <div data-phone-tab="learn" class="phone-nav-tab flex flex-col items-center gap-0.5 text-on-surface-variant">
+                      <span class="material-symbols-outlined text-[16px]">menu_book</span>
+                      <span class="font-label text-[9px]">Learn</span>
+                    </div>
+                    <div data-phone-tab="practice" class="phone-nav-tab flex flex-col items-center gap-0.5 text-secondary">
+                      <span class="material-symbols-outlined text-[16px]">bolt</span>
+                      <span class="font-label text-[9px]">Practice</span>
+                    </div>
+                    <div data-phone-tab="progress" class="phone-nav-tab flex flex-col items-center gap-0.5 text-on-surface-variant">
+                      <span class="material-symbols-outlined text-[16px]">insights</span>
+                      <span class="font-label text-[9px]">Progress</span>
+                    </div>
+                  </div>
+
+                  <!-- Home Indicator Bar -->
+                  <div class="bg-surface-container-lowest pb-1.5 flex justify-center shrink-0" aria-hidden="true">
+                    <span class="w-24 h-1 rounded-full bg-secondary/25"></span>
                   </div>
                 </div>
-                <span id="tour-badge" class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-metric text-label-md tabular-nums shrink-0">Live in App</span>
               </div>
 
-              <p id="tour-body" class="font-body text-body-lg text-on-surface text-pretty">
-                Pick 5, 10, 15, or All items across GenEd, ProfEd, or your Major, toggle Instant Feedback &amp; Rationales, and jump via the Question Navigator grid. Every answer and timer tick auto-saves live—reopen the app anytime and tap Continue to pick up right where you stopped.
-              </p>
-
-              <div id="tour-highlights" class="flex flex-wrap gap-2">
-                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Instant Rationale Toggle</span>
-                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Continue / Later / Discard Pop-up</span>
-                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Countdown Auto-Submit</span>
+              <!-- Interactive Phone Step Pager Controls -->
+              <div class="flex items-center gap-3 bg-surface-container-lowest border border-outline-variant rounded-full px-3.5 py-1.5 shadow-sm">
+                <button type="button" id="phone-prev-btn" aria-label="Previous app screen" class="inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-container text-secondary transition-colors">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_left</span>
+                </button>
+                <div id="phone-dots" class="flex items-center gap-1.5" aria-label="Feature screen indicators"></div>
+                <span id="phone-step-label" class="font-metric text-label-sm text-secondary tabular-nums pl-1">01 / 06</span>
+                <button type="button" id="phone-next-btn" aria-label="Next app screen" class="inline-flex items-center justify-center w-7 h-7 rounded-full hover:bg-primary-container text-secondary transition-colors">
+                  <span class="material-symbols-outlined text-[18px]" aria-hidden="true">chevron_right</span>
+                </button>
               </div>
+            </div>
 
-              <div id="tour-preview" class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex items-center justify-between gap-gutter-md">
-                <div>
-                  <p class="font-title text-title-md text-secondary">InProgressQuizDraft Auto-Resume</p>
-                  <p class="font-body text-body-md text-on-surface-variant">Saves answers, question index &amp; remaining seconds on every tap</p>
+            <!-- LEFT ON DESKTOP / BELOW ON MOBILE: 6 Tall Scroll-Animated Feature Story Cards -->
+            <div class="order-2 lg:order-1 lg:col-span-7 flex flex-col gap-6 lg:gap-10 lg:pb-12">
+
+              <!-- Step 1 -->
+              <article data-feature-step="autosave" data-phone-target-tab="practice" class="feature-step-card is-active cursor-pointer bg-surface-container-lowest border-2 border-outline-variant rounded-2xl p-6 md:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary text-secondary border border-secondary font-metric text-label-sm">01 / 06 • PracticeQuizScreen</span>
+                  <span class="font-metric text-label-sm text-success">0 Lost Answers</span>
                 </div>
-                <span class="font-metric text-metric-lg text-secondary tabular-nums shrink-0">0 Lost</span>
-              </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-headline text-headline-md text-secondary">Auto-Save Drills &amp; Timed Mock Exams</h3>
+                  <p class="font-body text-body-md md:text-body-lg text-on-surface-variant text-pretty">
+                    Pick 5, 10, 15, or All items across GenEd, ProfEd, or your Major, toggle Instant Rationales, and jump via the Question Navigator grid. Every answer and timer tick auto-saves live—close the app anytime and tap <strong class="font-title text-secondary">Continue</strong> to resume right where you left off.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Instant Rationale Toggle</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Continue / Later / Discard</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Countdown Auto-Submit</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden"><div class="step-bar h-full bg-primary"></div></div>
+              </article>
+
+              <!-- Step 2 -->
+              <article data-feature-step="scoring" data-phone-target-tab="progress" class="feature-step-card cursor-pointer bg-surface-container-lowest border-2 border-outline-variant rounded-2xl p-6 md:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-secondary font-metric text-label-sm">02 / 06 • QuizResultScreen</span>
+                  <span class="font-metric text-label-sm text-secondary">75% / 50% PRC Rule</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-headline text-headline-md text-secondary">PRC Weighted Rating &amp; 50% Floor Rule</h3>
+                  <p class="font-body text-body-md md:text-body-lg text-on-surface-variant text-pretty">
+                    No generic raw percentages. Bloom LPT grades BEEd at <strong class="font-title text-secondary">40% GenEd / 60% ProfEd</strong> and Secondary degrees at <strong class="font-title text-secondary">20% GenEd / 40% ProfEd / 40% Major</strong>, flags any subject below the 50% floor, and uses a 2-Retake Review Lock so you learn every rationale first.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Real PRC Weighting</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">50% Subject Floor Alert</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">2-Retake Review Lock</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden"><div class="step-bar h-full bg-primary"></div></div>
+              </article>
+
+              <!-- Step 3 -->
+              <article data-feature-step="diagnostic" data-phone-target-tab="learn" class="feature-step-card cursor-pointer bg-surface-container-lowest border-2 border-outline-variant rounded-2xl p-6 md:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-secondary font-metric text-label-sm">03 / 06 • Onboarding &amp; Mistakes</span>
+                  <span class="font-metric text-label-sm text-secondary">Pathway-Aware</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-headline text-headline-md text-secondary">5-Item Diagnostic &amp; Mistake Notebook</h3>
+                  <p class="font-body text-body-md md:text-body-lg text-on-surface-variant text-pretty">
+                    Start onboarding with a quick 5-question diagnostic matched to your exact degree and major—with honest feedback (never a fake 75% pass claim on 5 items). Missed questions and bookmarks flow straight into <strong class="font-title text-secondary">Review My Mistakes</strong> for targeted recovery drills.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">5-Item Diagnostic Start</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Review My Mistakes</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Weak-Topic Drills</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden"><div class="step-bar h-full bg-primary"></div></div>
+              </article>
+
+              <!-- Step 4 -->
+              <article data-feature-step="streaks" data-phone-target-tab="home" class="feature-step-card cursor-pointer bg-surface-container-lowest border-2 border-outline-variant rounded-2xl p-6 md:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-secondary font-metric text-label-sm">04 / 06 • Home &amp; Widget</span>
+                  <span class="font-metric text-label-sm text-secondary">Daily 7:00 PM Habit</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-headline text-headline-md text-secondary">Study Streaks, 7 PM Reminders &amp; Widget</h3>
+                  <p class="font-body text-body-md md:text-body-lg text-on-surface-variant text-pretty">
+                    Build a consistent 15-minute study habit with automatic midnight calendar streak reconciliation and personal-best tracking. Turn on gentle <strong class="font-title text-secondary">7:00 PM Daily Study Reminders</strong> and glance at a daily LET question right from our <strong class="font-title text-secondary">Android Home Screen Widget</strong>.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Midnight Streak Engine</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Opt-In 7:00 PM Nudge</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Android Home Widget</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden"><div class="step-bar h-full bg-primary"></div></div>
+              </article>
+
+              <!-- Step 5 -->
+              <article data-feature-step="offline" data-phone-target-tab="home" class="feature-step-card cursor-pointer bg-surface-container-lowest border-2 border-outline-variant rounded-2xl p-6 md:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-secondary font-metric text-label-sm">05 / 06 • Profile &amp; Sync</span>
+                  <span class="font-metric text-label-sm text-success">Offline Ready</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-headline text-headline-md text-secondary">Offline-First Sync &amp; Single-Device Guard</h3>
+                  <p class="font-body text-body-md md:text-body-lg text-on-surface-variant text-pretty">
+                    Review on the jeepney without signal—cached questions, drafts, and progress stay available offline and auto-reconnect to Supabase every 15 seconds. Includes <strong class="font-title text-secondary">EN / FIL toggle</strong>, Dark Mode, Reduced Motion, Email OTP, and <strong class="font-title text-secondary">Single Active Device</strong> protection.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">15s Auto-Reconnect</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">EN / FIL &amp; Dark Mode</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Single Active Device Lock</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden"><div class="step-bar h-full bg-primary"></div></div>
+              </article>
+
+              <!-- Step 6 -->
+              <article data-feature-step="feed" data-phone-target-tab="home" class="feature-step-card cursor-pointer bg-surface-container-lowest border-2 border-outline-variant rounded-2xl p-6 md:p-7 flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-3">
+                  <span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary-container text-secondary font-metric text-label-sm">06 / 06 • Bloom Feed &amp; Stories</span>
+                  <span class="font-metric text-label-sm text-secondary">3 Story Vibes</span>
+                </div>
+                <div class="flex flex-col gap-1.5">
+                  <h3 class="font-headline text-headline-md text-secondary">Bloom Feed &amp; Shareable Story Cards</h3>
+                  <p class="font-body text-body-md md:text-body-lg text-on-surface-variant text-pretty">
+                    Swap Republic Act mnemonics, ask quick ProfEd questions, and tap the yellow daisy on helpful tips without distracting image clutter. Celebrate quiz milestones with built-in <strong class="font-title text-secondary">Share Story Cards</strong> in Dark Espresso, Sunflower, or Paper vibes.
+                  </p>
+                </div>
+                <div class="flex flex-wrap gap-2">
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Pure-Text Study Threads</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Yellow Daisy Likes</span>
+                  <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">3-Vibe Milestone Cards</span>
+                </div>
+                <div class="w-full h-1 rounded-full bg-surface-container overflow-hidden"><div class="step-bar h-full bg-primary"></div></div>
+              </article>
+
             </div>
           </div>
         </div>

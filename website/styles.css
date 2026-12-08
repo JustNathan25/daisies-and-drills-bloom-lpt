@@ -272,6 +272,148 @@ html {
   backdrop-filter: blur(4px);
 }
 
+/* =========================================================================
+ * SCROLL-ANIMATED CELLPHONE EMULATOR & FEATURE STORY CARDS
+ * ========================================================================= */
+.phone-emulator {
+  position: relative;
+  width: 304px;
+  max-width: 100%;
+  border-radius: 44px;
+  padding: 11px;
+  background: linear-gradient(145deg, #4b2814 0%, #261207 48%, #3a1d0c 100%);
+  box-shadow:
+    0 24px 54px rgba(58, 29, 12, 0.28),
+    0 6px 16px rgba(58, 29, 12, 0.16),
+    inset 0 0 0 2px rgba(255, 200, 21, 0.32);
+  transition: transform 420ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Hardware side buttons */
+.phone-emulator::before {
+  content: '';
+  position: absolute;
+  left: -3px;
+  top: 112px;
+  width: 3px;
+  height: 36px;
+  border-radius: 3px 0 0 3px;
+  background: #3a1d0c;
+  box-shadow: 0 48px 0 #3a1d0c;
+}
+
+.phone-emulator::after {
+  content: '';
+  position: absolute;
+  right: -3px;
+  top: 132px;
+  width: 3px;
+  height: 54px;
+  border-radius: 0 3px 3px 0;
+  background: #3a1d0c;
+}
+
+.phone-viewport {
+  position: relative;
+  height: 568px;
+  border-radius: 34px;
+  overflow: hidden;
+  background: #FEFCF7;
+  display: flex;
+  flex-direction: column;
+}
+
+.phone-island {
+  width: 86px;
+  height: 22px;
+  border-radius: 999px;
+  background: #1C1009;
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  padding-right: 7px;
+}
+
+.phone-island-lens {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: radial-gradient(circle at 35% 35%, #5b6d8a, #111827 70%);
+}
+
+.phone-screens-stage {
+  position: relative;
+  flex: 1;
+  overflow: hidden;
+}
+
+.phone-screen {
+  position: absolute;
+  inset: 0;
+  padding: 10px 12px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  opacity: 0;
+  transform: translate3d(0, 26px, 0) scale(0.96);
+  pointer-events: none;
+  transition:
+    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 480ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+
+.phone-screen::-webkit-scrollbar {
+  display: none;
+}
+
+.phone-screen.is-active {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.phone-screen.is-above {
+  opacity: 0;
+  transform: translate3d(0, -24px, 0) scale(0.96);
+}
+
+/* Feature Scroll Story Cards */
+.feature-step-card {
+  position: relative;
+  opacity: 0.58;
+  transform: translate3d(0, 0, 0) scale(0.985);
+  transition:
+    opacity 360ms ease,
+    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
+    border-color 300ms ease,
+    box-shadow 360ms ease,
+    background-color 300ms ease;
+}
+
+.feature-step-card:hover {
+  opacity: 0.9;
+}
+
+.feature-step-card.is-active {
+  opacity: 1;
+  transform: translate3d(0, -2px, 0) scale(1);
+  border-color: #3A1D0C;
+  box-shadow: 0 14px 32px rgba(58, 29, 12, 0.12);
+}
+
+.feature-step-card .step-bar {
+  width: 0%;
+  transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.feature-step-card.is-active .step-bar {
+  width: 100%;
+}
+
 /* Respect reduced motion preference */
 @media (prefers-reduced-motion: reduce) {
   html {
