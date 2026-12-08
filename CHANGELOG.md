@@ -150,3 +150,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Natural Android Back Navigation & Double-Back to Exit** (`lib/main.dart`, `lib/screens/onboarding_screen.dart`, `lib/screens/auth_screen.dart`, `test/back_navigation_test.dart`):
   - Added tab-history back navigation in `BloomMainShell` so pressing Back returns naturally to the previously visited tab (`Profile → Practice → Learn → Home`), dismisses the Spotlight Tour if active, and requires a double-back (`Press back again to exit`) on Home before closing the app.
   - Added `PopScope` step-back navigation in `OnboardingScreen` (Summary → Major → Curriculum → Degree → Welcome) and `AuthScreen` (Change Email → Verify Code → Sign In) with double-back to exit at the root step.
+- **Auto-Save Quiz / Mock Exam State & Resume Pop-Up** (`lib/screens/quiz_screen.dart`, `lib/main.dart`, `test/quiz_autosave_resume_test.dart`):
+  - Auto-saves live `InProgressQuizDraft` (answers, current question index, and remaining timer) on every selected answer and whenever the app is backgrounded/paused/closed (`AppLifecycleState.inactive`/`paused`/`detached`) across Practice, Timed Drill, and Mock Exam modes.
+  - Displays a clean **Continue your Practice Quiz / Timed Drill / Mock Exam?** pop-up on app reopen with **`Continue`**, **`Later`** (keeps draft on Home), and **`Discard`** actions.

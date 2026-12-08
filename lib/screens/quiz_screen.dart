@@ -102,9 +102,40 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
     });
   }
 
+  void _persistLiveDraft({int? remainingSecondsOverride}) {
+    if (_hasSubmitted ||
+        _selectedAnswers.isEmpty ||
+        widget.questions.isEmpty) {
+      return;
+    }
+    widget.appState.saveQuizDraft(
+      InProgressQuizDraft(
+        quizKey: widget.quizKey,
+        title: widget.title,
+        subtitle: widget.subtitle,
+        mode: widget.mode,
+        questionIds: widget.questions.map((q) => q.id).toList(),
+        selectedAnswers: Map<String, int>.from(_selectedAnswers),
+        currentIndex: _currentIndex,
+        remainingSeconds:
+            remainingSecondsOverride ?? _remainingSecondsNotifier.value,
+        subjectName: widget.subject?.name,
+      ),
+    );
+  }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (!_isTimed || _hasSubmitted || _isPausedForDialog) return;
+    if (_hasSubmitted) return;
+    // Auto-save live quiz/exam state whenever the app is backgrounded or closed
+    // so accidental swipes or OS kills never lose learner progress.
+    if (state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.paused ||
+        state == AppLifecycleState.detached) {
+      _persistLiveDraft();
+      widget.appState.flushPendingSave();
+    }
+    if (!_isTimed || _isPausedForDialog) return;
     if (state == AppLifecycleState.paused) {
       _backgroundedAt = DateTime.now();
     } else if (state == AppLifecycleState.resumed && _backgroundedAt != null) {
@@ -183,19 +214,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
 
     if (!mounted) return;
     if (action == 'save') {
-      widget.appState.saveQuizDraft(
-        InProgressQuizDraft(
-          quizKey: widget.quizKey,
-          title: widget.title,
-          subtitle: widget.subtitle,
-          mode: widget.mode,
-          questionIds: widget.questions.map((q) => q.id).toList(),
-          selectedAnswers: Map<String, int>.from(_selectedAnswers),
-          currentIndex: _currentIndex,
-          remainingSeconds: pausedRemaining,
-          subjectName: widget.subject?.name,
-        ),
-      );
+      _persistLiveDraft(remainingSecondsOverride: pausedRemaining);
       Navigator.of(context).pop();
     } else if (action == 'discard') {
       widget.appState.clearQuizDraft();
@@ -414,6 +433,7 @@ class _PracticeQuizScreenState extends State<PracticeQuizScreen>
         _checkedQuestionIds.add(question.id);
       }
     });
+    _persistLiveDraft();
   }
 
   @override

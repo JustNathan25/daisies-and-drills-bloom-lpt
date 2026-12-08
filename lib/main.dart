@@ -261,6 +261,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
   final List<int> _tabHistory = [];
   DateTime? _lastBackPressedAt;
   DateTime? _lastRoutePushAt;
+  bool _resumeDraftPromptShown = false;
   // Lazy-instantiate tabs only once visited to minimize startup work on low-end phones.
   final Set<int> _visitedTabs = {0};
   QuizMode? _requestedPracticeMode;
@@ -285,12 +286,222 @@ class _BloomMainShellState extends State<BloomMainShell> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      // Do not interrupt the one-shot Home Core Feature Tour with a permission dialog
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      // Do not interrupt the one-shot Home Core Feature Tour with dialogs
       if (!widget.appState.showHomeFeatureTour) {
-        _maybeRequestNotificationApproval();
+        final resumed = await _maybePromptResumeQuizDraft();
+        if (!resumed && mounted) {
+          await _maybeRequestNotificationApproval();
+        }
       }
     });
+  }
+
+  String _formatDraftRemaining(int seconds) {
+    final safe = seconds < 0 ? 0 : seconds;
+    final hours = safe ~/ 3600;
+    final mins = ((safe % 3600) ~/ 60).toString().padLeft(2, '0');
+    final secs = (safe % 60).toString().padLeft(2, '0');
+    return hours > 0 ? '$hours:$mins:$secs left' : '$mins:$secs left';
+  }
+
+  /// If the learner closed or background-killed the app mid-quiz or mock exam,
+  /// offers a clean one-shot prompt on reopen to continue where they left off.
+  Future<bool> _maybePromptResumeQuizDraft() async {
+    if (!mounted || _resumeDraftPromptShown) return false;
+    final draft = widget.appState.inProgressDraft;
+    if (draft == null) return false;
+
+    final qs = widget.appState.questionsByIds(draft.questionIds);
+    if (qs.isEmpty) {
+      widget.appState.clearQuizDraft();
+      return false;
+    }
+
+    _resumeDraftPromptShown = true;
+    final cs = Theme.of(context).colorScheme;
+    final reducedMotion = widget.appState.reducedMotion;
+    final modeLabel = switch (draft.mode) {
+      QuizMode.mockExam => 'Mock Exam',
+      QuizMode.timedDrill => 'Timed Drill',
+      QuizMode.practice => 'Practice Quiz',
+    };
+    final isTimed = draft.mode != QuizMode.practice;
+    final answeredCount = draft.selectedAnswers.length;
+    final totalCount = qs.length;
+
+    final action = await showGeneralDialog<String>(
+      context: context,
+      barrierDismissible: true,
+      barrierLabel: 'Continue unfinished quiz',
+      barrierColor: Colors.black.withValues(alpha: 0.45),
+      transitionDuration: reducedMotion
+          ? Duration.zero
+          : const Duration(milliseconds: 220),
+      transitionBuilder: (ctx, anim, _, child) {
+        if (reducedMotion) return child;
+        final curved = CurvedAnimation(
+          parent: anim,
+          curve: Curves.easeOutCubic,
+          reverseCurve: Curves.easeInCubic,
+        );
+        return FadeTransition(
+          opacity: curved,
+          child: SlideTransition(
+            position: Tween<Offset>(
+              begin: const Offset(0, 0.04),
+              end: Offset.zero,
+            ).animate(curved),
+            child: child,
+          ),
+        );
+      },
+      pageBuilder: (dialogContext, _, _) => Center(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: BloomSpacing.lg),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 420),
+            child: Material(
+              color: cs.surface,
+              elevation: 8,
+              borderRadius: BorderRadius.circular(BloomRadius.xl),
+              child: Padding(
+                padding: const EdgeInsets.all(BloomSpacing.xl),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Container(
+                          width: 44,
+                          height: 44,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: cs.primaryContainer,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            isTimed
+                                ? Icons.timer_outlined
+                                : Icons.quiz_outlined,
+                            size: 22,
+                            color: cs.secondary,
+                          ),
+                        ),
+                        const SizedBox(width: BloomSpacing.md),
+                        Expanded(
+                          child: Text(
+                            'UNFINISHED SESSION SAVED',
+                            style: BloomTypography.labelSm(
+                              color: cs.secondary,
+                            ).copyWith(
+                              fontWeight: FontWeight.w800,
+                              letterSpacing: 0.9,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: BloomSpacing.md),
+                    Text(
+                      'Continue your $modeLabel?',
+                      style: BloomTypography.headlineMd(color: cs.secondary),
+                    ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      'Your progress on "${draft.title}" was automatically saved.',
+                      style: BloomTypography.bodyMd(
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: BloomSpacing.md,
+                        vertical: BloomSpacing.sm,
+                      ),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerLow,
+                        borderRadius: BorderRadius.circular(BloomRadius.md),
+                        border: Border.all(color: cs.outlineVariant),
+                      ),
+                      child: Text(
+                        isTimed
+                            ? '$answeredCount of $totalCount answered • ${_formatDraftRemaining(draft.remainingSeconds)}'
+                            : '$answeredCount of $totalCount answered • Item ${draft.currentIndex + 1} of $totalCount',
+                        style: BloomTypography.labelMd(color: cs.onSurface),
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.xl),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: () =>
+                            Navigator.pop(dialogContext, 'continue'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: BloomColors.primary,
+                          foregroundColor: BloomColors.onPrimary,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(BloomRadius.md),
+                          ),
+                        ),
+                        child: Text(
+                          'Continue $modeLabel',
+                          style: BloomTypography.labelLg(
+                            color: BloomColors.onPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: BloomSpacing.xs),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, 'discard'),
+                            child: Text(
+                              'Discard',
+                              style: BloomTypography.labelLg(color: cs.error),
+                            ),
+                          ),
+                        ),
+                        Expanded(
+                          child: TextButton(
+                            onPressed: () =>
+                                Navigator.pop(dialogContext, 'later'),
+                            child: Text(
+                              'Later',
+                              style: BloomTypography.labelLg(
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!mounted) return false;
+    if (action == 'continue') {
+      _resumeDraft();
+      return true;
+    }
+    if (action == 'discard') {
+      widget.appState.clearQuizDraft();
+    }
+    return false;
   }
 
   /// Stage 8: After completing or skipping the 4-step feature spotlight tutorial,
