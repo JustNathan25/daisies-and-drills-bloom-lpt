@@ -8,12 +8,76 @@
 (function () {
   'use strict';
 
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* =========================================================================
+   * 0. BRAND-THEMED OPENING INTRO & BLOOM CURTAIN REVEAL
+   * ========================================================================= */
+  const introEl = document.getElementById('bloom-intro');
+  const introBar = document.getElementById('intro-bar');
+  const introPct = document.getElementById('intro-pct');
+  const introCaption = document.getElementById('intro-caption');
+  const introSkipBtn = document.getElementById('intro-skip');
+
+  if (introEl) {
+    let introFinished = false;
+    document.body.style.overflow = 'hidden';
+
+    function openIntroCurtain() {
+      if (introFinished) return;
+      introFinished = true;
+      if (introBar) introBar.style.width = '100%';
+      if (introPct) introPct.textContent = '100%';
+      if (introCaption) introCaption.textContent = 'Ready to bloom!';
+
+      introEl.classList.add('is-opening');
+      setTimeout(() => {
+        introEl.classList.add('is-done');
+        document.body.style.overflow = '';
+      }, reducedMotion ? 160 : 800);
+    }
+
+    if (introSkipBtn) {
+      introSkipBtn.addEventListener('click', openIntroCurtain);
+    }
+
+    if (reducedMotion) {
+      setTimeout(openIntroCurtain, 220);
+    } else {
+      const durationMs = 1280;
+      const startTime = performance.now();
+
+      function tickIntro(now) {
+        if (introFinished) return;
+        const t = Math.min(1, (now - startTime) / durationMs);
+        // Ease-out curve for crisp progress feel
+        const eased = 1 - Math.pow(1 - t, 2.2);
+        const pct = Math.round(eased * 100);
+
+        if (introBar) introBar.style.width = `${pct}%`;
+        if (introPct) introPct.textContent = `${pct}%`;
+        if (introCaption) {
+          if (pct < 38) introCaption.textContent = 'Sharpening drills…';
+          else if (pct < 76) introCaption.textContent = 'Planting daisies…';
+          else if (pct < 100) introCaption.textContent = 'Loading 1,500 LET drills…';
+          else introCaption.textContent = 'Ready to bloom!';
+        }
+
+        if (t < 1) {
+          requestAnimationFrame(tickIntro);
+        } else {
+          setTimeout(openIntroCurtain, 160);
+        }
+      }
+      requestAnimationFrame(tickIntro);
+    }
+  }
+
   /* =========================================================================
    * 1. CUSTOM DAISY -> POWER DRILL CURSOR (Desktop / Fine Pointer)
    * ========================================================================= */
   const cursorEl = document.getElementById('bloom-cursor');
   const finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
-  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   if (cursorEl && finePointer) {
     document.body.classList.add('bloom-cursor-active');

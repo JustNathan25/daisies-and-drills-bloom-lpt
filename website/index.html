@@ -117,6 +117,62 @@
 </head>
 <body class="bg-surface text-on-surface antialiased">
 
+  <!-- Brand-Themed Opening Intro & Bloom Curtain Reveal -->
+  <div id="bloom-intro" role="status" aria-live="polite" aria-label="Loading Daisies and Drills: Bloom LPT">
+    <div class="intro-curtain intro-curtain-top" aria-hidden="true"></div>
+    <div class="intro-curtain intro-curtain-bottom" aria-hidden="true"></div>
+
+    <div class="intro-center text-center">
+      <div class="intro-emblem-wrap">
+        <!-- Blooming 8-Petal Daisy Ring -->
+        <svg class="intro-daisy-ring w-full h-full" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+          <g stroke="#3A1D0C" stroke-width="2" fill="#FEFCF7">
+            <ellipse cx="60" cy="20" rx="11" ry="18"></ellipse>
+            <ellipse cx="60" cy="100" rx="11" ry="18"></ellipse>
+            <ellipse cx="20" cy="60" rx="18" ry="11"></ellipse>
+            <ellipse cx="100" cy="60" rx="18" ry="11"></ellipse>
+            <ellipse cx="32" cy="32" rx="11" ry="17" transform="rotate(-45 32 32)"></ellipse>
+            <ellipse cx="88" cy="88" rx="11" ry="17" transform="rotate(-45 88 88)"></ellipse>
+            <ellipse cx="88" cy="32" rx="11" ry="17" transform="rotate(45 88 32)"></ellipse>
+            <ellipse cx="32" cy="88" rx="11" ry="17" transform="rotate(45 32 88)"></ellipse>
+          </g>
+        </svg>
+
+        <!-- Orbiting Mini Power Drill -->
+        <div class="intro-drill-orbit" aria-hidden="true">
+          <svg class="w-8 h-8 absolute -top-2 left-1/2 -translate-x-1/2" viewBox="0 0 64 64" fill="none">
+            <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="2.4" stroke-linejoin="round"></path>
+            <rect x="18" y="23" width="9" height="10" rx="2" fill="#3A1D0C"></rect>
+            <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="#3A1D0C" stroke="#FEFCF7" stroke-width="2" stroke-linejoin="round"></path>
+            <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="#3A1D0C"></path>
+          </svg>
+        </div>
+
+        <!-- Real Bloom LPT Emblem Core -->
+        <img src="./assets/bloom_logo.png" alt="Daisies &amp; Drills: Bloom LPT logo" class="intro-logo-core">
+      </div>
+
+      <div class="flex flex-col items-center gap-1">
+        <p class="font-display text-[26px] leading-[30px] font-bold text-secondary tracking-[-0.4px]">Daisies &amp; Drills</p>
+        <p class="font-label text-label-md text-secondary/85">Bloom LPT • LET 2026–2027</p>
+      </div>
+
+      <div class="w-56 flex flex-col gap-1.5">
+        <div class="w-full h-2 rounded-full bg-secondary/15 overflow-hidden border border-secondary/30">
+          <div id="intro-bar" class="h-full rounded-full bg-secondary transition-[width] duration-75 ease-linear" style="width: 0%;"></div>
+        </div>
+        <div class="flex items-center justify-between font-metric text-[11px] text-secondary">
+          <span id="intro-caption">Sharpening drills…</span>
+          <span id="intro-pct" class="tabular-nums">0%</span>
+        </div>
+      </div>
+
+      <button type="button" id="intro-skip" class="mt-1 px-3 py-1 rounded-full bg-surface-container-lowest/75 border border-secondary/30 font-label text-label-sm text-secondary hover:bg-surface-container-lowest transition-colors">
+        Skip intro
+      </button>
+    </div>
+  </div>
+
   <!-- Smooth Top Scroll Progress Indicator -->
   <div id="scroll-progress" aria-hidden="true"></div>
 
@@ -151,7 +207,7 @@
     </svg>
   </div>
 
-  <div class="min-h-screen flex flex-col bg-surface relative overflow-x-hidden">
+  <div class="min-h-screen flex flex-col bg-surface relative overflow-x-clip">
 
     <!-- Floating Pill Navigation: Features | LET Pathways | Study Tools | About | FAQ -->
     <header class="sticky top-0 z-40 px-3 md:px-gutter-xl pt-2.5 pb-1.5 bg-primary">
