@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -103,7 +104,13 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     await _appState.loadFromStorage();
     if (!mounted) return;
 
-    _updateSplash(0.45, 'Preparing your daily drills...');
+    _updateSplash(
+      0.50,
+      _appState.tr(
+        'Preparing your daily drills...',
+        'Inihahanda ang iyong mga daily drill...',
+      ),
+    );
     try {
       await _appState.syncPendingWidgetAnswer();
       if (!mounted) return;
@@ -113,7 +120,13 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     }
     if (!mounted) return;
 
-    _updateSplash(0.70, 'Checking study reminders...');
+    _updateSplash(
+      0.80,
+      _appState.tr(
+        'Checking study reminders...',
+        'Sinusuri ang iyong mga paalala...',
+      ),
+    );
     try {
       await _appState.refreshNotificationPermissionAndSync();
     } catch (e) {
@@ -121,19 +134,18 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
     }
     if (!mounted) return;
 
+    // Run connectivity probe in the background so offline startup is instant
+    // (never stalls 2-3 seconds on the Splash Screen when offline).
     if (!widget.bypassAuthForTest) {
-      _updateSplash(0.88, 'Checking connection...');
-      try {
-        await _appState
-            .checkConnectivity(syncIfOnline: false)
-            .timeout(const Duration(seconds: 3));
-      } catch (e) {
-        _logDebug('[BLOOM_WARN][INIT] Connectivity check skipped: $e');
-      }
-      if (!mounted) return;
+      unawaited(
+        _appState.checkConnectivity(syncIfOnline: true).catchError((_) => false),
+      );
     }
 
-    _updateSplash(1.0, 'Ready to bloom!');
+    _updateSplash(
+      1.0,
+      _appState.tr('Ready to bloom!', 'Handa nang mag-review!'),
+    );
     if (_showingSplash) {
       if (!_appState.reducedMotion) {
         await Future<void>.delayed(const Duration(milliseconds: 280));

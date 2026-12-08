@@ -158,3 +158,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Added `cmsQuestionsLoaded` to `CloudUserSnapshot` so clearing/unpublishing all CMS questions in the Admin Portal cleanly clears stale offline CMS caches.
   - Respected `user_profiles.survey_completed = false` on `signInWithEmail` so newly admin-created learners still receive onboarding.
   - Added a 15-second auto-reconnect check while offline (cancelled immediately once online) and an unsynced-progress warning in Settings **Log Out**.
+- **Splash Screen Dark Mode, Instant Offline Startup & Polish** (`lib/screens/splash_screen.dart`, `lib/main.dart`, `test/splash_screen_test.dart`):
+  - Converted `IntroSplashScreen` to theme-aware `ColorScheme` tokens (eliminates bright white startup flash in Dark Mode), clamped `minHeight` safely for tiny/split-screen viewports, and added subtle emblem fade-in + status `AnimatedSwitcher` respecting `reducedMotion`.
+  - Moved startup connectivity probing to a non-blocking background call so offline launches enter immediately instead of stalling 2–3 seconds, and localized splash status messages (`EN` / `FIL`).
