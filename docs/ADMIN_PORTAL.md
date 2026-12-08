@@ -40,6 +40,7 @@ Then open **`http://localhost:8081`** in your browser and sign in with your auth
    - **PRC Track Breakdown**, **Latest Open Question Reports**, and **Recently Active Learners** quick tables.
 2. **Users & Learners**
    - Search by email, name, or major; filter by track (`Elementary` / `Secondary`) or role/status (`Admin`, `Learner`, `Banned / Suspended`, `Unverified Email`).
+   - Click **`+ New User`** to create a new Learner or Administrator account directly (powered securely by the `admin-create-user` Supabase Edge Function — never exposes `service_role` in the browser), with password generator, initial track/major, and optional immediate email confirmation.
    - Export filtered users to **CSV**.
    - Click **Manage** on any learner to inspect activity, promote/demote admin role, suspend/ban, or delete accounts.
 3. **Question Bank CMS (`public.lpt_questions`)**

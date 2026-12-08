@@ -84,7 +84,25 @@ const el = {
   learnerTrackFilter: document.getElementById('learner-track-filter'),
   learnerRoleFilter: document.getElementById('learner-role-filter'),
   exportUsersBtn: document.getElementById('export-users-btn'),
+  newUserBtn: document.getElementById('new-user-btn'),
   learnersBody: document.getElementById('learners-body'),
+
+  // Create User Modal
+  createUserBackdrop: document.getElementById('create-user-modal-backdrop'),
+  createUserClose: document.getElementById('create-user-modal-close'),
+  createUserCancel: document.getElementById('create-user-cancel'),
+  createUserForm: document.getElementById('create-user-form'),
+  createUserError: document.getElementById('create-user-error'),
+  cuName: document.getElementById('cu-name'),
+  cuRole: document.getElementById('cu-role'),
+  cuEmail: document.getElementById('cu-email'),
+  cuPassword: document.getElementById('cu-password'),
+  cuGenPassword: document.getElementById('cu-gen-password'),
+  cuLevel: document.getElementById('cu-level'),
+  cuMajorField: document.getElementById('cu-major-field'),
+  cuMajor: document.getElementById('cu-major'),
+  cuEmailConfirm: document.getElementById('cu-email-confirm'),
+  createUserSubmit: document.getElementById('create-user-submit'),
 
   // Questions CMS
   cmsCoverageStrip: document.getElementById('cms-coverage-strip'),
@@ -1293,6 +1311,104 @@ async function handleBulkImport() {
     el.importSubmitBtn.textContent = 'Import Questions';
   }
 }
+
+function generateTempPassword(length = 12) {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%';
+  const arr = new Uint32Array(length);
+  crypto.getRandomValues(arr);
+  return Array.from(arr, (n) => chars[n % chars.length]).join('');
+}
+
+function syncCreateUserVisibility() {
+  if (!el.cuMajorField) return;
+  const isElem = el.cuLevel.value === 'elementary';
+  el.cuMajorField.classList.toggle('hidden', isElem);
+}
+
+function openCreateUserModal() {
+  if (!el.createUserBackdrop) return;
+  el.createUserForm.reset();
+  el.createUserError.classList.add('hidden');
+  el.createUserError.textContent = '';
+  el.cuEmailConfirm.checked = true;
+  syncCreateUserVisibility();
+  el.createUserBackdrop.classList.remove('hidden');
+  el.cuName.focus();
+}
+
+function closeCreateUserModal() {
+  el.createUserBackdrop?.classList.add('hidden');
+}
+
+async function handleCreateUserSubmit(event) {
+  event.preventDefault();
+  el.createUserError.classList.add('hidden');
+  el.createUserError.textContent = '';
+
+  const email = el.cuEmail.value.trim();
+  const password = el.cuPassword.value;
+  const fullName = el.cuName.value.trim();
+  const role = el.cuRole.value;
+  const lptLevel = el.cuLevel.value;
+  const major = el.cuMajor.value;
+  const emailConfirm = el.cuEmailConfirm.checked;
+
+  if (password.length < 8) {
+    el.createUserError.textContent = 'Password must be at least 8 characters long.';
+    el.createUserError.classList.remove('hidden');
+    return;
+  }
+
+  el.createUserSubmit.disabled = true;
+  el.createUserSubmit.textContent = 'Creating...';
+
+  try {
+    const { data, error } = await supabase.functions.invoke('admin-create-user', {
+      body: {
+        email,
+        password,
+        full_name: fullName,
+        role,
+        lpt_level: lptLevel,
+        major,
+        email_confirm: emailConfirm,
+      },
+    });
+    if (error) {
+      let msg = error.message || 'Could not create user.';
+      if (error.context) {
+        try {
+          const errJson = await error.context.json();
+          if (errJson?.error) msg = errJson.error;
+        } catch (_) {}
+      }
+      throw new Error(msg);
+    }
+    if (data?.error) throw new Error(data.error);
+
+    closeCreateUserModal();
+    showToast(`Created ${role} account for ${email}.`);
+    await refreshAllData();
+  } catch (err) {
+    el.createUserError.textContent = err.message || String(err);
+    el.createUserError.classList.remove('hidden');
+  } finally {
+    el.createUserSubmit.disabled = false;
+    el.createUserSubmit.textContent = 'Create Account';
+  }
+}
+
+el.newUserBtn?.addEventListener('click', openCreateUserModal);
+el.createUserClose?.addEventListener('click', closeCreateUserModal);
+el.createUserCancel?.addEventListener('click', closeCreateUserModal);
+el.createUserBackdrop?.addEventListener('click', (e) => {
+  if (e.target === el.createUserBackdrop) closeCreateUserModal();
+});
+el.cuLevel?.addEventListener('change', syncCreateUserVisibility);
+el.cuGenPassword?.addEventListener('click', () => {
+  el.cuPassword.value = generateTempPassword(12);
+});
+el.createUserForm?.addEventListener('submit', handleCreateUserSubmit);
 
 // ==================== User Management Slide-Over Drawer ====================
 async function openLearnerDrawer(userId) {

@@ -207,6 +207,7 @@
                   <option value="unverified">Unverified Email</option>
                 </select>
                 <button id="export-users-btn" type="button" class="btn btn-sm">Export CSV</button>
+                <button id="new-user-btn" type="button" class="btn btn-primary btn-sm">+ New User</button>
               </div>
             </div>
             <div class="table-wrap">
@@ -638,6 +639,86 @@
       </div>
       <div id="q-preview-body" class="modal-body"></div>
       <div id="q-preview-footer" class="modal-footer"></div>
+    </div>
+  </div>
+
+  <!-- ==================== Create User Modal ==================== -->
+  <div id="create-user-modal-backdrop" class="modal-backdrop hidden">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="create-user-modal-title">
+      <div class="modal-header">
+        <h3 id="create-user-modal-title">Create New Account</h3>
+        <button id="create-user-modal-close" type="button" class="btn btn-sm">Close</button>
+      </div>
+      <form id="create-user-form" class="modal-body">
+        <div id="create-user-error" class="alert alert-error hidden"></div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cu-name">Full Name</label>
+            <input id="cu-name" type="text" placeholder="e.g., Maria Clara Santos" required />
+          </div>
+          <div class="field">
+            <label for="cu-role">Account Role</label>
+            <select id="cu-role">
+              <option value="learner" selected>Learner</option>
+              <option value="admin">Administrator</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="cu-email">Email Address</label>
+          <input id="cu-email" type="email" placeholder="user@example.com" required />
+        </div>
+
+        <div class="field">
+          <label for="cu-password">Temporary Password (min 8 characters)</label>
+          <div class="toolbar">
+            <input id="cu-password" type="text" minlength="8" placeholder="Enter or generate password" required style="flex:1;" />
+            <button id="cu-gen-password" type="button" class="btn btn-sm">Generate</button>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="cu-level">Initial LET Track</label>
+            <select id="cu-level">
+              <option value="secondary" selected>Secondary</option>
+              <option value="elementary">Elementary (BEEd)</option>
+            </select>
+          </div>
+          <div id="cu-major-field" class="field">
+            <label for="cu-major">Initial Specialization</label>
+            <select id="cu-major">
+              <option value="English">English</option>
+              <option value="Filipino">Filipino</option>
+              <option value="Mathematics">Mathematics</option>
+              <option value="Biological Science">Biological Science</option>
+              <option value="Physical Science">Physical Science</option>
+              <option value="Social Studies">Social Studies</option>
+              <option value="Values Education">Values Education</option>
+              <option value="MAPEH">MAPEH</option>
+              <option value="Physical Education">Physical Education</option>
+              <option value="Culture and Arts Education">Culture and Arts Education</option>
+              <option value="Agriculture and Fishery Arts">Agriculture and Fishery Arts</option>
+              <option value="Home Economics">Home Economics</option>
+              <option value="Information and Communication Technology">ICT</option>
+              <option value="Industrial Arts">Industrial Arts</option>
+              <option value="TVTEd">TVTEd</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="checkbox-inline" style="margin-top: 6px;">
+          <input id="cu-email-confirm" type="checkbox" checked />
+          <span>Confirm email immediately (user can sign in right away)</span>
+        </label>
+
+        <div class="modal-footer">
+          <button id="create-user-cancel" type="button" class="btn">Cancel</button>
+          <button id="create-user-submit" type="submit" class="btn btn-primary">Create Account</button>
+        </div>
+      </form>
     </div>
   </div>
 
