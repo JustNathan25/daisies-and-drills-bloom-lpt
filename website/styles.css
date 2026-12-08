@@ -29,7 +29,36 @@ html {
 
 @keyframes daisy-float {
   0%, 100% { translate: 0px 0px; }
-  50% { translate: 0px -14px; }
+  35% { translate: 6px -14px; }
+  70% { translate: -5px -7px; }
+}
+
+@keyframes daisy-spin-reverse {
+  0% { transform: rotate(360deg); }
+  100% { transform: rotate(0deg); }
+}
+
+@keyframes drill-wobble {
+  0%, 100% { translate: 0px 0px; }
+  25% { translate: -5px -10px; }
+  60% { translate: 7px -15px; }
+  85% { translate: 2px -4px; }
+}
+
+@keyframes sparkle-pulse {
+  0%, 100% { opacity: 0.16; transform: scale(0.75) rotate(0deg); }
+  50% { opacity: 0.42; transform: scale(1.18) rotate(45deg); }
+}
+
+@keyframes petal-pop {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(0.7);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(var(--px, 0px), var(--py, -40px), 0) rotate(var(--pr, 140deg)) scale(1.1);
+  }
 }
 
 @keyframes drill-buzz {
@@ -40,17 +69,36 @@ html {
 }
 
 .animate-daisy-slow {
-  animation: daisy-spin 28s linear infinite;
+  animation: daisy-spin 22s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-daisy-reverse {
+  animation: daisy-spin-reverse 26s linear infinite;
   transform-box: fill-box;
   transform-origin: center;
 }
 
 .animate-daisy-float {
-  animation: daisy-float 7s ease-in-out infinite;
+  animation: daisy-float 6.5s ease-in-out infinite;
 }
 
 .animate-daisy-float-delayed {
-  animation: daisy-float 9s ease-in-out 2s infinite;
+  animation: drill-wobble 8s ease-in-out 1.4s infinite;
+}
+
+.bg-sparkle {
+  pointer-events: none;
+  animation: sparkle-pulse var(--dur, 4.5s) ease-in-out var(--delay, 0s) infinite;
+}
+
+.bloom-particle {
+  position: fixed;
+  pointer-events: none;
+  z-index: 55;
+  animation: petal-pop 680ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  will-change: transform, opacity;
 }
 
 .bg-motif {

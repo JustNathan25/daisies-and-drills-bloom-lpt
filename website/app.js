@@ -91,15 +91,168 @@
   }
 
   /* =========================================================================
-   * 2. MOUSE-INTERACTIVE 30% DAISY & DRILL BACKGROUND MOTIFS
+   * 2. FUN, LIVELY 30% DAISY & DRILL INTERACTIVE BACKGROUND + PETAL BURSTS
    * ========================================================================= */
+  const SVG_NS = 'http://www.w3.org/2000/svg';
+
+  function createDaisySvg({ size, top, left, parallax, reverse, darkBg, delay }) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('data-parallax', String(parallax));
+    svg.setAttribute('data-motif-type', 'daisy');
+    svg.className.baseVal = `bg-motif ${reverse ? 'animate-daisy-float-delayed' : 'animate-daisy-float'} absolute`;
+    svg.style.width = `${size}px`;
+    svg.style.height = `${size}px`;
+    svg.style.top = top;
+    svg.style.left = left;
+    if (delay) svg.style.animationDelay = `${delay}s`;
+
+    const stroke = darkBg ? '#FEFCF7' : '#3A1D0C';
+    const petalFill = darkBg ? '#FFC815' : '#FEFCF7';
+    const centerFill = darkBg ? '#FEFCF7' : '#3A1D0C';
+    const spinCls = reverse ? 'animate-daisy-reverse' : 'animate-daisy-slow';
+    svg.innerHTML = `
+      <g class="${spinCls}" stroke="${stroke}" stroke-width="1.15" fill="${petalFill}">
+        <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
+        <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1"></ellipse><ellipse cx="18.8" cy="12" rx="3.4" ry="2.1"></ellipse>
+        <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)"></ellipse><ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)"></ellipse>
+        <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)"></ellipse><ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)"></ellipse>
+      </g>
+      <circle cx="12" cy="12" r="3.2" fill="${centerFill}"></circle>
+    `;
+    return svg;
+  }
+
+  function createDrillSvg({ size, top, left, parallax, angle, darkBg, delay }) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 64 64');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('data-parallax', String(parallax));
+    svg.setAttribute('data-motif-type', 'drill');
+    svg.className.baseVal = 'bg-motif animate-daisy-float-delayed absolute';
+    svg.style.width = `${size}px`;
+    svg.style.height = `${size}px`;
+    svg.style.top = top;
+    svg.style.left = left;
+    if (delay) svg.style.animationDelay = `${delay}s`;
+
+    const stroke = darkBg ? '#FEFCF7' : '#3A1D0C';
+    const bodyFill = darkBg ? '#FFC815' : '#FEFCF7';
+    const gripFill = darkBg ? '#FEFCF7' : '#3A1D0C';
+    svg.innerHTML = `
+      <g transform="rotate(${angle} 32 32)">
+        <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="${stroke}" stroke-width="1.8" stroke-linejoin="round"></path>
+        <path d="M9 26 L11 30 M13 26 L15 30" stroke="${stroke}" stroke-width="1.4"></path>
+        <rect x="18" y="23" width="9" height="10" rx="2" fill="${gripFill}"></rect>
+        <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="${bodyFill}" stroke="${stroke}" stroke-width="2" stroke-linejoin="round"></path>
+        <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="${gripFill}"></path>
+      </g>
+    `;
+    return svg;
+  }
+
+  function createSparkleSvg({ size, top, left, color, dur, delay }) {
+    const svg = document.createElementNS(SVG_NS, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.className.baseVal = 'bg-sparkle absolute';
+    svg.style.width = `${size}px`;
+    svg.style.height = `${size}px`;
+    svg.style.top = top;
+    svg.style.left = left;
+    svg.style.setProperty('--dur', `${dur}s`);
+    svg.style.setProperty('--delay', `${delay}s`);
+    svg.innerHTML = `<path d="M12 2 L14.4 9.6 L22 12 L14.4 14.4 L12 22 L9.6 14.4 L2 12 L9.6 9.6 Z" fill="${color}" stroke="#3A1D0C" stroke-width="0.9"></path>`;
+    return svg;
+  }
+
+  // Enrich each interactive background layer with extra lively mini daisies, drills & sparkles
+  const bgLayers = Array.from(document.querySelectorAll('.interactive-bg-layer'));
+  bgLayers.forEach((layer, idx) => {
+    const section = layer.closest('section');
+    const isDark = Boolean(section && section.classList.contains('bg-secondary'));
+    const isHero = idx === 0;
+    const sparkleColor = isDark ? '#FFC815' : '#FEFCF7';
+
+    const extras = isHero
+      ? [
+          { type: 'daisy', size: 42, top: '34%', left: '16%', parallax: 26, reverse: true, delay: 0.7 },
+          { type: 'daisy', size: 36, top: '26%', left: '80%', parallax: -24, reverse: false, delay: 1.5 },
+          { type: 'drill', size: 52, top: '54%', left: '86%', parallax: 22, angle: -18, delay: 1.1 },
+          { type: 'daisy', size: 32, top: '14%', left: '34%', parallax: -18, reverse: true, delay: 2.1 },
+          { type: 'drill', size: 46, top: '12%', left: '66%', parallax: 18, angle: 24, delay: 0.4 },
+          { type: 'sparkle', size: 18, top: '22%', left: '24%', dur: 4.2, delay: 0.3 },
+          { type: 'sparkle', size: 22, top: '42%', left: '74%', dur: 5.1, delay: 1.2 },
+          { type: 'sparkle', size: 16, top: '62%', left: '28%', dur: 3.9, delay: 2.0 },
+          { type: 'sparkle', size: 20, top: '18%', left: '52%', dur: 4.8, delay: 0.9 }
+        ]
+      : [
+          { type: 'daisy', size: 44, top: '24%', left: '6%', parallax: 20, reverse: true, delay: 0.6 },
+          { type: 'drill', size: 50, top: '70%', left: '88%', parallax: -22, angle: 16, delay: 1.3 },
+          { type: 'daisy', size: 34, top: '14%', left: '72%', parallax: -16, reverse: false, delay: 1.9 },
+          { type: 'sparkle', size: 18, top: '32%', left: '46%', dur: 4.6, delay: 0.5 },
+          { type: 'sparkle', size: 16, top: '78%', left: '22%', dur: 5.2, delay: 1.4 }
+        ];
+
+    extras.forEach((item) => {
+      if (item.type === 'daisy') {
+        layer.appendChild(createDaisySvg({ ...item, darkBg: isDark }));
+      } else if (item.type === 'drill') {
+        layer.appendChild(createDrillSvg({ ...item, darkBg: isDark }));
+      } else if (item.type === 'sparkle') {
+        layer.appendChild(createSparkleSvg({ ...item, color: sparkleColor }));
+      }
+    });
+  });
+
+  // Playful mini daisy/spark petal burst helper
+  let activeParticles = 0;
+  function spawnPetalBurst(clientX, clientY, count) {
+    if (reducedMotion || activeParticles > 28) return;
+    for (let i = 0; i < count; i++) {
+      activeParticles++;
+      const el = document.createElement('span');
+      el.className = 'bloom-particle';
+      const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.6;
+      const dist = 28 + Math.random() * 44;
+      const px = Math.cos(angle) * dist;
+      const py = Math.sin(angle) * dist - 12;
+      const pr = (Math.random() > 0.5 ? 1 : -1) * (90 + Math.random() * 140);
+      el.style.left = `${clientX - 7}px`;
+      el.style.top = `${clientY - 7}px`;
+      el.style.setProperty('--px', `${px.toFixed(1)}px`);
+      el.style.setProperty('--py', `${py.toFixed(1)}px`);
+      el.style.setProperty('--pr', `${pr.toFixed(0)}deg`);
+      const isWhite = i % 2 === 0;
+      el.innerHTML = `<svg width="14" height="14" viewBox="0 0 16 16" fill="none"><ellipse cx="8" cy="8" rx="3.4" ry="6" fill="${isWhite ? '#FEFCF7' : '#FFC815'}" stroke="#3A1D0C" stroke-width="1.3"/></svg>`;
+      document.body.appendChild(el);
+      setTimeout(() => {
+        el.remove();
+        activeParticles = Math.max(0, activeParticles - 1);
+      }, 700);
+    }
+  }
+
   const allMotifs = Array.from(document.querySelectorAll('.bg-motif[data-parallax]'));
   let mouseClientX = -9999;
   let mouseClientY = -9999;
+  let lastTrailTime = 0;
+  const heroSection = document.querySelector('.hero-stage');
 
   window.addEventListener('mousemove', (e) => {
+    const speed = Math.hypot(e.clientX - mouseClientX, e.clientY - mouseClientY);
     mouseClientX = e.clientX;
     mouseClientY = e.clientY;
+
+    // Gentle occasional petal trail when sweeping fast across the Hero background
+    if (heroSection && !reducedMotion && speed > 36 && Date.now() - lastTrailTime > 260) {
+      const rect = heroSection.getBoundingClientRect();
+      if (e.clientY >= rect.top && e.clientY <= rect.bottom) {
+        lastTrailTime = Date.now();
+        spawnPetalBurst(e.clientX, e.clientY, 1);
+      }
+    }
   }, { passive: true });
 
   document.addEventListener('mouseleave', () => {
@@ -107,15 +260,24 @@
     mouseClientY = -9999;
   });
 
-  // Click any background daisy or drill for a playful pop/spin
+  // Click any background daisy or drill for a playful spin + petal confetti burst!
   allMotifs.forEach((m) => {
-    m.addEventListener('click', () => {
+    m.addEventListener('click', (e) => {
       m.classList.add('is-popped', 'is-spinning-fast');
+      spawnPetalBurst(e.clientX, e.clientY, 7);
       setTimeout(() => {
         m.classList.remove('is-popped', 'is-spinning-fast');
       }, 900);
     });
   });
+
+  // Clicking empty space on the Hero canvas also drops a fun little daisy burst
+  if (heroSection) {
+    heroSection.addEventListener('click', (e) => {
+      if (e.target.closest('button, a, .bg-motif, input, select')) return;
+      spawnPetalBurst(e.clientX, e.clientY, 6);
+    });
+  }
 
   if (allMotifs.length && !reducedMotion) {
     function tickMotifs() {
@@ -127,13 +289,12 @@
 
       for (const m of allMotifs) {
         const rect = m.getBoundingClientRect();
-        // Skip off-screen motifs for smooth 60fps
         if (rect.bottom < -120 || rect.top > vh + 120) continue;
 
         const depth = parseFloat(m.getAttribute('data-parallax')) || 18;
         let tx = nx * depth;
         let ty = ny * depth;
-        let rot = nx * (depth > 0 ? 10 : -10);
+        let rot = nx * (depth > 0 ? 12 : -12);
         let scale = 1;
 
         if (hasMouse) {
@@ -142,15 +303,14 @@
           const dx = cx - mouseClientX;
           const dy = cy - mouseClientY;
           const dist = Math.hypot(dx, dy);
-          const radius = 210;
+          const radius = 230;
 
           if (dist < radius && dist > 0.1) {
-            const strength = (1 - dist / radius);
-            // Gentle magnetic push + lively tilt & opacity boost when mouse approaches
-            tx += (dx / dist) * strength * 26;
-            ty += (dy / dist) * strength * 26;
-            rot += (dx > 0 ? 1 : -1) * strength * 22;
-            scale = 1 + strength * 0.16;
+            const strength = 1 - dist / radius;
+            tx += (dx / dist) * strength * 30;
+            ty += (dy / dist) * strength * 30;
+            rot += (dx > 0 ? 1 : -1) * strength * 26;
+            scale = 1 + strength * 0.2;
             m.classList.add('is-near');
           } else {
             m.classList.remove('is-near');
@@ -160,8 +320,8 @@
         }
 
         if (m.classList.contains('is-popped')) {
-          scale = 1.24;
-          rot += 25;
+          scale = 1.28;
+          rot += 28;
         }
 
         m.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
