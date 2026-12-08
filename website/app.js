@@ -553,52 +553,74 @@
   renderHeroFeed();
 
   /* =========================================================================
-   * 6. INTERACTIVE APP TOUR (Real Current App Features)
+   * 6. INTERACTIVE FEATURES SHOWCASE (6 Real Built-In App Features)
    * ========================================================================= */
   const tourData = {
-    drills: {
+    autosave: {
       icon: 'bolt',
-      title: 'Drills, Mock Exams & Auto-Save',
-      sub: 'PRC Weighted Rating + 50% Floor Rule Check',
-      badge: '1,500 bank',
-      body: 'Practice 5, 10, 15, or full timed sets across GenEd, ProfEd, and your exact Specialization. Every selected answer auto-saves live—if you close the app or switch tasks, Bloom LPT pops up a clean Resume prompt when you return.',
-      highlights: ['Instant Rationale Toggle', 'Auto-Save on Every Tap', 'PRC 50% Floor Check'],
-      previewTitle: 'LET 2026–2027 Question Bank',
-      previewSub: '300 GenEd • 400 ProfEd • 800 Specializations (in LPT expert review)',
-      previewMetric: '1,500'
+      title: 'Auto-Save Drills & Timed Mock Exams',
+      sub: 'PracticeQuizScreen • Auto-saved on every tap & app pause',
+      badge: 'Live in App',
+      body: 'Pick 5, 10, 15, or All items across GenEd, ProfEd, or your Major, toggle Instant Feedback & Rationales, and jump via the Question Navigator grid. Every answer and timer tick auto-saves live—reopen the app anytime and tap Continue to pick up right where you stopped.',
+      highlights: ['Instant Rationale Toggle', 'Continue / Later / Discard Pop-up', 'Countdown Auto-Submit'],
+      previewTitle: 'InProgressQuizDraft Auto-Resume',
+      previewSub: 'Saves answers, question index & remaining seconds on every tap',
+      previewMetric: '0 Lost'
     },
-    mistakes: {
+    scoring: {
+      icon: 'calculate',
+      title: 'PRC Weighted Rating & 50% Floor Rule',
+      sub: 'QuizResultScreen & MyProgressScreen • Real PRC Grading',
+      badge: 'PRC Accurate',
+      body: 'No generic raw percentages. Bloom LPT computes your true PRC LET rating—40% GenEd / 60% ProfEd for BEEd or 20% GenEd / 40% ProfEd / 40% Major for Secondary degrees—enforces the 50% subject floor rule, and applies a 2-Retake Review Lock so you review rationales before retrying.',
+      highlights: ['75% Passing Benchmark', '50% Subject Floor Alert', '2-Retake Review Lock'],
+      previewTitle: 'True PRC Weighting Engine',
+      previewSub: 'Flags any subject below 50% even if overall average ≥ 75%',
+      previewMetric: '75% / 50%'
+    },
+    diagnostic: {
       icon: 'history_edu',
-      title: 'Initial Diagnostic & Mistake Review',
-      sub: '5-Question Pathway Diagnostic + Bookmarking',
+      title: '5-Item Diagnostic & Mistake Notebook',
+      sub: 'Pathway-Aware Onboarding + Review My Mistakes',
       badge: 'Pathway-Aware',
-      body: 'Start onboarding with a quick 5-question diagnostic tailored to your exact degree and major. Missed items and bookmarked questions flow straight into Review My Mistakes so weak competencies get targeted drills fast.',
-      highlights: ['5-Item Diagnostic Onboarding', 'Review My Mistakes', 'Weak-Topic Drills'],
-      previewTitle: 'Focused Recovery',
-      previewSub: 'Missed items saved automatically with full rationales',
-      previewMetric: '100%'
+      body: 'Begin onboarding with a fast 5-question Initial Diagnostic matched to your exact degree and major—with honest feedback (never a fake 75% claim on 5 items). Missed questions and bookmarks flow directly into Review My Mistakes for targeted weak-topic recovery.',
+      highlights: ['5-Item Diagnostic Onboarding', 'Review My Mistakes', 'Bookmarks & Weak-Topic Drills'],
+      previewTitle: 'Focused Competency Recovery',
+      previewSub: 'Every missed item saved automatically with plain-language rationale',
+      previewMetric: '5-Item Start'
     },
-    sync: {
-      icon: 'cloud_done',
-      title: 'Offline-First Sync, Streaks & Reminders',
-      sub: 'Supabase Cloud + Single-Device Session Guard',
-      badge: 'Offline-Ready',
-      body: 'Review anywhere even without Wi-Fi—your streaks, quiz drafts, and reviewers work offline and sync automatically on reconnect. Opt in to gentle 7:00 PM Daily Study Reminders and stay protected with single active device login.',
-      highlights: ['Works Offline + Auto-Reconnect', '7:00 PM Daily Reminder', 'Single-Device Security'],
-      previewTitle: 'Calendar Study Streak',
-      previewSub: 'Automatic midnight reconciliation & personal best record',
+    streaks: {
+      icon: 'local_fire_department',
+      title: 'Study Streaks, 7 PM Reminders & Widget',
+      sub: 'Calendar Streaks + Opt-In Notifications + Android Home Widget',
+      badge: 'Daily Habit',
+      body: 'Build a real 15-minute daily habit with automatic midnight calendar streak reconciliation and personal-best tracking. Opt in to gentle 7:00 PM Daily Study Reminders (respecting Android permissions) and glance at your daily quiz right from our Android Home Screen Widget.',
+      highlights: ['Midnight Streak Reconciliation', 'Opt-In 7:00 PM Reminder', 'Android Home Screen Widget'],
+      previewTitle: 'HomeWidgetBridge + Streak Engine',
+      previewSub: 'Daily drill prompt on your home screen + personal best record',
       previewMetric: '7:00 PM'
+    },
+    offline: {
+      icon: 'cloud_done',
+      title: 'Offline-First Sync & Single-Device Guard',
+      sub: 'Supabase Cloud + EN/FIL + Dark Mode + Active Session Lock',
+      badge: 'Offline-Ready',
+      body: 'Review on the jeepney or without Wi-Fi—your cached questions, quiz drafts, and progress stay available offline and auto-reconnect to Supabase every 15 seconds. Includes Email OTP signup, English/Filipino toggle, Dark Mode, Reduced Motion, natural Android Back history, and Single Active Device security.',
+      highlights: ['15s Auto-Reconnect Sync', 'EN / FIL & Dark Mode', 'Single Active Device Lock'],
+      previewTitle: 'Realtime Session Displacement',
+      previewSub: 'One active login per account keeps your study progress conflict-free',
+      previewMetric: 'Offline OK'
     },
     feed: {
       icon: 'local_florist',
       title: 'Bloom Feed & Shareable Story Cards',
-      sub: 'Pure-Text Study Threads + Milestone Cards',
-      badge: 'Text-only',
-      body: 'Swap Republic Act mnemonics, ask quick ProfEd questions, and tap the yellow daisy on helpful study notes without distracting image clutter. Celebrate personal-best drills with modern shareable story cards.',
-      highlights: ['Pure-Text Study Threads', 'Yellow Daisy Likes', 'Shareable Milestone Cards'],
-      previewTitle: 'Community + Motivation',
-      previewSub: 'Clean distraction-free study culture for future LPTs',
-      previewMetric: '42'
+      sub: 'Pure-Text Mnemonic Threads + 3-Vibe Milestone Cards',
+      badge: 'Text-Only',
+      body: 'Share Republic Act mnemonics, ask quick ProfEd questions, and tap the yellow daisy on helpful tips without noisy image clutter. Celebrate quiz milestones with built-in Share Story Cards in 3 signature vibes—Dark Espresso, Sunflower, and Paper.',
+      highlights: ['Pure-Text Study Threads', 'Yellow Daisy Likes', '3-Vibe Story Cards'],
+      previewTitle: 'ShareStoryScreen Export',
+      previewSub: 'Dark Espresso, Sunflower & Paper cards ready for IG/FB Stories',
+      previewMetric: '3 Vibes'
     }
   };
 
@@ -618,13 +640,13 @@
       document.querySelectorAll('.tour-btn').forEach((b) => {
         const active = b === btn;
         b.className = active
-          ? 'tour-btn text-left p-gutter-lg rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-gutter-md transition-colors duration-state-change'
-          : 'tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary';
+          ? 'tour-btn text-left px-4 py-3 rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-3 transition-colors duration-state-change'
+          : 'tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary';
         const titleEl = b.querySelector('p:first-child');
         const subEl = b.querySelector('p:last-child');
         const arrowEl = b.querySelector('.material-symbols-outlined');
         if (titleEl) titleEl.className = active ? 'font-title text-title-md' : 'font-title text-title-md text-secondary';
-        if (subEl) subEl.className = active ? 'font-body text-body-md' : 'font-body text-body-md text-on-surface-variant';
+        if (subEl) subEl.className = active ? 'font-body text-[13px] leading-[18px]' : 'font-body text-[13px] leading-[18px] text-on-surface-variant';
         if (arrowEl) arrowEl.className = active ? 'material-symbols-outlined text-title-lg' : 'material-symbols-outlined text-title-lg text-on-surface-variant';
       });
 
@@ -921,6 +943,163 @@
     });
   }
   renderFlashcards();
+
+  /* =========================================================================
+   * 8B. LIVE PRC WEIGHTED RATING & 50% FLOOR RULE CALCULATOR
+   * ========================================================================= */
+  const calcModeBtns = document.querySelectorAll('.calc-mode-btn');
+  const calcGenedInput = document.getElementById('calc-gened');
+  const calcProfedInput = document.getElementById('calc-profed');
+  const calcMajorInput = document.getElementById('calc-major');
+  const calcMajorWrap = document.getElementById('calc-major-wrap');
+  const calcGenedWeight = document.getElementById('calc-gened-weight');
+  const calcProfedWeight = document.getElementById('calc-profed-weight');
+  const calcScoreEl = document.getElementById('calc-score');
+  const calcStatusPill = document.getElementById('calc-status-pill');
+  const calcExplanation = document.getElementById('calc-explanation');
+
+  let calcMode = 'secondary';
+
+  function clampPct(val) {
+    const n = parseFloat(val);
+    if (Number.isNaN(n)) return 0;
+    return Math.min(100, Math.max(0, n));
+  }
+
+  function updatePrcCalculator() {
+    if (!calcGenedInput || !calcProfedInput || !calcScoreEl) return;
+    const g = clampPct(calcGenedInput.value);
+    const p = clampPct(calcProfedInput.value);
+    const m = calcMajorInput ? clampPct(calcMajorInput.value) : 0;
+
+    let weighted = 0;
+    const belowFloor = [];
+
+    if (calcMode === 'elementary') {
+      weighted = g * 0.4 + p * 0.6;
+      if (g < 50) belowFloor.push(`GenEd (${g}%)`);
+      if (p < 50) belowFloor.push(`ProfEd (${p}%)`);
+    } else {
+      weighted = g * 0.2 + p * 0.4 + m * 0.4;
+      if (g < 50) belowFloor.push(`GenEd (${g}%)`);
+      if (p < 50) belowFloor.push(`ProfEd (${p}%)`);
+      if (m < 50) belowFloor.push(`Major (${m}%)`);
+    }
+
+    calcScoreEl.textContent = `${weighted.toFixed(1)}%`;
+
+    if (weighted >= 75 && belowFloor.length === 0) {
+      calcStatusPill.className = 'px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm';
+      calcStatusPill.textContent = 'Passed (≥ 75% & Floor OK)';
+      calcExplanation.textContent = 'All subjects are at or above the 50% PRC Floor Rule and your weighted average meets the 75% benchmark.';
+    } else if (weighted >= 75 && belowFloor.length > 0) {
+      calcStatusPill.className = 'px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm';
+      calcStatusPill.textContent = '50% Floor Rule Alert';
+      calcExplanation.textContent = `Your weighted average is ≥ 75%, but ${belowFloor.join(', ')} is below the 50% PRC subject floor. Bloom LPT flags this automatically so you can drill that area!`;
+    } else {
+      calcStatusPill.className = 'px-2.5 py-0.5 rounded-full bg-error-container text-on-error-container font-label text-label-sm';
+      calcStatusPill.textContent = 'Needs Review (< 75%)';
+      const floorNote = belowFloor.length > 0 ? ` Also lift ${belowFloor.join(', ')} above the 50% floor.` : '';
+      calcExplanation.textContent = `You need ${(75 - weighted).toFixed(1)}% more weighted rating to reach the 75% PRC passing benchmark.${floorNote}`;
+    }
+  }
+
+  calcModeBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      calcMode = btn.getAttribute('data-calc-mode') || 'secondary';
+      calcModeBtns.forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? 'calc-mode-btn px-3 py-1 rounded-full bg-primary text-on-primary border border-secondary font-label text-label-sm'
+          : 'calc-mode-btn px-3 py-1 rounded-full text-secondary font-label text-label-sm hover:bg-primary-container/60';
+      });
+      const isElem = calcMode === 'elementary';
+      if (calcMajorWrap) calcMajorWrap.classList.toggle('hidden', isElem);
+      if (calcGenedWeight) calcGenedWeight.textContent = isElem ? '40%' : '20%';
+      if (calcProfedWeight) calcProfedWeight.textContent = isElem ? '60%' : '40%';
+      updatePrcCalculator();
+    });
+  });
+
+  [calcGenedInput, calcProfedInput, calcMajorInput].forEach((input) => {
+    if (input) input.addEventListener('input', updatePrcCalculator);
+  });
+  updatePrcCalculator();
+
+  /* =========================================================================
+   * 8C. INTERACTIVE FAQ ACCORDION (Real LET 2026-2027 & App Questions)
+   * ========================================================================= */
+  const faqItems = [
+    {
+      q: 'Are the 1,500 questions actual leaked PRC LET exam items?',
+      a: 'No. Every single question in Daisies & Drills: Bloom LPT is 100% original and written from public-domain Philippine Education Laws, DepEd MATATAG, PPST, and PRC Res. No. 2053(A) blueprints. All 1,500 authored items go through licensed LPT expert validation in our Admin Portal before publishing.'
+    },
+    {
+      q: 'How does Bloom LPT support PRC Resolution No. 2053(A), s. 2025?',
+      a: 'We strictly isolate all 8 Philippine Teacher Education degrees (BEEd, BECEd, BSNEd, BSEd, BPEd, BCAEd, BTLEd, BTVTEd) and 17 specialization pathways—so BPEd and BCAEd are never mixed with old-curriculum MAPEH, and BTLEd majors stay cleanly separated.'
+    },
+    {
+      q: 'Can I review offline without mobile data or Wi-Fi?',
+      a: 'Yes! Bloom LPT is built offline-first. Cached questions, your in-progress quiz drafts, streaks, and mistake history work offline and sync automatically with Supabase as soon as your connection returns (with automatic 15-second reconnect checks).'
+    },
+    {
+      q: 'What happens if I close the app or get a call in the middle of a mock exam?',
+      a: 'Nothing is lost. Every tap and timer update auto-saves to an InProgressQuizDraft locally. When you reopen Bloom LPT, a clean resume dialog lets you tap Continue, Later, or Discard right where you left off.'
+    },
+    {
+      q: 'How does the PRC Weighted Rating & 50% Floor Rule work in the app?',
+      a: 'Instead of a flat raw score, Bloom LPT grades BEEd at 40% GenEd / 60% ProfEd and Secondary degrees at 20% GenEd / 40% ProfEd / 40% Major, while checking that no subject falls below 50%. We also enforce a 2-Retake Review Lock so you actually study your rationales before retaking.'
+    },
+    {
+      q: 'Why does Bloom LPT allow only one active device login at a time?',
+      a: 'Our Single Active Device session guard protects your account and prevents conflicting offline quiz drafts or streak overwrites across multiple phones. Logging in on a new device safely signs out the previous one.'
+    },
+    {
+      q: 'How can I install Daisies & Drills: Bloom LPT right now?',
+      a: 'We are currently in Android APK & iOS IPA Beta while our 1,500-item question bank completes LPT expert review. Tap "Download App" in the header for the latest Android APK and iOS IPA Sideloadly guide, or leave your email for Play Store & App Store launch alerts.'
+    }
+  ];
+
+  const faqListEl = document.getElementById('faq-list');
+  if (faqListEl) {
+    faqListEl.innerHTML = '';
+    faqItems.forEach((item, index) => {
+      const card = document.createElement('div');
+      card.className = 'reveal bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden transition-colors';
+      card.setAttribute('data-delay', String(Math.min(index * 55, 280)));
+
+      const isFirst = index === 0;
+      card.innerHTML = `
+        <button type="button" class="faq-btn w-full text-left px-5 py-4 flex items-center justify-between gap-4 hover:bg-primary-container/30 transition-colors" aria-expanded="${isFirst ? 'true' : 'false'}">
+          <span class="font-title text-title-md text-secondary text-pretty">${item.q}</span>
+          <span class="faq-chevron material-symbols-outlined text-title-lg text-secondary shrink-0 transition-transform duration-200" style="transform: rotate(${isFirst ? '180deg' : '0deg'});" aria-hidden="true">expand_more</span>
+        </button>
+        <div class="faq-panel px-5 pb-4 ${isFirst ? '' : 'hidden'}">
+          <p class="font-body text-body-md text-on-surface-variant text-pretty pt-1 border-t border-outline-variant/60">${item.a}</p>
+        </div>
+      `;
+
+      const btn = card.querySelector('.faq-btn');
+      const panel = card.querySelector('.faq-panel');
+      const chevron = card.querySelector('.faq-chevron');
+
+      btn.addEventListener('click', () => {
+        const willOpen = panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !willOpen);
+        btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+        chevron.style.transform = `rotate(${willOpen ? '180deg' : '0deg'})`;
+        card.classList.toggle('border-secondary', willOpen);
+        card.classList.toggle('border-outline-variant', !willOpen);
+      });
+
+      if (isFirst) {
+        card.classList.remove('border-outline-variant');
+        card.classList.add('border-secondary');
+      }
+
+      faqListEl.appendChild(card);
+    });
+  }
 
   /* =========================================================================
    * 9. FUNCTIONAL DOWNLOAD & BETA ACCESS MODAL

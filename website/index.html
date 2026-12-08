@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Daisies &amp; Drills: Bloom LPT — Official Website</title>
-  <meta name="description" content="Daisies &amp; Drills: Bloom LPT — Philippine PRC LET 2026–2027 review companion covering all 8 Teacher Education degrees, 17 isolated specializations, offline-first drills, and a pure-text study community.">
+  <meta name="description" content="Daisies &amp; Drills: Bloom LPT — Philippine PRC LET 2026–2027 review companion covering all 8 Teacher Education degrees, 17 isolated specializations, offline-first drills, PRC weighted scoring, and a pure-text study community.">
   <meta name="theme-color" content="#FFC815">
   <link rel="canonical" href="https://daisiesanddrills.vercel.app/">
   <link rel="icon" type="image/png" href="./assets/bloom_logo.png">
@@ -18,7 +18,7 @@
   <meta property="og:image" content="https://daisiesanddrills.vercel.app/assets/bloom_logo.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Daisies &amp; Drills: Bloom LPT — Official Website">
-  <meta name="twitter:description" content="Offline-first Philippine LET 2026–2027 review drills, plain-language rationales, and a text-only study community for future LPTs.">
+  <meta name="twitter:description" content="Offline-first Philippine LET 2026–2027 review drills, plain-language rationales, PRC weighted calculator, and a text-only study community.">
   <meta name="twitter:image" content="https://daisiesanddrills.vercel.app/assets/bloom_logo.png">
 
   <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
@@ -122,7 +122,6 @@
 
   <!-- Custom Interactive Cursor: Daisy Flower (Default) -> Power Drill (On Buttons & Interactive Elements) -->
   <div id="bloom-cursor" aria-hidden="true">
-    <!-- Daisy Flower SVG Cursor -->
     <svg class="cursor-daisy" viewBox="0 0 32 32" fill="none">
       <g stroke="#3A1D0C" stroke-width="1.4" fill="#FEFCF7">
         <ellipse cx="16" cy="6.6" rx="2.7" ry="4.5"></ellipse>
@@ -138,19 +137,14 @@
       <circle cx="14.7" cy="14.7" r="1.1" fill="#FEFCF7"></circle>
     </svg>
 
-    <!-- Power Drill SVG Cursor (Hovering Buttons / Links) -->
     <svg class="cursor-drill" viewBox="0 0 64 64" fill="none">
       <g>
-        <!-- Drill Bit pointing top-left -->
         <path d="M4 25 L18 25 L18 31 L4 31 L2 28 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="2.2" stroke-linejoin="round"></path>
         <path d="M8 25 L10.5 31 M13 25 L15.5 31" stroke="#3A1D0C" stroke-width="1.8"></path>
-        <!-- Chuck -->
         <rect x="18" y="22" width="9" height="12" rx="2.2" fill="#3A1D0C"></rect>
-        <!-- Drill Body -->
         <path d="M27 19 H48 C52 19 54 22 54 27 V31 C54 35 51 37 47 37 H27 Z" fill="#FFC815" stroke="#3A1D0C" stroke-width="2.4" stroke-linejoin="round"></path>
         <line x1="33" y1="24" x2="45" y2="24" stroke="#3A1D0C" stroke-width="2" stroke-linecap="round"></line>
         <line x1="33" y1="29" x2="42" y2="29" stroke="#3A1D0C" stroke-width="2" stroke-linecap="round"></line>
-        <!-- Handle & Trigger -->
         <path d="M35 37 L32 54 C31.5 56.5 33 58 35.5 58 H42 C44 58 45.5 56.5 46 54.5 L48.5 37 Z" fill="#3A1D0C"></path>
         <path d="M30.5 37 H35 V43.5 H31 C29 43.5 29 37 30.5 37 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8"></path>
       </g>
@@ -159,7 +153,7 @@
 
   <div class="min-h-screen flex flex-col bg-surface relative overflow-x-hidden">
 
-    <!-- Floating Pill Navigation (App-Native Vibe — Responsive Desktop & Mobile) -->
+    <!-- Floating Pill Navigation: Features | LET Pathways | Study Tools | About | FAQ -->
     <header class="sticky top-0 z-40 px-3 md:px-gutter-xl pt-2.5 pb-1.5 bg-primary">
       <div class="max-w-6xl mx-auto bg-surface-container-lowest border-2 border-secondary rounded-full px-3 md:px-gutter-lg py-1.5 md:py-2 flex items-center justify-between gap-2 md:gap-gutter-md shadow-[0_4px_18px_rgba(58,29,12,0.10)]">
         <a href="#top" class="flex items-center gap-2 md:gap-gutter-sm pl-0.5 md:pl-1 min-w-0">
@@ -170,12 +164,13 @@
           </div>
         </a>
 
-        <!-- Desktop Relevant Navigation -->
-        <nav aria-label="Website navigation" class="hidden md:flex items-center gap-1 lg:gap-2">
-          <a href="#experience" data-nav-link="experience" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">App Tour</a>
+        <!-- Desktop Navigation (Exact Requested Items) -->
+        <nav aria-label="Website navigation" class="hidden lg:flex items-center gap-1">
+          <a href="#features" data-nav-link="features" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">Features</a>
           <a href="#pathways" data-nav-link="pathways" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">LET Pathways</a>
-          <a href="#deck" data-nav-link="deck" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">LPT Flashcards</a>
-          <a href="#community" data-nav-link="community" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">Beta Status</a>
+          <a href="#study-tools" data-nav-link="study-tools" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">Study Tools</a>
+          <a href="#about" data-nav-link="about" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">About</a>
+          <a href="#faq" data-nav-link="faq" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">FAQ</a>
         </nav>
 
         <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
@@ -185,30 +180,34 @@
             <span class="sm:hidden">Get App</span>
           </button>
 
-          <!-- Mobile Menu Button -->
-          <button type="button" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open menu" class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:bg-primary-container transition-colors">
+          <!-- Mobile / Tablet Menu Button -->
+          <button type="button" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open menu" class="lg:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:bg-primary-container transition-colors">
             <span id="mobile-menu-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
           </button>
         </div>
       </div>
 
-      <!-- Mobile Dropdown Navigation Drawer -->
-      <nav id="mobile-nav-drawer" aria-label="Mobile navigation" class="hidden md:hidden max-w-6xl mx-auto mt-2 bg-surface-container-lowest border-2 border-secondary rounded-xl p-3 shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
+      <!-- Mobile / Tablet Dropdown Navigation Drawer -->
+      <nav id="mobile-nav-drawer" aria-label="Mobile navigation" class="hidden lg:hidden max-w-6xl mx-auto mt-2 bg-surface-container-lowest border-2 border-secondary rounded-xl p-3 shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
         <div class="flex flex-col gap-1">
-          <a href="#experience" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
-            <span>App Tour</span>
+          <a href="#features" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>Features</span>
             <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
           </a>
           <a href="#pathways" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
-            <span>PRC 2053(A) LET Pathways</span>
+            <span>LET Pathways</span>
             <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
           </a>
-          <a href="#deck" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
-            <span>Interactive LPT Flashcards</span>
+          <a href="#study-tools" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>Study Tools</span>
             <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
           </a>
-          <a href="#community" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
-            <span>Beta Status &amp; Releases</span>
+          <a href="#about" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>About</span>
+            <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="#faq" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>FAQ</span>
             <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
           </a>
         </div>
@@ -217,11 +216,9 @@
 
     <main id="top" class="flex-1 flex flex-col">
 
-      <!-- HERO STAGE: Full-Viewport Responsive Sunflower-Yellow Canvas + 30% Animated Motifs + Larger Student Cutout + Cards -->
+      <!-- HERO STAGE: Full-Viewport Responsive Sunflower-Yellow Canvas + 30% Animated Motifs + Larger Student Cutout + Live Cards -->
       <section class="hero-stage relative bg-primary border-b-2 border-secondary overflow-hidden pt-3 md:pt-4 pb-6 lg:pb-0 flex flex-col justify-between">
-        <!-- Animated Daisy & Drill Background Layer (30% Opacity, Mouse-Interactive) -->
         <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
-          <!-- Top-Left White Daisy -->
           <svg data-parallax="24" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-3 left-3 md:top-8 md:left-12 w-14 h-14 md:w-24 md:h-24 text-surface-container-lowest" viewBox="0 0 24 24" fill="none">
             <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1.1" fill="currentColor">
               <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
@@ -232,7 +229,6 @@
             <circle cx="12" cy="12" r="3.2" fill="#3A1D0C"></circle>
           </svg>
 
-          <!-- Top-Right Logo Power Drill -->
           <svg data-parallax="-28" data-motif-type="drill" class="bg-motif animate-daisy-float-delayed absolute top-5 right-3 md:top-14 md:right-14 w-16 h-16 md:w-28 md:h-28 text-secondary" viewBox="0 0 64 64" fill="none">
             <g transform="rotate(-24 32 32)">
               <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8" stroke-linejoin="round"></path>
@@ -244,7 +240,6 @@
             </g>
           </svg>
 
-          <!-- Mid-Left / Bottom-Left Logo Power Drill -->
           <svg data-parallax="20" data-motif-type="drill" class="bg-motif animate-daisy-float-delayed absolute top-96 left-2 md:top-auto md:bottom-16 md:left-10 w-14 h-14 md:w-24 md:h-24 text-secondary" viewBox="0 0 64 64" fill="none">
             <g transform="rotate(18 32 32)">
               <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8" stroke-linejoin="round"></path>
@@ -254,7 +249,6 @@
             </g>
           </svg>
 
-          <!-- Bottom-Right White Daisy -->
           <svg data-parallax="-22" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute bottom-6 right-3 md:bottom-20 md:right-16 w-14 h-14 md:w-20 md:h-20 text-surface-container-lowest" viewBox="0 0 24 24" fill="none">
             <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1.1" fill="currentColor">
               <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
@@ -277,7 +271,7 @@
             </h1>
 
             <p class="reveal font-body text-body-md md:text-[15px] md:leading-[22px] text-on-primary max-w-xl text-pretty" data-delay="140">
-              Offline-first LET 2026–2027 drills with plain-language rationales, auto-saved mock exams, and a pure-text study feed built for all 8 Teacher Education degrees.
+              Offline-first LET 2026–2027 drills with plain-language rationales, live quiz auto-save, PRC weighted scoring, and a pure-text study community for Filipino future educators.
             </p>
 
             <div class="reveal flex flex-wrap items-center justify-center gap-gutter-sm md:gap-gutter-md pt-0.5" data-delay="200">
@@ -285,16 +279,15 @@
                 <span class="material-symbols-outlined text-title-md md:text-title-lg" aria-hidden="true">download</span>
                 <span>Download App</span>
               </button>
-              <a href="#experience" class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-surface-container-lowest text-secondary border-2 border-secondary px-5 md:px-6 py-2.5 rounded-full font-label text-label-md md:text-label-lg transition-colors duration-state-change hover:bg-primary-container">
-                <span>Explore Inside</span>
+              <a href="#features" class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-surface-container-lowest text-secondary border-2 border-secondary px-5 md:px-6 py-2.5 rounded-full font-label text-label-md md:text-label-lg transition-colors duration-state-change hover:bg-primary-container">
+                <span>Explore Features</span>
               </a>
             </div>
           </div>
 
-          <!-- 3-Part App Collage Stage (Full-Fit on Any Device, Larger Responsive Student Cutout) -->
+          <!-- 3-Part App Collage Stage -->
           <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-end pt-1">
-
-            <!-- Center Cutout Filipina Educ Student (Larger & Responsive across Mobile/Tablet/Desktop) -->
+            <!-- Center Cutout Filipina Educ Student -->
             <div class="reveal reveal-scale order-1 lg:order-2 lg:col-span-4 flex justify-center items-end relative" data-delay="220">
               <img src="./assets/filipina_educ_cutout.png" alt="Smiling Filipina college education student in uniform holding a yellow folder" class="hero-student-img block drop-shadow-[0_14px_26px_rgba(58,29,12,0.20)] select-none">
             </div>
@@ -309,9 +302,7 @@
                 <p id="hero-drill-prompt" class="font-title text-title-md text-secondary text-pretty">
                   Which Republic Act is the Magna Carta for Public School Teachers?
                 </p>
-                <div id="hero-drill-options" class="flex flex-col gap-1.5">
-                  <!-- Rendered dynamically by app.js -->
-                </div>
+                <div id="hero-drill-options" class="flex flex-col gap-1.5"></div>
                 <div class="flex items-center justify-between gap-2 pt-0.5">
                   <p id="hero-mini-note" class="font-body text-[13px] leading-[18px] text-on-surface-variant text-pretty flex-1">
                     Pick an answer to preview instant rationales.
@@ -365,9 +356,8 @@
         </div>
       </section>
 
-      <!-- INTERACTIVE APP TOUR: Tabbed Live Preview Reflecting Current App Status -->
-      <section id="experience" class="relative py-14 md:py-16 bg-surface overflow-hidden">
-        <!-- 30% Opacity Background Daisy & Drill (Mouse Interactive) -->
+      <!-- SECTION 1: FEATURES (6 Real Unique App Features — Interactive Showcase) -->
+      <section id="features" class="relative py-14 md:py-16 bg-surface overflow-hidden">
         <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
           <svg data-parallax="20" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-8 right-6 md:top-12 md:right-10 w-20 h-20 md:w-28 md:h-28 text-primary" viewBox="0 0 24 24" fill="none">
             <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1" fill="currentColor">
@@ -388,91 +378,106 @@
           </svg>
         </div>
 
-        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
-          <!-- Left: 4 Interactive Chapter Selectors -->
-          <div class="reveal reveal-left lg:col-span-5 flex flex-col gap-gutter-md">
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          <!-- Left: 6 Unique Built-In App Features -->
+          <div class="reveal reveal-left lg:col-span-5 flex flex-col gap-2.5">
+            <span class="font-label text-label-md text-secondary">Built Inside Bloom LPT</span>
             <h2 class="font-headline text-headline-lg text-secondary">
-              How Bloom LPT feels on your phone
+              Unique features crafted for real LET prep
             </h2>
-            <p class="font-body text-body-md text-on-surface-variant pb-gutter-xs">
-              Tap each mode to preview what&#39;s already built inside the Flutter app today.
+            <p class="font-body text-body-md text-on-surface-variant pb-2">
+              Every feature below is live in our Flutter Android &amp; iOS build — click any feature to inspect how it works.
             </p>
 
-            <button type="button" data-tour="drills" class="tour-btn text-left p-gutter-lg rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-gutter-md transition-colors duration-state-change">
+            <button type="button" data-tour="autosave" class="tour-btn text-left px-4 py-3 rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-3 transition-colors duration-state-change">
               <div>
-                <p class="font-title text-title-md">1. Drills, Mock Exams &amp; Auto-Save</p>
-                <p class="font-body text-body-md">5/10/15-item drills, timer, and instant resume on reopen</p>
+                <p class="font-title text-title-md">1. Auto-Save Drills &amp; Timed Mock Exams</p>
+                <p class="font-body text-[13px] leading-[18px]">Resume mid-quiz seamlessly + 5/10/15/All lengths</p>
               </div>
               <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
             </button>
 
-            <button type="button" data-tour="mistakes" class="tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary">
+            <button type="button" data-tour="scoring" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
               <div>
-                <p class="font-title text-title-md text-secondary">2. Initial Diagnostic &amp; Mistake Review</p>
-                <p class="font-body text-body-md text-on-surface-variant">5-question onboarding check + Review My Mistakes</p>
+                <p class="font-title text-title-md text-secondary">2. PRC Weighted Rating &amp; 50% Floor Rule</p>
+                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Real 40/60 &amp; 20/40/40 grading + 2-Retake Review Lock</p>
               </div>
               <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
             </button>
 
-            <button type="button" data-tour="sync" class="tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary">
+            <button type="button" data-tour="diagnostic" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
               <div>
-                <p class="font-title text-title-md text-secondary">3. Offline-First Sync, Streaks &amp; Reminders</p>
-                <p class="font-body text-body-md text-on-surface-variant">Supabase sync, 7:00 PM reminders &amp; single-device safety</p>
+                <p class="font-title text-title-md text-secondary">3. 5-Item Diagnostic &amp; Mistake Notebook</p>
+                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Pathway-aware onboarding check + Review My Mistakes</p>
               </div>
               <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
             </button>
 
-            <button type="button" data-tour="feed" class="tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary">
+            <button type="button" data-tour="streaks" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
               <div>
-                <p class="font-title text-title-md text-secondary">4. Bloom Feed &amp; Story Cards</p>
-                <p class="font-body text-body-md text-on-surface-variant">Text-only mnemonic threads &amp; milestone story cards</p>
+                <p class="font-title text-title-md text-secondary">4. Study Streaks, 7 PM Reminders &amp; Widget</p>
+                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Calendar streaks, opt-in notifications &amp; Home Widget</p>
+              </div>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+            </button>
+
+            <button type="button" data-tour="offline" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
+              <div>
+                <p class="font-title text-title-md text-secondary">5. Offline-First Sync &amp; Single-Device Guard</p>
+                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">EN/FIL toggle, Dark Mode, OTP &amp; active session lock</p>
+              </div>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+            </button>
+
+            <button type="button" data-tour="feed" class="tour-btn text-left px-4 py-3 rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-3 transition-colors duration-state-change hover:border-secondary">
+              <div>
+                <p class="font-title text-title-md text-secondary">6. Bloom Feed &amp; Shareable Story Cards</p>
+                <p class="font-body text-[13px] leading-[18px] text-on-surface-variant">Pure-text mnemonic threads &amp; 3-vibe milestone cards</p>
               </div>
               <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
             </button>
           </div>
 
-          <!-- Right: Live App Stage Card -->
-          <div class="reveal reveal-right lg:col-span-7" data-delay="120">
+          <!-- Right: Live Feature Detail Stage Card -->
+          <div class="reveal reveal-right lg:col-span-7 lg:sticky lg:top-24" data-delay="120">
             <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_10px_28px_rgba(58,29,12,0.08)] flex flex-col gap-gutter-lg">
               <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
                 <div class="flex items-center gap-gutter-sm">
-                  <span id="tour-icon" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary shrink-0">
-                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">bolt</span>
+                  <span id="tour-icon" class="inline-flex items-center justify-center w-11 h-11 rounded-full bg-primary text-on-primary border border-secondary shrink-0">
+                    <span class="material-symbols-outlined text-headline-md" aria-hidden="true">bolt</span>
                   </span>
                   <div>
-                    <h3 id="tour-title" class="font-headline text-headline-md text-secondary">Drills, Mock Exams &amp; Auto-Save</h3>
-                    <p id="tour-sub" class="font-label text-label-md text-on-surface-variant">PRC Weighted Rating + 50% Floor Rule Check</p>
+                    <h3 id="tour-title" class="font-headline text-headline-md text-secondary">Auto-Save Drills &amp; Timed Mock Exams</h3>
+                    <p id="tour-sub" class="font-label text-label-md text-on-surface-variant">PracticeQuizScreen • Auto-saved on every tap &amp; app pause</p>
                   </div>
                 </div>
-                <span id="tour-badge" class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-metric text-label-md tabular-nums shrink-0">1,500 bank</span>
+                <span id="tour-badge" class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-metric text-label-md tabular-nums shrink-0">Live in App</span>
               </div>
 
               <p id="tour-body" class="font-body text-body-lg text-on-surface text-pretty">
-                Practice 5, 10, 15, or full timed sets across GenEd, ProfEd, and your exact Specialization. Every selected answer auto-saves live—if you close the app or switch tasks, Bloom LPT pops up a clean Resume prompt when you return.
+                Pick 5, 10, 15, or All items across GenEd, ProfEd, or your Major, toggle Instant Feedback &amp; Rationales, and jump via the Question Navigator grid. Every answer and timer tick auto-saves live—reopen the app anytime and tap Continue to pick up right where you stopped.
               </p>
 
-              <!-- Live Status Checklist Pills inside Preview -->
               <div id="tour-highlights" class="flex flex-wrap gap-2">
                 <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Instant Rationale Toggle</span>
-                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Auto-Save on Every Tap</span>
-                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">PRC 50% Floor Check</span>
+                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Continue / Later / Discard Pop-up</span>
+                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Countdown Auto-Submit</span>
               </div>
 
               <div id="tour-preview" class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex items-center justify-between gap-gutter-md">
                 <div>
-                  <p class="font-title text-title-md text-secondary">LET 2026–2027 Question Bank</p>
-                  <p class="font-body text-body-md text-on-surface-variant">300 GenEd • 400 ProfEd • 800 Specializations (in LPT expert review)</p>
+                  <p class="font-title text-title-md text-secondary">InProgressQuizDraft Auto-Resume</p>
+                  <p class="font-body text-body-md text-on-surface-variant">Saves answers, question index &amp; remaining seconds on every tap</p>
                 </div>
-                <span class="font-metric text-metric-lg text-secondary tabular-nums shrink-0">1,500</span>
+                <span class="font-metric text-metric-lg text-secondary tabular-nums shrink-0">0 Lost</span>
               </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- PRC RES. NO. 2053(A) PATHWAYS & 1,500-QUESTION BLUEPRINT EXPLORER -->
+      <!-- SECTION 2: LET PATHWAYS (PRC Res. No. 2053(A), s. 2025 — 8 Degrees & 17 Isolated Specializations) -->
       <section id="pathways" class="relative py-14 bg-surface-container-low border-y border-outline-variant overflow-hidden">
-        <!-- 30% Opacity Background Daisy & Drill (Mouse Interactive) -->
         <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
           <svg data-parallax="-18" data-motif-type="drill" class="bg-motif animate-daisy-float absolute top-8 left-6 w-20 h-20 md:w-24 md:h-24 text-secondary" viewBox="0 0 64 64" fill="none">
             <g transform="rotate(20 32 32)">
@@ -502,16 +507,12 @@
               </h2>
             </div>
             <p class="font-body text-body-md text-on-surface-variant max-w-md">
-              Tap any of the 8 Philippine Teacher Education degrees to inspect its exact LET weighting and isolated specializations.
+              Tap any of the 8 Philippine Teacher Education degrees to inspect its exact PRC LET weighting and isolated specializations.
             </p>
           </div>
 
-          <!-- 8 Interactive Degree Chips -->
-          <div id="pathway-chips" class="flex flex-wrap gap-2">
-            <!-- Populated dynamically by app.js -->
-          </div>
+          <div id="pathway-chips" class="flex flex-wrap gap-2"></div>
 
-          <!-- Selected Pathway Details Card -->
           <div class="reveal reveal-scale bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_6px_20px_rgba(58,29,12,0.06)] grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center" data-delay="100">
             <div class="lg:col-span-7 flex flex-col gap-gutter-sm">
               <div class="flex flex-wrap items-center gap-2">
@@ -520,26 +521,19 @@
                 <span id="pw-weights" class="px-3 py-1 rounded-full bg-surface-container text-secondary font-metric text-label-sm">GenEd 20% • ProfEd 40% • Major 40%</span>
               </div>
               <h3 id="pw-title" class="font-headline text-headline-md text-secondary">Bachelor of Secondary Education</h3>
-              <p id="pw-desc" class="font-body text-body-md text-on-surface-variant text-pretty">
-                Strictly isolates each BSEd major—including keeping Old-Curriculum MAPEH separate from BPEd and BCAEd—so every practice drill matches your exact PRC exam blueprint.
-              </p>
+              <p id="pw-desc" class="font-body text-body-md text-on-surface-variant text-pretty"></p>
             </div>
             <div class="lg:col-span-5 bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
               <p class="font-label text-label-md text-secondary">Covered Isolated Specializations</p>
-              <div id="pw-specs" class="flex flex-wrap gap-1.5">
-                <!-- Populated dynamically -->
-              </div>
-              <p id="pw-bank-note" class="font-label text-label-sm text-success pt-1">
-                ✓ 700 Shared Core + 400 BSEd Major items authored (in LPT validation)
-              </p>
+              <div id="pw-specs" class="flex flex-wrap gap-1.5"></div>
+              <p id="pw-bank-note" class="font-label text-label-sm text-success pt-1"></p>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- DARK ESPRESSO FLASHCARD SECTION WITH 30% YELLOW DAISIES & DRILLS -->
-      <section id="deck" class="relative bg-secondary text-on-secondary py-14 md:py-16 overflow-hidden">
-        <!-- 30% Opacity Yellow Daisy & Drill on Dark Espresso (Mouse Interactive) -->
+      <!-- SECTION 3: STUDY TOOLS (Dark Espresso: Interactive LPT Flashcards + Live PRC Weighted Rating Calculator) -->
+      <section id="study-tools" class="relative bg-secondary text-on-secondary py-14 md:py-16 overflow-hidden">
         <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
           <svg data-parallax="22" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-6 left-1/2 w-20 h-20 md:w-24 md:h-24 text-primary" viewBox="0 0 24 24" fill="none">
             <g class="animate-daisy-slow" stroke="#FEFCF7" stroke-width="1" fill="currentColor">
@@ -560,89 +554,170 @@
           </svg>
         </div>
 
-        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-gutter-xl">
-          <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
-            <div>
-              <span class="font-label text-label-md text-primary">Interactive LET 2026–2027 Reviewer</span>
-              <h2 class="font-headline text-headline-lg text-on-secondary">
-                Flip a card to test your LPT readiness
-              </h2>
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-10">
+          <!-- Part A: Interactive Flashcards -->
+          <div class="flex flex-col gap-gutter-lg">
+            <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+              <div>
+                <span class="font-label text-label-md text-primary">Interactive Study Tools</span>
+                <h2 class="font-headline text-headline-lg text-on-secondary">
+                  Flip LET 2026–2027 Flashcards &amp; Check Your PRC Rating
+                </h2>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                <button type="button" data-deck-filter="all" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-md transition-colors">All</button>
+                <button type="button" data-deck-filter="ProfEd" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">ProfEd</button>
+                <button type="button" data-deck-filter="GenEd" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">GenEd</button>
+                <button type="button" data-deck-filter="Major" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">Major</button>
+                <button type="button" id="shuffle-deck-btn" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-surface-container-lowest text-secondary font-label text-label-md hover:bg-primary-container transition-colors">
+                  <span class="material-symbols-outlined text-title-md" aria-hidden="true">shuffle</span>
+                  <span>Shuffle</span>
+                </button>
+              </div>
             </div>
 
-            <!-- Functional Filter & Shuffle Controls -->
-            <div class="flex flex-wrap items-center gap-2">
-              <button type="button" data-deck-filter="all" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-md transition-colors">All</button>
-              <button type="button" data-deck-filter="ProfEd" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">ProfEd</button>
-              <button type="button" data-deck-filter="GenEd" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">GenEd</button>
-              <button type="button" data-deck-filter="Major" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">Major</button>
-              <button type="button" id="shuffle-deck-btn" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-surface-container-lowest text-secondary font-label text-label-md hover:bg-primary-container transition-colors">
-                <span class="material-symbols-outlined text-title-md" aria-hidden="true">shuffle</span>
-                <span>Shuffle</span>
-              </button>
-            </div>
+            <div id="flashcard-grid" class="reveal grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch" data-delay="100"></div>
           </div>
 
-          <div id="flashcard-grid" class="reveal grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch" data-delay="120">
-            <!-- Rendered dynamically by app.js from real LET 2026–2027 items -->
+          <!-- Part B: Live PRC Weighted Rating & 50% Floor Rule Calculator (Real App Engine!) -->
+          <div class="reveal reveal-scale bg-surface-container-lowest text-on-surface border-2 border-primary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_12px_30px_rgba(0,0,0,0.22)] grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center" data-delay="140">
+            <div class="lg:col-span-7 flex flex-col gap-gutter-md">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <span class="font-label text-label-sm text-on-surface-variant uppercase tracking-wider">Live App Tool Preview</span>
+                  <h3 class="font-headline text-headline-md text-secondary">PRC Weighted Rating &amp; 50% Floor Rule Calculator</h3>
+                </div>
+                <div class="inline-flex bg-surface-container-low p-1 rounded-full border border-outline-variant">
+                  <button type="button" data-calc-mode="secondary" class="calc-mode-btn px-3 py-1 rounded-full bg-primary text-on-primary border border-secondary font-label text-label-sm">Secondary (20/40/40)</button>
+                  <button type="button" data-calc-mode="elementary" class="calc-mode-btn px-3 py-1 rounded-full text-secondary font-label text-label-sm hover:bg-primary-container/60">Elementary (40/60)</button>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <label class="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-lg p-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-secondary">GenEd</span>
+                    <span id="calc-gened-weight" class="font-metric text-label-sm text-on-surface-variant">20%</span>
+                  </div>
+                  <input id="calc-gened" type="number" min="0" max="100" value="84" class="rounded-md border-outline-variant bg-surface-container-lowest font-metric text-title-md text-secondary focus:border-secondary focus:ring-secondary">
+                </label>
+
+                <label class="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-lg p-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-secondary">ProfEd</span>
+                    <span id="calc-profed-weight" class="font-metric text-label-sm text-on-surface-variant">40%</span>
+                  </div>
+                  <input id="calc-profed" type="number" min="0" max="100" value="82" class="rounded-md border-outline-variant bg-surface-container-lowest font-metric text-title-md text-secondary focus:border-secondary focus:ring-secondary">
+                </label>
+
+                <label id="calc-major-wrap" class="flex flex-col gap-1 bg-surface-container-low border border-outline-variant rounded-lg p-3">
+                  <div class="flex items-center justify-between">
+                    <span class="font-label text-label-md text-secondary">Major</span>
+                    <span class="font-metric text-label-sm text-on-surface-variant">40%</span>
+                  </div>
+                  <input id="calc-major" type="number" min="0" max="100" value="86" class="rounded-md border-outline-variant bg-surface-container-lowest font-metric text-title-md text-secondary focus:border-secondary focus:ring-secondary">
+                </label>
+              </div>
+            </div>
+
+            <div class="lg:col-span-5 bg-surface-container-low border border-outline-variant rounded-xl p-gutter-lg flex flex-col gap-2">
+              <div class="flex items-center justify-between">
+                <span class="font-label text-label-md text-on-surface-variant">PRC Weighted Rating</span>
+                <span id="calc-status-pill" class="px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Passed (≥ 75% &amp; Floor OK)</span>
+              </div>
+              <p id="calc-score" class="font-metric text-[36px] leading-[40px] font-bold text-secondary tabular-nums">84.0%</p>
+              <p id="calc-explanation" class="font-body text-body-md text-on-surface-variant text-pretty">
+                All subjects are at or above the 50% PRC Floor Rule and your weighted average meets the 75% benchmark.
+              </p>
+            </div>
           </div>
         </div>
       </section>
 
-      <!-- CURRENT APP STATUS & BETA VOICES + FINAL CTA -->
-      <section id="community" class="max-w-6xl mx-auto w-full px-4 md:px-gutter-xl py-14 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
-        <article class="reveal lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="0">
-          <div class="flex flex-col gap-gutter-sm">
-            <span class="self-start px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Live in Current Build</span>
-            <h3 class="font-title text-title-lg text-secondary">Offline-First Android &amp; iOS Beta</h3>
-            <p class="font-body text-body-md text-on-surface-variant text-pretty">
-              Built with Flutter &amp; Supabase: dark-mode splash, email OTP login, single-device session guard, live quiz auto-save &amp; resume, natural Android Back history, and 7:00 PM study reminders.
-            </p>
-          </div>
-          <div class="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
-            <span class="font-label text-label-sm text-on-surface-variant">Android APK • iOS IPA</span>
-            <span class="font-metric text-metric-md text-secondary tabular-nums">v1.0 Beta</span>
-          </div>
-        </article>
-
-        <article class="reveal lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="120">
-          <div class="flex flex-col gap-gutter-sm">
-            <span class="self-start px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">In LPT Expert Validation</span>
-            <h3 class="font-title text-title-lg text-secondary">1,500 Original LET 2026–2027 Items</h3>
-            <p class="font-body text-body-md text-on-surface-variant text-pretty">
-              300 GenEd, 400 ProfEd, and 800 Specialization items across all 17 pathways—zero duplicates, balanced keys, and kept in review until verified by licensed teacher educators in our Admin Portal.
-            </p>
-          </div>
-          <div class="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
-            <span class="font-label text-label-sm text-on-surface-variant">27 Validated Batches</span>
-            <span class="font-metric text-metric-md text-secondary tabular-nums">1,500 / 1,500</span>
-          </div>
-        </article>
-
-        <div class="reveal reveal-scale lg:col-span-4 bg-primary border-2 border-secondary rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="220">
-          <div class="flex flex-col gap-gutter-xs">
-            <h2 class="font-headline text-headline-md text-secondary">
-              Ready to bloom?
+      <!-- SECTION 4: ABOUT (Mission, 1,500-Item Integrity Pledge & Ready-to-Bloom Download CTA) -->
+      <section id="about" class="max-w-6xl mx-auto w-full px-4 md:px-gutter-xl py-14 flex flex-col gap-gutter-xl">
+        <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+          <div>
+            <span class="font-label text-label-md text-secondary">About Daisies &amp; Drills: Bloom LPT</span>
+            <h2 class="font-headline text-headline-lg text-secondary">
+              Built with educational honesty for Filipino future LPTs
             </h2>
-            <p class="font-body text-body-md text-on-primary text-pretty">
-              Get the Android or iOS Beta build of Daisies &amp; Drills: Bloom LPT and start your 15-minute daily streak.
-            </p>
           </div>
-          <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-gutter-sm bg-secondary text-on-secondary px-5 py-3 rounded-full font-label text-label-lg transition-colors duration-state-change hover:bg-secondary/90">
-              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
-              <span>Download App</span>
-            </button>
-            <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 bg-surface-container-lowest text-secondary border-2 border-secondary px-4 py-2.5 rounded-full font-label text-label-md hover:bg-primary-container transition-colors">
-              <span class="material-symbols-outlined text-title-md" aria-hidden="true">code</span>
-              <span>GitHub</span>
-            </a>
+          <p class="font-body text-body-md text-on-surface-variant max-w-md">
+            Designed around PRC Res. No. 2053(A), DepEd MATATAG, PPST, and public-domain Philippine Education Laws—never scraped or copied from commercial review books.
+          </p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+          <article class="reveal lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="0">
+            <div class="flex flex-col gap-gutter-sm">
+              <span class="self-start px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Current App Build</span>
+              <h3 class="font-title text-title-lg text-secondary">Offline-First Flutter + Supabase</h3>
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">
+                Dark-mode splash, Email OTP signup, single-device session lock, live quiz auto-save &amp; resume, natural Android Back tab history, EN/FIL toggle, and Android Home Screen daily quiz widget.
+              </p>
+            </div>
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
+              <span class="font-label text-label-sm text-on-surface-variant">Android APK • iOS IPA</span>
+              <span class="font-metric text-metric-md text-secondary tabular-nums">v1.0 Beta</span>
+            </div>
+          </article>
+
+          <article class="reveal lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="110">
+            <div class="flex flex-col gap-gutter-sm">
+              <span class="self-start px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">Expert-Verified Workflow</span>
+              <h3 class="font-title text-title-lg text-secondary">1,500 Original LET 2026–2027 Items</h3>
+              <p class="font-body text-body-md text-on-surface-variant text-pretty">
+                300 GenEd, 400 ProfEd, and 800 Specialization items across 17 isolated pathways (0 duplicates, balanced A/B/C/D keys). Every batch stays <code class="font-metric text-label-sm bg-surface-container px-1 rounded">in_review</code> until validated by licensed LPTs in our Admin Portal.
+              </p>
+            </div>
+            <div class="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
+              <span class="font-label text-label-sm text-on-surface-variant">27 Audited CSV Batches</span>
+              <span class="font-metric text-metric-md text-secondary tabular-nums">1,500 / 1,500</span>
+            </div>
+          </article>
+
+          <div class="reveal reveal-scale lg:col-span-4 bg-primary border-2 border-secondary rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="200">
+            <div class="flex flex-col gap-gutter-xs">
+              <h3 class="font-headline text-headline-md text-secondary">Ready to bloom?</h3>
+              <p class="font-body text-body-md text-on-primary text-pretty">
+                Try the Android APK or iOS IPA Beta of Daisies &amp; Drills: Bloom LPT and start building your 15-minute daily streak today.
+              </p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-gutter-sm bg-secondary text-on-secondary px-5 py-3 rounded-full font-label text-label-lg transition-colors duration-state-change hover:bg-secondary/90">
+                <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
+                <span>Download App</span>
+              </button>
+              <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 bg-surface-container-lowest text-secondary border-2 border-secondary px-4 py-2.5 rounded-full font-label text-label-md hover:bg-primary-container transition-colors">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">code</span>
+                <span>GitHub</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- SECTION 5: FAQ (Interactive Accordion Answering Real LET Taker Questions) -->
+      <section id="faq" class="bg-surface-container-low border-t border-outline-variant py-14">
+        <div class="max-w-4xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-gutter-xl">
+          <div class="reveal text-center flex flex-col items-center gap-gutter-xs">
+            <span class="font-label text-label-md text-secondary">Frequently Asked Questions</span>
+            <h2 class="font-headline text-headline-lg text-secondary">
+              Everything you need to know before your first drill
+            </h2>
+          </div>
+
+          <div id="faq-list" class="reveal flex flex-col gap-3" data-delay="100">
+            <!-- Populated cleanly by app.js -->
           </div>
         </div>
       </section>
 
     </main>
 
-    <!-- Footer (Every link functional) -->
+    <!-- Footer (Exact Matching Navigation + Live Links) -->
     <footer class="bg-surface-container-lowest border-t border-outline-variant pb-8">
       <div class="max-w-6xl mx-auto px-4 md:px-gutter-xl py-6 flex flex-col md:flex-row items-center justify-between gap-gutter-md">
         <a href="#top" class="flex items-center gap-2">
@@ -650,10 +725,12 @@
           <span class="font-title text-title-md text-secondary">Daisies &amp; Drills: Bloom LPT</span>
         </a>
         <div class="flex flex-wrap items-center justify-center gap-4 font-label text-label-md text-on-surface-variant">
-          <a href="#experience" class="hover:text-secondary transition-colors">App Tour</a>
+          <a href="#features" class="hover:text-secondary transition-colors">Features</a>
           <a href="#pathways" class="hover:text-secondary transition-colors">LET Pathways</a>
-          <a href="#deck" class="hover:text-secondary transition-colors">Flashcards</a>
-          <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="hover:text-secondary transition-colors">GitHub Repo</a>
+          <a href="#study-tools" class="hover:text-secondary transition-colors">Study Tools</a>
+          <a href="#about" class="hover:text-secondary transition-colors">About</a>
+          <a href="#faq" class="hover:text-secondary transition-colors">FAQ</a>
+          <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="hover:text-secondary transition-colors">GitHub</a>
         </div>
         <p class="font-label text-label-sm text-on-surface-variant">
           © 2026 Daisies &amp; Drills: Bloom LPT
@@ -679,14 +756,12 @@
         </button>
       </div>
 
-      <!-- Platform Tabs -->
       <div class="grid grid-cols-3 gap-2 bg-surface-container-low p-1 rounded-full border border-outline-variant">
         <button type="button" data-dl-tab="android" class="dl-tab-btn py-2 rounded-full bg-primary text-on-primary border border-secondary font-label text-label-md transition-colors">Android APK</button>
         <button type="button" data-dl-tab="ios" class="dl-tab-btn py-2 rounded-full text-secondary font-label text-label-md hover:bg-primary-container/60 transition-colors">iOS IPA</button>
         <button type="button" data-dl-tab="notify" class="dl-tab-btn py-2 rounded-full text-secondary font-label text-label-md hover:bg-primary-container/60 transition-colors">Early Access</button>
       </div>
 
-      <!-- Android Panel -->
       <div data-dl-panel="android" class="flex flex-col gap-gutter-md">
         <div class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-2">
           <p class="font-title text-title-md text-secondary">Android Beta Build (Android 8.0+)</p>
@@ -705,7 +780,6 @@
         </a>
       </div>
 
-      <!-- iOS Panel -->
       <div data-dl-panel="ios" class="hidden flex flex-col gap-gutter-md">
         <div class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-2">
           <p class="font-title text-title-md text-secondary">iOS Unsigned IPA (via Sideloadly / Codemagic)</p>
@@ -724,7 +798,6 @@
         </a>
       </div>
 
-      <!-- Early Access Notify Panel -->
       <form id="notify-form" data-dl-panel="notify" class="hidden flex flex-col gap-gutter-md">
         <div class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-3">
           <p class="font-title text-title-md text-secondary">Get notified on Play Store &amp; App Store launch</p>
