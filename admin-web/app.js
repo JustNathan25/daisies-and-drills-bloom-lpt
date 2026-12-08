@@ -29,6 +29,8 @@ const SECONDARY_MAJORS = [
   'Special Needs Education',
 ];
 
+const TARGET_QUESTION_GOAL = 1500;
+
 // ==================== Application State ====================
 const state = {
   section: 'overview',
@@ -36,6 +38,8 @@ const state = {
   learners: [],
   usersRpcAvailable: true,
   questions: [],
+  questionPage: 1,
+  questionPageSize: 25,
   selectedQuestionIds: new Set(),
   questionReports: [],
   communityPosts: [],
@@ -88,7 +92,13 @@ const el = {
   questionSubjectFilter: document.getElementById('question-subject-filter'),
   questionMajorFilter: document.getElementById('question-major-filter'),
   questionStatusFilter: document.getElementById('question-status-filter'),
+  questionValidationFilter: document.getElementById('question-validation-filter'),
   exportQuestionsBtn: document.getElementById('export-questions-btn'),
+  cmsPageSummary: document.getElementById('cms-page-summary'),
+  cmsPageSize: document.getElementById('cms-page-size'),
+  cmsPagePrev: document.getElementById('cms-page-prev'),
+  cmsPageIndicator: document.getElementById('cms-page-indicator'),
+  cmsPageNext: document.getElementById('cms-page-next'),
   cmsBulkBar: document.getElementById('cms-bulk-bar'),
   cmsBulkCount: document.getElementById('cms-bulk-count'),
   bulkPublishBtn: document.getElementById('bulk-publish-btn'),
@@ -118,11 +128,13 @@ const el = {
   qSubject: document.getElementById('q-subject'),
   qStatus: document.getElementById('q-status'),
   qSubcategory: document.getElementById('q-subcategory'),
+  qMajorTagField: document.getElementById('q-major-tag-field'),
   qMajorTag: document.getElementById('q-major-tag'),
   qTopic: document.getElementById('q-topic'),
   qBloom: document.getElementById('q-bloom'),
   qExamLevel: document.getElementById('q-exam-level'),
   qCurriculumVersion: document.getElementById('q-curriculum-version'),
+  qPathwayChips: document.getElementById('q-pathway-chips'),
   qPathwayIds: document.getElementById('q-pathway-ids'),
   qBlueprintVersion: document.getElementById('q-blueprint-version'),
   qPrompt: document.getElementById('q-prompt'),
@@ -136,13 +148,16 @@ const el = {
   qDifficulty: document.getElementById('q-difficulty'),
   qRationale: document.getElementById('q-rationale'),
   qSaveBtn: document.getElementById('question-modal-save'),
+  qSaveNextBtn: document.getElementById('question-modal-save-next'),
 
   // Bulk Import Modal
   importBackdrop: document.getElementById('import-modal-backdrop'),
   importClose: document.getElementById('import-modal-close'),
   importCancel: document.getElementById('import-modal-cancel'),
   importFileInput: document.getElementById('import-file-input'),
+  downloadSampleCsvBtn: document.getElementById('download-sample-csv-btn'),
   downloadSampleBtn: document.getElementById('download-sample-json-btn'),
+  importSkipDuplicates: document.getElementById('import-skip-duplicates'),
   importJsonText: document.getElementById('import-json-text'),
   importValidationMsg: document.getElementById('import-validation-msg'),
   importSubmitBtn: document.getElementById('import-submit-btn'),
@@ -442,11 +457,17 @@ function getFilteredQuestions() {
   const subj = el.questionSubjectFilter.value;
   const major = el.questionMajorFilter.value;
   const status = el.questionStatusFilter.value;
+  const validation = el.questionValidationFilter?.value || 'all';
 
   return state.questions.filter((item) => {
     if (subj !== 'all' && item.subject_name !== subj) return false;
     if (major !== 'all' && item.major_tag !== major) return false;
     if (status !== 'all' && item.review_status !== status) return false;
+    const isValidated = Boolean(
+      item.blueprint_version && String(item.blueprint_version).trim()
+    );
+    if (validation === 'validated' && !isValidated) return false;
+    if (validation === 'unvalidated' && isValidated) return false;
     if (!q) return true;
     return (
       (item.id || '').toLowerCase().includes(q) ||
@@ -627,9 +648,22 @@ function renderCmsCoverage() {
   const profEd = state.questions.filter((q) => q.subject_name === 'profEd').length;
   const genEd = state.questions.filter((q) => q.subject_name === 'genEd').length;
   const spec = state.questions.filter((q) => q.subject_name === 'specialization').length;
+  const validated = state.questions.filter(
+    (q) => q.blueprint_version && String(q.blueprint_version).trim()
+  ).length;
+  const pct = Math.min(100, Math.round((total / TARGET_QUESTION_GOAL) * 100));
   const current = el.questionSubjectFilter.value;
 
   el.cmsCoverageStrip.innerHTML = `
+    <div class="target-progress-card">
+      <div class="target-progress-head">
+        <strong>Question Bank Goal: ${total.toLocaleString()} / ${TARGET_QUESTION_GOAL.toLocaleString()} (${pct}%)</strong>
+        <span class="cell-sub">${validated} expert-validated • ${Math.max(0, total - validated)} awaiting review</span>
+      </div>
+      <div class="target-progress-track">
+        <div class="target-progress-fill" style="width:${pct}%"></div>
+      </div>
+    </div>
     <button type="button" class="coverage-card ${current === 'all' ? 'active' : ''}" data-cms-filter="all">
       <small>All CMS Questions</small>
       <strong>${total}</strong>
@@ -659,17 +693,40 @@ function renderQuestions() {
   const filtered = getFilteredQuestions();
   updateBulkBar();
 
-  if (filtered.length === 0) {
+  const total = filtered.length;
+  const pageSize = state.questionPageSize || 25;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  if (state.questionPage > totalPages) state.questionPage = totalPages;
+  if (state.questionPage < 1) state.questionPage = 1;
+
+  const startIdx = (state.questionPage - 1) * pageSize;
+  const pageRows = filtered.slice(startIdx, startIdx + pageSize);
+
+  if (el.cmsPageSummary) {
+    el.cmsPageSummary.textContent =
+      total === 0
+        ? 'Showing 0 questions'
+        : `Showing ${startIdx + 1}–${startIdx + pageRows.length} of ${total} questions`;
+  }
+  if (el.cmsPageIndicator) {
+    el.cmsPageIndicator.textContent = `${state.questionPage} / ${totalPages}`;
+  }
+  if (el.cmsPagePrev) el.cmsPagePrev.disabled = state.questionPage <= 1;
+  if (el.cmsPageNext) el.cmsPageNext.disabled = state.questionPage >= totalPages;
+
+  if (total === 0) {
     el.qSelectAll.checked = false;
     el.questionsBody.innerHTML =
-      '<tr><td colspan="6" class="empty-state">No CMS questions match this filter. Click "+ New Question" or "Bulk Import JSON" to add items.</td></tr>';
+      '<tr><td colspan="6" class="empty-state">No CMS questions match this filter. Click "+ New Question" or "Bulk Import (CSV / JSON)" to add items.</td></tr>';
     return;
   }
 
-  const allSelected = filtered.every((q) => state.selectedQuestionIds.has(q.id));
+  const allSelected =
+    pageRows.length > 0 &&
+    pageRows.every((q) => state.selectedQuestionIds.has(q.id));
   el.qSelectAll.checked = allSelected;
 
-  el.questionsBody.innerHTML = filtered
+  el.questionsBody.innerHTML = pageRows
     .map((item) => {
       const subjectLabel =
         item.subject_name === 'specialization'
@@ -678,10 +735,11 @@ function renderQuestions() {
             ? 'ProfEd'
             : 'GenEd';
       const checked = state.selectedQuestionIds.has(item.id) ? 'checked' : '';
-      const nextStatus =
-        item.review_status === 'published' ? 'archived' : 'published';
-      const nextLabel =
-        item.review_status === 'published' ? 'Archive' : 'Publish';
+      const validatedTag =
+        item.blueprint_version && String(item.blueprint_version).trim()
+          ? ' • Validated'
+          : '';
+      const status = item.review_status || 'draft';
 
       return `
       <tr>
@@ -690,19 +748,25 @@ function renderQuestions() {
         </td>
         <td>
           <div class="mono cell-title">${escapeHtml(item.id)}</div>
-          <div class="cell-sub">${escapeHtml(item.topic || item.sub_category)}</div>
+          <div class="cell-sub">${escapeHtml(item.topic || item.sub_category)}${validatedTag}</div>
         </td>
         <td><span class="badge badge-info">${escapeHtml(subjectLabel)}</span></td>
         <td class="clickable-row" data-preview-q="${escapeHtml(item.id)}">
           <div class="cell-title">${escapeHtml(item.prompt)}</div>
           <div class="cell-sub">Key: ${['A', 'B', 'C', 'D'][item.correct_index] || 'A'} • ${escapeHtml(item.bloom_level)} • Click to preview</div>
         </td>
-        <td>${statusBadge(item.review_status)}</td>
+        <td>
+          <select class="inline-status-select" data-inline-status-q="${escapeHtml(item.id)}" aria-label="Change review status">
+            <option value="published" ${status === 'published' ? 'selected' : ''}>Published</option>
+            <option value="in_review" ${status === 'in_review' ? 'selected' : ''}>In Review</option>
+            <option value="draft" ${status === 'draft' ? 'selected' : ''}>Draft</option>
+            <option value="archived" ${status === 'archived' ? 'selected' : ''}>Archived</option>
+          </select>
+        </td>
         <td>
           <div class="actions-cell">
             <button type="button" class="btn btn-sm" data-edit-q="${escapeHtml(item.id)}">Edit</button>
             <button type="button" class="btn btn-sm" data-dup-q="${escapeHtml(item.id)}">Duplicate</button>
-            <button type="button" class="btn btn-sm" data-toggle-q="${escapeHtml(item.id)}" data-next-status="${nextStatus}">${nextLabel}</button>
             <button type="button" class="btn btn-danger btn-sm" data-delete-q="${escapeHtml(item.id)}">Delete</button>
           </div>
         </td>
@@ -849,6 +913,42 @@ function openQuestionPreview(questionId) {
   el.qPreviewBackdrop.classList.remove('hidden');
 }
 
+function syncQuestionFormVisibility() {
+  const isSpec = el.qSubject.value === 'specialization';
+  if (el.qMajorTagField) {
+    el.qMajorTagField.classList.toggle('hidden', !isSpec);
+  }
+  if (!isSpec) {
+    el.qMajorTag.value = '';
+  }
+}
+
+function setSelectedPathwayChips(pathwayList) {
+  const normalized = new Set(
+    (Array.isArray(pathwayList) ? pathwayList : [])
+      .map((s) => String(s).trim().toLowerCase())
+      .filter(Boolean)
+  );
+  if (el.qPathwayChips) {
+    el.qPathwayChips.querySelectorAll('[data-pathway-chip]').forEach((btn) => {
+      const code = btn.dataset.pathwayChip;
+      const active =
+        normalized.has(code) ||
+        Array.from(normalized).some((p) => p.startsWith(`${code}_`));
+      btn.classList.toggle('active', active);
+    });
+  }
+  syncPathwayChipsToHiddenInput();
+}
+
+function syncPathwayChipsToHiddenInput() {
+  if (!el.qPathwayChips) return;
+  const active = Array.from(
+    el.qPathwayChips.querySelectorAll('.pathway-chip.active')
+  ).map((btn) => btn.dataset.pathwayChip);
+  el.qPathwayIds.value = active.join(', ');
+}
+
 // ==================== Question Create / Edit / Duplicate Modal ====================
 function openQuestionModal(existing = null, isDuplicate = false) {
   el.qPreviewBackdrop.classList.add('hidden');
@@ -866,9 +966,7 @@ function openQuestionModal(existing = null, isDuplicate = false) {
     el.qBloom.value = existing.bloom_level || 'apply';
     el.qExamLevel.value = existing.exam_level || '';
     el.qCurriculumVersion.value = existing.curriculum_version || '';
-    el.qPathwayIds.value = Array.isArray(existing.pathway_id)
-      ? existing.pathway_id.join(', ')
-      : '';
+    setSelectedPathwayChips(existing.pathway_id);
     el.qBlueprintVersion.value = existing.blueprint_version || '';
     el.qDifficulty.value = existing.difficulty || 'moderate';
     el.qPrompt.value = existing.prompt || '';
@@ -893,11 +991,12 @@ function openQuestionModal(existing = null, isDuplicate = false) {
     el.qBloom.value = 'apply';
     el.qExamLevel.value = '';
     el.qCurriculumVersion.value = '';
-    el.qPathwayIds.value = '';
+    setSelectedPathwayChips([]);
     el.qBlueprintVersion.value = '';
     el.qDifficulty.value = 'moderate';
     el.qCorrect.value = '0';
   }
+  syncQuestionFormVisibility();
   el.qModalBackdrop.classList.remove('hidden');
 }
 
@@ -905,15 +1004,16 @@ function closeQuestionModal() {
   el.qModalBackdrop.classList.add('hidden');
 }
 
-async function handleQuestionSave(event) {
-  event.preventDefault();
+async function saveQuestion({ addNext = false } = {}) {
+  if (!el.qForm.reportValidity()) return;
   el.qSaveBtn.disabled = true;
+  if (el.qSaveNextBtn) el.qSaveNextBtn.disabled = true;
   el.qSaveBtn.textContent = 'Saving...';
 
+  syncPathwayChipsToHiddenInput();
   const existingId = el.qEditingId.value.trim();
   const subject = el.qSubject.value;
   const generatedId = `cms_${subject}_${Date.now()}`;
-
   const pathwayIds = el.qPathwayIds.value
     .split(',')
     .map((s) => s.trim())
@@ -947,18 +1047,118 @@ async function handleQuestionSave(event) {
       .from('lpt_questions')
       .upsert(payload, { onConflict: 'id' });
     if (error) throw error;
-    closeQuestionModal();
-    showToast(existingId ? 'Question updated.' : 'Question saved to CMS.');
     await refreshAllData();
+    if (addNext) {
+      // Preserve Subject, Specialization, Sub-Category, Exam Level, Curriculum & Pathways
+      el.qModalTitle.textContent = 'New LPT Question';
+      el.qEditingId.value = '';
+      el.qPrompt.value = '';
+      el.qChoices.forEach((i) => (i.value = ''));
+      el.qCorrect.value = '0';
+      el.qRationale.value = '';
+      el.qPrompt.focus();
+      showToast('Saved! Ready for the next question.');
+    } else {
+      closeQuestionModal();
+      showToast(existingId ? 'Question updated.' : 'Question saved to CMS.');
+    }
   } catch (err) {
     showToast(`Save failed: ${err.message || err}`);
   } finally {
     el.qSaveBtn.disabled = false;
+    if (el.qSaveNextBtn) el.qSaveNextBtn.disabled = false;
     el.qSaveBtn.textContent = 'Save Question';
   }
 }
 
-// ==================== Bulk Import JSON ====================
+async function handleQuestionSave(event) {
+  event.preventDefault();
+  await saveQuestion({ addNext: false });
+}
+
+// ==================== Bulk Import (CSV / JSON) + Duplicate Detector ====================
+function normalizePromptKey(text) {
+  return String(text || '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function parseCsvRows(csvText) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let inQuotes = false;
+  for (let i = 0; i < csvText.length; i++) {
+    const ch = csvText[i];
+    if (inQuotes) {
+      if (ch === '"' && csvText[i + 1] === '"') {
+        cell += '"';
+        i++;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        cell += ch;
+      }
+    } else if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r') {
+      // skip CR
+    } else if (ch === '\n') {
+      row.push(cell);
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+      cell = '';
+    } else {
+      cell += ch;
+    }
+  }
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    if (row.some((c) => c.trim() !== '')) rows.push(row);
+  }
+  if (rows.length < 2) return [];
+  const headers = rows[0].map((h) => h.trim().toLowerCase());
+  return rows.slice(1).map((cols) => {
+    const obj = {};
+    headers.forEach((h, idx) => {
+      obj[h] = (cols[idx] ?? '').trim();
+    });
+    const choices = [
+      obj.choice_a ?? obj.choice_0 ?? '',
+      obj.choice_b ?? obj.choice_1 ?? '',
+      obj.choice_c ?? obj.choice_2 ?? '',
+      obj.choice_d ?? obj.choice_3 ?? '',
+    ];
+    let correct = Number(obj.correct_index);
+    if (Number.isNaN(correct)) {
+      const letter = String(obj.correct_answer || obj.correct_index || '').toUpperCase();
+      correct = ['A', 'B', 'C', 'D'].indexOf(letter);
+    }
+    return {
+      id: obj.id || undefined,
+      subject_name: obj.subject_name || 'profEd',
+      sub_category: obj.sub_category || 'General',
+      major_tag: obj.major_tag || null,
+      topic: obj.topic || 'General',
+      bloom_level: obj.bloom_level || 'apply',
+      difficulty: obj.difficulty || 'moderate',
+      review_status: obj.review_status || 'published',
+      pathway_id: obj.pathway_id || '',
+      exam_level: obj.exam_level || null,
+      curriculum_version: obj.curriculum_version || null,
+      blueprint_version: obj.blueprint_version || null,
+      prompt: obj.prompt || '',
+      choices,
+      correct_index: correct,
+      rationale: obj.rationale || '',
+    };
+  });
+}
+
 function validateImportJson() {
   const raw = el.importJsonText.value.trim();
   if (!raw) {
@@ -966,33 +1166,63 @@ function validateImportJson() {
     return [];
   }
   try {
-    const parsed = JSON.parse(raw);
-    if (!Array.isArray(parsed)) {
-      el.importValidationMsg.textContent = 'Error: JSON root must be an array [ ... ].';
-      return [];
+    let parsed;
+    if (raw.startsWith('[') || raw.startsWith('{')) {
+      parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) {
+        el.importValidationMsg.textContent = 'Error: JSON root must be an array [ ... ].';
+        return [];
+      }
+    } else {
+      parsed = parseCsvRows(raw);
+      if (parsed.length === 0) {
+        el.importValidationMsg.textContent =
+          'Error: Could not parse CSV. Ensure a header row + at least one data row.';
+        return [];
+      }
     }
+
+    const skipDuplicates = el.importSkipDuplicates?.checked ?? true;
+    const existingPromptKeys = new Set(
+      state.questions.map((q) => normalizePromptKey(q.prompt))
+    );
+    const seenInBatch = new Set();
+    let duplicateCount = 0;
+
     const valid = [];
     const now = Date.now();
     parsed.forEach((item, idx) => {
       const subject = ['profEd', 'genEd', 'specialization'].includes(item.subject_name)
         ? item.subject_name
         : 'profEd';
-      const choices = Array.isArray(item.choices) ? item.choices.map(String) : [];
+      const choices = Array.isArray(item.choices)
+        ? item.choices.map((c) => String(c).trim())
+        : [];
       const correct = Number(item.correct_index);
       if (
         typeof item.prompt === 'string' &&
         item.prompt.trim().length >= 10 &&
         choices.length === 4 &&
+        choices.every((c) => c.length > 0) &&
         Number.isInteger(correct) &&
         correct >= 0 &&
         correct <= 3 &&
         typeof item.rationale === 'string' &&
         item.rationale.trim().length >= 5
       ) {
+        const promptKey = normalizePromptKey(item.prompt);
+        const isDup =
+          existingPromptKeys.has(promptKey) || seenInBatch.has(promptKey);
+        if (isDup) {
+          duplicateCount++;
+          if (skipDuplicates) return;
+        }
+        seenInBatch.add(promptKey);
+
         const rawPathways = Array.isArray(item.pathway_id)
           ? item.pathway_id.map((p) => String(p).trim()).filter(Boolean)
           : typeof item.pathway_id === 'string' && item.pathway_id.trim()
-            ? item.pathway_id.split(',').map((p) => p.trim()).filter(Boolean)
+            ? item.pathway_id.split(/[|,]/).map((p) => p.trim()).filter(Boolean)
             : [];
         valid.push({
           id: item.id || `cms_${subject}_${now}_${idx}`,
@@ -1022,10 +1252,14 @@ function validateImportJson() {
         });
       }
     });
-    el.importValidationMsg.textContent = `${valid.length} of ${parsed.length} questions valid and ready to import.`;
+    const dupMsg =
+      duplicateCount > 0
+        ? ` • ${duplicateCount} duplicate${duplicateCount === 1 ? '' : 's'} ${skipDuplicates ? 'skipped' : 'detected'}`
+        : '';
+    el.importValidationMsg.textContent = `${valid.length} of ${parsed.length} questions ready to import${dupMsg}.`;
     return valid;
   } catch (err) {
-    el.importValidationMsg.textContent = `Invalid JSON: ${err.message}`;
+    el.importValidationMsg.textContent = `Invalid payload: ${err.message}`;
     return [];
   }
 }
@@ -1535,6 +1769,24 @@ el.importFileInput.addEventListener('change', async (e) => {
   el.importJsonText.value = await file.text();
   validateImportJson();
 });
+el.downloadSampleCsvBtn?.addEventListener('click', () => {
+  const csv = [
+    'subject_name,sub_category,major_tag,topic,bloom_level,difficulty,review_status,exam_level,curriculum_version,pathway_id,blueprint_version,prompt,choice_a,choice_b,choice_c,choice_d,correct_index,rationale',
+    '"profEd","Assessment of Learning","","Formative Assessment","apply","moderate","published","Shared","current","beed|bsed","","Which classroom assessment strategy best helps learners monitor their own understanding during a lesson?","Quarterly summative exam","Exit ticket with self-reflection prompt","Standardized achievement test","Final semester grading rubric",1,"Exit tickets with self-reflection exemplify Assessment AS and FOR Learning, giving immediate feedback during instruction."',
+  ].join('\n');
+  triggerDownload('bloom-lpt-sample-questions.csv', csv, 'text/csv');
+});
+
+el.importSkipDuplicates?.addEventListener('change', validateImportJson);
+el.qSubject.addEventListener('change', syncQuestionFormVisibility);
+el.qSaveNextBtn?.addEventListener('click', () => saveQuestion({ addNext: true }));
+el.qPathwayChips?.addEventListener('click', (e) => {
+  const chip = e.target.closest('[data-pathway-chip]');
+  if (!chip) return;
+  chip.classList.toggle('active');
+  syncPathwayChipsToHiddenInput();
+});
+
 el.downloadSampleBtn.addEventListener('click', () => {
   const sample = [
     {
@@ -1595,13 +1847,42 @@ document.querySelectorAll('[data-jump]').forEach((btn) => {
 el.learnerSearch.addEventListener('input', renderLearners);
 el.learnerTrackFilter.addEventListener('change', renderLearners);
 el.learnerRoleFilter.addEventListener('change', renderLearners);
-el.questionSearch.addEventListener('input', renderQuestions);
+el.questionSearch.addEventListener('input', () => {
+  state.questionPage = 1;
+  renderQuestions();
+});
 el.questionSubjectFilter.addEventListener('change', () => {
+  state.questionPage = 1;
   renderCmsCoverage();
   renderQuestions();
 });
-el.questionMajorFilter.addEventListener('change', renderQuestions);
-el.questionStatusFilter.addEventListener('change', renderQuestions);
+el.questionMajorFilter.addEventListener('change', () => {
+  state.questionPage = 1;
+  renderQuestions();
+});
+el.questionStatusFilter.addEventListener('change', () => {
+  state.questionPage = 1;
+  renderQuestions();
+});
+el.questionValidationFilter?.addEventListener('change', () => {
+  state.questionPage = 1;
+  renderQuestions();
+});
+el.cmsPageSize?.addEventListener('change', () => {
+  state.questionPageSize = Number(el.cmsPageSize.value) || 25;
+  state.questionPage = 1;
+  renderQuestions();
+});
+el.cmsPagePrev?.addEventListener('click', () => {
+  if (state.questionPage > 1) {
+    state.questionPage--;
+    renderQuestions();
+  }
+});
+el.cmsPageNext?.addEventListener('click', () => {
+  state.questionPage++;
+  renderQuestions();
+});
 el.reportStatusFilter.addEventListener('change', renderQuestionReports);
 el.communitySearch.addEventListener('input', renderCommunity);
 el.communityTopicFilter.addEventListener('change', renderCommunity);
@@ -1698,13 +1979,35 @@ el.bulkDeleteBtn.addEventListener('click', async () => {
 });
 
 // Delegated table & coverage actions
-document.addEventListener('change', (e) => {
+document.addEventListener('change', async (e) => {
   const cb = e.target.closest('[data-select-q]');
   if (cb) {
     const id = cb.dataset.selectQ;
     if (cb.checked) state.selectedQuestionIds.add(id);
     else state.selectedQuestionIds.delete(id);
     updateBulkBar();
+    return;
+  }
+
+  const statusSel = e.target.closest('[data-inline-status-q]');
+  if (statusSel) {
+    const id = statusSel.dataset.inlineStatusQ;
+    const nextStatus = statusSel.value;
+    statusSel.disabled = true;
+    const { error } = await supabase
+      .from('lpt_questions')
+      .update({ review_status: nextStatus, updated_at: new Date().toISOString() })
+      .eq('id', id);
+    statusSel.disabled = false;
+    if (error) {
+      showToast(`Status update failed: ${error.message}`);
+      await refreshAllData();
+    } else {
+      const target = state.questions.find((q) => q.id === id);
+      if (target) target.review_status = nextStatus;
+      showToast(`Marked ${nextStatus.replace('_', ' ')}.`);
+      renderOverview();
+    }
   }
 });
 

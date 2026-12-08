@@ -99,7 +99,7 @@
         </div>
         <div class="topbar-actions">
           <button id="refresh-btn" type="button" class="btn btn-sm">Refresh</button>
-          <button id="topbar-import-btn" type="button" class="btn btn-sm hidden">Bulk Import JSON</button>
+          <button id="topbar-import-btn" type="button" class="btn btn-sm hidden">Bulk Import (CSV / JSON)</button>
           <button id="topbar-new-question-btn" type="button" class="btn btn-primary btn-sm hidden">+ New Question</button>
         </div>
       </header>
@@ -271,6 +271,11 @@
                   <option value="in_review">In Review</option>
                   <option value="archived">Archived</option>
                 </select>
+                <select id="question-validation-filter">
+                  <option value="all">All Validation</option>
+                  <option value="validated">Expert Validated</option>
+                  <option value="unvalidated">Needs Review</option>
+                </select>
                 <button id="export-questions-btn" type="button" class="btn btn-sm">Export JSON</button>
               </div>
             </div>
@@ -301,6 +306,21 @@
                   <tr><td colspan="6" class="empty-state">Loading questions...</td></tr>
                 </tbody>
               </table>
+            </div>
+
+            <div id="cms-pagination-bar" class="pagination-bar">
+              <span id="cms-page-summary" class="cell-sub">Showing 0 questions</span>
+              <div class="toolbar">
+                <label for="cms-page-size" class="cell-sub">Rows:</label>
+                <select id="cms-page-size" style="width:auto;">
+                  <option value="25" selected>25</option>
+                  <option value="50">50</option>
+                  <option value="100">100</option>
+                </select>
+                <button id="cms-page-prev" type="button" class="btn btn-sm">Prev</button>
+                <span id="cms-page-indicator" class="mono cell-sub">1 / 1</span>
+                <button id="cms-page-next" type="button" class="btn btn-sm">Next</button>
+              </div>
             </div>
           </div>
         </section>
@@ -432,7 +452,7 @@
             <label for="q-subcategory">Sub-Category / PRC TOS Area</label>
             <input id="q-subcategory" type="text" placeholder="e.g., Assessment of Learning" required />
           </div>
-          <div class="field">
+          <div id="q-major-tag-field" class="field">
             <label for="q-major-tag">Specialization Tag (only for Specialization)</label>
             <select id="q-major-tag">
               <option value="">None (GenEd / ProfEd)</option>
@@ -495,15 +515,24 @@
           </div>
         </div>
 
-        <div class="form-grid-2">
-          <div class="field">
-            <label for="q-pathway-ids">Pathway IDs (comma-separated, optional)</label>
-            <input id="q-pathway-ids" type="text" placeholder="e.g., bsed_english, bsed_current_english" />
+        <div class="field">
+          <label>Target LET Degrees / Pathways (optional — click to toggle)</label>
+          <div id="q-pathway-chips" class="pathway-chip-grid">
+            <button type="button" class="pathway-chip" data-pathway-chip="beed">BEEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="beced">BECEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="bsned">BSNEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="bsed">BSEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="bped">BPEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="bcaed">BCAEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="btled">BTLEd</button>
+            <button type="button" class="pathway-chip" data-pathway-chip="btvted">BTVTEd</button>
           </div>
-          <div class="field">
-            <label for="q-blueprint-version">Blueprint Version (set only after expert review)</label>
-            <input id="q-blueprint-version" type="text" placeholder="Leave blank until validated" />
-          </div>
+          <input id="q-pathway-ids" type="hidden" />
+        </div>
+
+        <div class="field">
+          <label for="q-blueprint-version">Blueprint Validation Tag (set only after expert review)</label>
+          <input id="q-blueprint-version" type="text" placeholder="Leave blank until teacher-educator validated (e.g., prc_res_2053a_2025)" />
         </div>
 
         <div class="field">
@@ -557,30 +586,36 @@
 
         <div class="modal-footer">
           <button id="question-modal-cancel" type="button" class="btn">Cancel</button>
+          <button id="question-modal-save-next" type="button" class="btn">Save &amp; Add Next</button>
           <button id="question-modal-save" type="submit" class="btn btn-primary">Save Question</button>
         </div>
       </form>
     </div>
   </div>
 
-  <!-- ==================== Bulk Import JSON Modal ==================== -->
+  <!-- ==================== Bulk Import (CSV / JSON) Modal ==================== -->
   <div id="import-modal-backdrop" class="modal-backdrop hidden">
     <div class="modal" role="dialog" aria-modal="true" aria-labelledby="import-modal-title">
       <div class="modal-header">
-        <h3 id="import-modal-title">Bulk Import LPT Questions (JSON)</h3>
+        <h3 id="import-modal-title">Bulk Import LPT Questions (CSV or JSON)</h3>
         <button id="import-modal-close" type="button" class="btn btn-sm">Close</button>
       </div>
       <div class="modal-body">
         <div class="alert alert-info">
-          Paste a JSON array of questions or upload a <code>.json</code> file. Published items sync immediately into the Bloom LPT mobile app.
+          Upload a <code>.csv</code> (from Excel / Google Sheets) or <code>.json</code> file, or paste directly below. Duplicate prompts are automatically detected before import.
         </div>
         <div class="toolbar" style="margin-bottom: 12px;">
-          <input id="import-file-input" type="file" accept=".json,application/json" style="width:auto;" />
-          <button id="download-sample-json-btn" type="button" class="btn btn-sm">Download Sample Template</button>
+          <input id="import-file-input" type="file" accept=".json,.csv,application/json,text/csv" style="width:auto;" />
+          <button id="download-sample-csv-btn" type="button" class="btn btn-sm">Sample CSV</button>
+          <button id="download-sample-json-btn" type="button" class="btn btn-sm">Sample JSON</button>
         </div>
+        <label class="checkbox-inline" style="margin-bottom: 10px;">
+          <input id="import-skip-duplicates" type="checkbox" checked />
+          <span>Automatically skip duplicate prompts (recommended)</span>
+        </label>
         <div class="field">
-          <label for="import-json-text">JSON Array Payload</label>
-          <textarea id="import-json-text" rows="10" class="mono" placeholder='[{"subject_name":"profEd","sub_category":"Assessment","topic":"Formative","bloom_level":"apply","prompt":"...","choices":["A","B","C","D"],"correct_index":1,"rationale":"...","review_status":"published"}]'></textarea>
+          <label for="import-json-text">CSV or JSON Payload</label>
+          <textarea id="import-json-text" rows="10" class="mono" placeholder='Paste CSV rows (with header) or JSON array [...]'></textarea>
         </div>
         <div id="import-validation-msg" class="cell-sub"></div>
       </div>
