@@ -33,8 +33,7 @@ class ShareStoryScreen extends StatefulWidget {
 }
 
 class _ShareStoryScreenState extends State<ShareStoryScreen> {
-  static const String _downloadUrl =
-      'https://github.com/JustNathan25/daisies-and-drills-bloom-lpt/releases';
+  static const String _downloadUrl = 'https://daisiesanddrills.vercel.app/';
 
   _StoryVibe _vibe = _StoryVibe.espresso;
   bool _copiedLink = false;
