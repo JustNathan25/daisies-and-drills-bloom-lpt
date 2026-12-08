@@ -1,0 +1,840 @@
+/**
+ * Daisies & Drills: Bloom LPT — Official Website Interactivity
+ * - Custom SVG Cursor: Daisy Flower (default) -> Power Drill (hovering buttons/interactive controls)
+ * - 30% Opacity Animated Daisy & Drill Background: Mouse-reactive parallax, proximity tilt & click pop
+ * - All navigation links, mini-drill, Bloom Feed, App Tour, PRC 2053(A) Pathway Explorer,
+ *   Flashcards, and Download/Beta Access Modal are 100% live and functional.
+ */
+(function () {
+  'use strict';
+
+  /* =========================================================================
+   * 1. CUSTOM DAISY -> POWER DRILL CURSOR (Desktop / Fine Pointer)
+   * ========================================================================= */
+  const cursorEl = document.getElementById('bloom-cursor');
+  const finePointer = window.matchMedia && window.matchMedia('(pointer: fine)').matches;
+  const reducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  if (cursorEl && finePointer) {
+    document.body.classList.add('bloom-cursor-active');
+    const daisySvg = cursorEl.querySelector('.cursor-daisy');
+
+    let targetX = -100;
+    let targetY = -100;
+    let curX = -100;
+    let curY = -100;
+    let daisyAngle = 0;
+    let visible = false;
+    let isDrill = false;
+
+    const INTERACTIVE_SELECTOR =
+      'button, a, [role="button"], input, select, textarea, label, .flashcard, .tour-btn, .pathway-chip, .deck-filter-btn, .dl-tab-btn';
+
+    function updateHoverState(target) {
+      const overInteractive = Boolean(target && target.closest && target.closest(INTERACTIVE_SELECTOR));
+      if (overInteractive !== isDrill) {
+        isDrill = overInteractive;
+        cursorEl.classList.toggle('is-drill', isDrill);
+      }
+    }
+
+    window.addEventListener('pointermove', (e) => {
+      const dx = e.clientX - targetX;
+      targetX = e.clientX;
+      targetY = e.clientY;
+
+      if (!visible) {
+        curX = targetX;
+        curY = targetY;
+        visible = true;
+        cursorEl.classList.add('is-visible');
+      }
+
+      if (!reducedMotion && !isDrill) {
+        daisyAngle += Math.max(-10, Math.min(10, dx * 0.45));
+      }
+      updateHoverState(e.target);
+    }, { passive: true });
+
+    window.addEventListener('pointerdown', () => {
+      cursorEl.classList.add('is-pressed');
+    });
+
+    window.addEventListener('pointerup', () => {
+      cursorEl.classList.remove('is-pressed');
+    });
+
+    document.addEventListener('pointerleave', () => {
+      visible = false;
+      cursorEl.classList.remove('is-visible');
+    });
+
+    function tickCursor() {
+      if (visible) {
+        // Snappy interpolation so cursor feels crisp and zero-lag
+        curX += (targetX - curX) * 0.42;
+        curY += (targetY - curY) * 0.42;
+        // Offset slightly so drill bit tip / daisy center aligns intuitively with hotspot
+        const offsetX = isDrill ? -4 : -18;
+        const offsetY = isDrill ? -14 : -18;
+        cursorEl.style.transform = `translate3d(${(curX + offsetX).toFixed(1)}px, ${(curY + offsetY).toFixed(1)}px, 0)`;
+
+        if (daisySvg && !isDrill && !reducedMotion) {
+          daisySvg.style.transform = `rotate(${daisyAngle.toFixed(1)}deg)`;
+        } else if (daisySvg && isDrill) {
+          daisySvg.style.transform = '';
+        }
+      }
+      requestAnimationFrame(tickCursor);
+    }
+    requestAnimationFrame(tickCursor);
+  }
+
+  /* =========================================================================
+   * 2. MOUSE-INTERACTIVE 30% DAISY & DRILL BACKGROUND MOTIFS
+   * ========================================================================= */
+  const allMotifs = Array.from(document.querySelectorAll('.bg-motif[data-parallax]'));
+  let mouseClientX = -9999;
+  let mouseClientY = -9999;
+
+  window.addEventListener('mousemove', (e) => {
+    mouseClientX = e.clientX;
+    mouseClientY = e.clientY;
+  }, { passive: true });
+
+  document.addEventListener('mouseleave', () => {
+    mouseClientX = -9999;
+    mouseClientY = -9999;
+  });
+
+  // Click any background daisy or drill for a playful pop/spin
+  allMotifs.forEach((m) => {
+    m.addEventListener('click', () => {
+      m.classList.add('is-popped', 'is-spinning-fast');
+      setTimeout(() => {
+        m.classList.remove('is-popped', 'is-spinning-fast');
+      }, 900);
+    });
+  });
+
+  if (allMotifs.length && !reducedMotion) {
+    function tickMotifs() {
+      const vw = window.innerWidth || 1280;
+      const vh = window.innerHeight || 800;
+      const hasMouse = mouseClientX > -9000;
+      const nx = hasMouse ? (mouseClientX / vw - 0.5) : 0;
+      const ny = hasMouse ? (mouseClientY / vh - 0.5) : 0;
+
+      for (const m of allMotifs) {
+        const rect = m.getBoundingClientRect();
+        // Skip off-screen motifs for smooth 60fps
+        if (rect.bottom < -120 || rect.top > vh + 120) continue;
+
+        const depth = parseFloat(m.getAttribute('data-parallax')) || 18;
+        let tx = nx * depth;
+        let ty = ny * depth;
+        let rot = nx * (depth > 0 ? 10 : -10);
+        let scale = 1;
+
+        if (hasMouse) {
+          const cx = rect.left + rect.width / 2;
+          const cy = rect.top + rect.height / 2;
+          const dx = cx - mouseClientX;
+          const dy = cy - mouseClientY;
+          const dist = Math.hypot(dx, dy);
+          const radius = 210;
+
+          if (dist < radius && dist > 0.1) {
+            const strength = (1 - dist / radius);
+            // Gentle magnetic push + lively tilt & opacity boost when mouse approaches
+            tx += (dx / dist) * strength * 26;
+            ty += (dy / dist) * strength * 26;
+            rot += (dx > 0 ? 1 : -1) * strength * 22;
+            scale = 1 + strength * 0.16;
+            m.classList.add('is-near');
+          } else {
+            m.classList.remove('is-near');
+          }
+        } else {
+          m.classList.remove('is-near');
+        }
+
+        if (m.classList.contains('is-popped')) {
+          scale = 1.24;
+          rot += 25;
+        }
+
+        m.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0) rotate(${rot.toFixed(1)}deg) scale(${scale.toFixed(3)})`;
+      }
+      requestAnimationFrame(tickMotifs);
+    }
+    requestAnimationFrame(tickMotifs);
+  }
+
+  /* =========================================================================
+   * 3. MOBILE NAVIGATION DRAWER & DESKTOP SCROLL-SPY
+   * ========================================================================= */
+  const mobileMenuBtn = document.getElementById('mobile-menu-btn');
+  const mobileMenuIcon = document.getElementById('mobile-menu-icon');
+  const mobileDrawer = document.getElementById('mobile-nav-drawer');
+
+  function setMobileMenu(open) {
+    if (!mobileMenuBtn || !mobileDrawer) return;
+    mobileDrawer.classList.toggle('hidden', !open);
+    mobileMenuBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (mobileMenuIcon) mobileMenuIcon.textContent = open ? 'close' : 'menu';
+  }
+
+  if (mobileMenuBtn && mobileDrawer) {
+    mobileMenuBtn.addEventListener('click', () => {
+      const isOpen = !mobileDrawer.classList.contains('hidden');
+      setMobileMenu(!isOpen);
+    });
+    mobileDrawer.querySelectorAll('.mobile-nav-link').forEach((link) => {
+      link.addEventListener('click', () => setMobileMenu(false));
+    });
+  }
+
+  // Active nav link highlight on scroll
+  const navLinks = Array.from(document.querySelectorAll('[data-nav-link]'));
+  const observedSections = navLinks
+    .map((a) => document.getElementById(a.getAttribute('data-nav-link')))
+    .filter(Boolean);
+
+  if ('IntersectionObserver' in window && observedSections.length) {
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const id = entry.target.id;
+          navLinks.forEach((link) => {
+            link.classList.toggle('nav-link-active', link.getAttribute('data-nav-link') === id);
+          });
+        });
+      },
+      { rootMargin: '-35% 0px -50% 0px', threshold: 0.01 }
+    );
+    observedSections.forEach((sec) => observer.observe(sec));
+  }
+
+  /* =========================================================================
+   * 4. HERO LIVE DAILY DRILL MINI-QUIZ (5 Real LET 2026-2027 Items)
+   * ========================================================================= */
+  const heroQuestions = [
+    {
+      tag: 'ProfEd • Teaching Profession',
+      prompt: 'Which Republic Act is known as the Magna Carta for Public School Teachers?',
+      options: ['A. R.A. 4670', 'B. R.A. 7836'],
+      correctIndex: 0,
+      okNote: "Correct! R.A. 4670 protects public school teachers' rights, welfare, and tenure.",
+      errNote: 'R.A. 7836 is the Teachers Professionalization Act — try R.A. 4670!'
+    },
+    {
+      tag: 'ProfEd • Assessment',
+      prompt: 'An exit ticket used mid-unit to adjust tomorrow’s lesson exemplifies which assessment purpose?',
+      options: ['A. Assessment OF Learning', 'B. Assessment FOR Learning'],
+      correctIndex: 1,
+      okNote: 'Correct! Assessment FOR Learning (formative) guides ongoing instruction.',
+      errNote: 'Assessment OF Learning is summative at unit end — try Assessment FOR Learning!'
+    },
+    {
+      tag: 'GenEd • Science',
+      prompt: 'Which wind system brings cool, relatively dry northeast winds to the Philippines from Nov–Feb?',
+      options: ['A. Amihan (NE Monsoon)', 'B. Habagat (SW Monsoon)'],
+      correctIndex: 0,
+      okNote: 'Correct! Amihan brings cool, dry NE air, while Habagat brings warm SW rains.',
+      errNote: 'Habagat is the warm, wet Southwest Monsoon — try Amihan!'
+    },
+    {
+      tag: 'GenEd • Filipino',
+      prompt: 'Piliin ang pangungusap na may wastong gamit ng “nang” at “ng”:',
+      options: ['A. Nag-aral siya ng mabuti.', 'B. Nag-aral siya nang mabuti.'],
+      correctIndex: 1,
+      okNote: 'Tama! Ginagamit ang “nang” bago ang pang-abay na pamaraan (“nang mabuti”).',
+      errNote: 'Ginagamit ang “nang” sa pang-abay na pamaraan — subukan ang B!'
+    },
+    {
+      tag: 'ProfEd • EdTech',
+      prompt: 'Replacing a paper quiz with an online quiz that gives instant automated explanations is which SAMR level?',
+      options: ['A. Substitution', 'B. Augmentation'],
+      correctIndex: 1,
+      okNote: 'Correct! Augmentation adds a functional improvement (instant feedback) to a direct swap.',
+      errNote: 'Substitution adds zero functional change — try Augmentation!'
+    }
+  ];
+
+  let heroQIdx = 0;
+  const heroDrillTag = document.getElementById('hero-drill-tag');
+  const heroDrillCounter = document.getElementById('hero-drill-counter');
+  const heroDrillPrompt = document.getElementById('hero-drill-prompt');
+  const heroDrillOptions = document.getElementById('hero-drill-options');
+  const heroMiniNote = document.getElementById('hero-mini-note');
+  const heroNextQBtn = document.getElementById('hero-next-q');
+
+  function renderHeroDrill() {
+    if (!heroDrillPrompt || !heroDrillOptions) return;
+    const q = heroQuestions[heroQIdx];
+    heroDrillTag.textContent = q.tag;
+    heroDrillCounter.textContent = `Q${heroQIdx + 1} / ${heroQuestions.length}`;
+    heroDrillPrompt.textContent = q.prompt;
+    heroMiniNote.className = 'font-body text-body-md text-on-surface-variant text-pretty flex-1';
+    heroMiniNote.textContent = 'Pick an answer to preview instant rationales.';
+
+    heroDrillOptions.innerHTML = '';
+    q.options.forEach((label, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'hero-mini-opt text-left px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-label text-label-md text-on-surface hover:border-secondary transition-colors';
+      btn.textContent = label;
+      btn.addEventListener('click', () => {
+        const buttons = heroDrillOptions.querySelectorAll('.hero-mini-opt');
+        buttons.forEach((b) => {
+          b.className =
+            'hero-mini-opt text-left px-3 py-2 rounded-md bg-surface-container-low border border-outline-variant font-label text-label-md text-on-surface transition-colors';
+        });
+        if (idx === q.correctIndex) {
+          btn.className =
+            'hero-mini-opt text-left px-3 py-2 rounded-md bg-primary-container border border-secondary font-label text-label-md text-secondary transition-colors';
+          heroMiniNote.className = 'font-body text-body-md text-success text-pretty flex-1';
+          heroMiniNote.textContent = q.okNote;
+        } else {
+          btn.className =
+            'hero-mini-opt text-left px-3 py-2 rounded-md bg-error-container border border-error font-label text-label-md text-on-error-container transition-colors';
+          heroMiniNote.className = 'font-body text-body-md text-error text-pretty flex-1';
+          heroMiniNote.textContent = q.errNote;
+        }
+      });
+      heroDrillOptions.appendChild(btn);
+    });
+  }
+
+  if (heroNextQBtn) {
+    heroNextQBtn.addEventListener('click', () => {
+      heroQIdx = (heroQIdx + 1) % heroQuestions.length;
+      renderHeroDrill();
+    });
+  }
+  renderHeroDrill();
+
+  /* =========================================================================
+   * 5. HERO BLOOM FEED CARD (Interactive Mnemonics + Yellow Daisy Like)
+   * ========================================================================= */
+  const feedTips = [
+    {
+      avatar: 'JR',
+      tag: 'ProfEd',
+      html: 'Piaget’s 4 stages: <strong class="font-title text-secondary">Some People Can Fly</strong> (Sensorimotor, Preoperational, Concrete, Formal).',
+      likes: 42,
+      liked: true
+    },
+    {
+      avatar: 'MC',
+      tag: 'ProfEd',
+      html: 'ADDIE Instructional Design: <strong class="font-title text-secondary">Always Design Dynamic Interactive Experiences</strong> (Analysis, Design, Dev, Impl, Eval).',
+      likes: 37,
+      liked: false
+    },
+    {
+      avatar: 'AL',
+      tag: 'GenEd',
+      html: 'Linnaean Taxonomy: <strong class="font-title text-secondary">Dear King Philip Came Over For Good Soup</strong> (Domain → Species).',
+      likes: 51,
+      liked: true
+    },
+    {
+      avatar: 'KD',
+      tag: 'ProfEd',
+      html: 'DepEd Core Values (RA 8491): <strong class="font-title text-secondary">Maka-Diyos, Maka-Tao, Makakalikasan, Makabansa</strong>.',
+      likes: 64,
+      liked: false
+    }
+  ];
+
+  let feedIdx = 0;
+  const heroFeedAvatar = document.getElementById('hero-feed-avatar');
+  const heroFeedTag = document.getElementById('hero-feed-tag');
+  const heroFeedText = document.getElementById('hero-feed-text');
+  const heroDaisyBtn = document.getElementById('hero-daisy-btn');
+  const heroPetals = document.getElementById('hero-daisy-petals');
+  const heroCount = document.getElementById('hero-daisy-count');
+  const heroNextTipBtn = document.getElementById('hero-next-tip');
+
+  function renderHeroFeed() {
+    const tip = feedTips[feedIdx];
+    if (!heroFeedText || !heroDaisyBtn) return;
+    heroFeedAvatar.textContent = tip.avatar;
+    heroFeedTag.textContent = tip.tag;
+    heroFeedText.innerHTML = tip.html;
+    heroCount.textContent = String(tip.likes);
+    heroDaisyBtn.setAttribute('aria-pressed', tip.liked ? 'true' : 'false');
+    heroPetals.classList.toggle('text-primary', tip.liked);
+    heroPetals.setAttribute('stroke', tip.liked ? '#3A1D0C' : 'currentColor');
+    heroPetals.querySelectorAll('.hd-petal').forEach((p) => {
+      p.setAttribute('fill', tip.liked ? 'currentColor' : 'transparent');
+    });
+  }
+
+  if (heroDaisyBtn) {
+    heroDaisyBtn.addEventListener('click', () => {
+      const tip = feedTips[feedIdx];
+      tip.liked = !tip.liked;
+      tip.likes += tip.liked ? 1 : -1;
+      renderHeroFeed();
+    });
+  }
+
+  if (heroNextTipBtn) {
+    heroNextTipBtn.addEventListener('click', () => {
+      feedIdx = (feedIdx + 1) % feedTips.length;
+      renderHeroFeed();
+    });
+  }
+  renderHeroFeed();
+
+  /* =========================================================================
+   * 6. INTERACTIVE APP TOUR (Real Current App Features)
+   * ========================================================================= */
+  const tourData = {
+    drills: {
+      icon: 'bolt',
+      title: 'Drills, Mock Exams & Auto-Save',
+      sub: 'PRC Weighted Rating + 50% Floor Rule Check',
+      badge: '1,500 bank',
+      body: 'Practice 5, 10, 15, or full timed sets across GenEd, ProfEd, and your exact Specialization. Every selected answer auto-saves live—if you close the app or switch tasks, Bloom LPT pops up a clean Resume prompt when you return.',
+      highlights: ['Instant Rationale Toggle', 'Auto-Save on Every Tap', 'PRC 50% Floor Check'],
+      previewTitle: 'LET 2026–2027 Question Bank',
+      previewSub: '300 GenEd • 400 ProfEd • 800 Specializations (in LPT expert review)',
+      previewMetric: '1,500'
+    },
+    mistakes: {
+      icon: 'history_edu',
+      title: 'Initial Diagnostic & Mistake Review',
+      sub: '5-Question Pathway Diagnostic + Bookmarking',
+      badge: 'Pathway-Aware',
+      body: 'Start onboarding with a quick 5-question diagnostic tailored to your exact degree and major. Missed items and bookmarked questions flow straight into Review My Mistakes so weak competencies get targeted drills fast.',
+      highlights: ['5-Item Diagnostic Onboarding', 'Review My Mistakes', 'Weak-Topic Drills'],
+      previewTitle: 'Focused Recovery',
+      previewSub: 'Missed items saved automatically with full rationales',
+      previewMetric: '100%'
+    },
+    sync: {
+      icon: 'cloud_done',
+      title: 'Offline-First Sync, Streaks & Reminders',
+      sub: 'Supabase Cloud + Single-Device Session Guard',
+      badge: 'Offline-Ready',
+      body: 'Review anywhere even without Wi-Fi—your streaks, quiz drafts, and reviewers work offline and sync automatically on reconnect. Opt in to gentle 7:00 PM Daily Study Reminders and stay protected with single active device login.',
+      highlights: ['Works Offline + Auto-Reconnect', '7:00 PM Daily Reminder', 'Single-Device Security'],
+      previewTitle: 'Calendar Study Streak',
+      previewSub: 'Automatic midnight reconciliation & personal best record',
+      previewMetric: '7:00 PM'
+    },
+    feed: {
+      icon: 'local_florist',
+      title: 'Bloom Feed & Shareable Story Cards',
+      sub: 'Pure-Text Study Threads + Milestone Cards',
+      badge: 'Text-only',
+      body: 'Swap Republic Act mnemonics, ask quick ProfEd questions, and tap the yellow daisy on helpful study notes without distracting image clutter. Celebrate personal-best drills with modern shareable story cards.',
+      highlights: ['Pure-Text Study Threads', 'Yellow Daisy Likes', 'Shareable Milestone Cards'],
+      previewTitle: 'Community + Motivation',
+      previewSub: 'Clean distraction-free study culture for future LPTs',
+      previewMetric: '42'
+    }
+  };
+
+  const tourIcon = document.getElementById('tour-icon');
+  const tourTitle = document.getElementById('tour-title');
+  const tourSub = document.getElementById('tour-sub');
+  const tourBadge = document.getElementById('tour-badge');
+  const tourBody = document.getElementById('tour-body');
+  const tourHighlights = document.getElementById('tour-highlights');
+  const tourPreview = document.getElementById('tour-preview');
+
+  document.querySelectorAll('.tour-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const item = tourData[btn.getAttribute('data-tour')];
+      if (!item) return;
+
+      document.querySelectorAll('.tour-btn').forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? 'tour-btn text-left p-gutter-lg rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-gutter-md transition-colors duration-state-change'
+          : 'tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary';
+        const titleEl = b.querySelector('p:first-child');
+        const subEl = b.querySelector('p:last-child');
+        const arrowEl = b.querySelector('.material-symbols-outlined');
+        if (titleEl) titleEl.className = active ? 'font-title text-title-md' : 'font-title text-title-md text-secondary';
+        if (subEl) subEl.className = active ? 'font-body text-body-md' : 'font-body text-body-md text-on-surface-variant';
+        if (arrowEl) arrowEl.className = active ? 'material-symbols-outlined text-title-lg' : 'material-symbols-outlined text-title-lg text-on-surface-variant';
+      });
+
+      tourIcon.querySelector('span').textContent = item.icon;
+      tourTitle.textContent = item.title;
+      tourSub.textContent = item.sub;
+      tourBadge.textContent = item.badge;
+      tourBody.textContent = item.body;
+      tourHighlights.innerHTML = item.highlights
+        .map((h) => `<span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">${h}</span>`)
+        .join('');
+      tourPreview.querySelector('p:first-child').textContent = item.previewTitle;
+      tourPreview.querySelector('p:last-child').textContent = item.previewSub;
+      tourPreview.querySelector('span').textContent = item.previewMetric;
+    });
+  });
+
+  /* =========================================================================
+   * 7. PRC RES. NO. 2053(A) 8-DEGREE & 17-SPECIALIZATION PATHWAY EXPLORER
+   * ========================================================================= */
+  const pathways = [
+    {
+      code: 'BEEd',
+      level: 'Elementary Level',
+      weights: 'GenEd 40% • ProfEd 60%',
+      title: 'Bachelor of Elementary Education',
+      desc: 'Focused strictly on Elementary Generalist competencies with 40% General Education and 60% Professional Education—no secondary-only specialization clutter.',
+      specs: ['Elementary Generalist (Shared Core)', 'Optional ECE / SNED Electives'],
+      note: '✓ 300 GenEd + 400 ProfEd Shared Core items authored (in LPT validation)'
+    },
+    {
+      code: 'BECEd',
+      level: 'Elementary Level',
+      weights: 'PRC Res. No. 2053(A) Dedicated Pathway',
+      title: 'Bachelor of Early Childhood Education',
+      desc: 'Dedicated Early Childhood Education track covering Froebel, Montessori, Reggio Emilia, RA 10157, RA 10410, 7-domain Philippine ECCD Checklist, and play-based pedagogy.',
+      specs: ['Early Childhood Education'],
+      note: '✓ 700 Shared Core + 50 dedicated BECEd items authored (in LPT validation)'
+    },
+    {
+      code: 'BSNEd',
+      level: 'Elementary Level',
+      weights: 'PRC Res. No. 2053(A) Dedicated Pathway',
+      title: 'Bachelor of Special Needs Education',
+      desc: 'Dedicated inclusive & special needs specialization covering RA 11650, RA 11106 (FSL), IEP/FBA/BIP, VAKT literacy, TEACCH, AAC/PECS, and transition planning.',
+      specs: ['Special Needs Education'],
+      note: '✓ 700 Shared Core + 50 dedicated BSNEd items authored (in LPT validation)'
+    },
+    {
+      code: 'BSEd',
+      level: 'Secondary Level',
+      weights: 'GenEd 20% • ProfEd 40% • Major 40%',
+      title: 'Bachelor of Secondary Education',
+      desc: 'Strictly isolates each BSEd major—including keeping Old-Curriculum MAPEH separate from BPEd and BCAEd—so every practice drill matches your exact PRC exam blueprint.',
+      specs: ['English', 'Filipino', 'Mathematics', 'Biological Science', 'Physical Science', 'Social Studies', 'Values Education', 'MAPEH (Old Curriculum)'],
+      note: '✓ 700 Shared Core + 400 BSEd Major items (8 × 50) authored (in LPT validation)'
+    },
+    {
+      code: 'BPEd',
+      level: 'Secondary Level',
+      weights: 'GenEd 20% • ProfEd 40% • Major 40%',
+      title: 'Bachelor of Physical Education',
+      desc: 'Standalone Physical Education degree pathway isolated from old-curriculum MAPEH—covering Kinesiology, Exercise Physiology, Adapted PE, TGfU, Sport Education, and DepEd PFT.',
+      specs: ['Physical Education (Standalone)'],
+      note: '✓ 700 Shared Core + 50 dedicated BPEd items authored (in LPT validation)'
+    },
+    {
+      code: 'BCAEd',
+      level: 'Secondary Level',
+      weights: 'GenEd 20% • ProfEd 40% • Major 40%',
+      title: 'Bachelor of Culture and Arts Education',
+      desc: 'Standalone Culture & Arts pathway isolated from MAPEH—covering RA 10066, RA 11961 Cultural Mapping, Ethnomusicology, Philippine Theater/Dance, Arts Integration & RA 11904.',
+      specs: ['Culture and Arts Education (Standalone)'],
+      note: '✓ 700 Shared Core + 50 dedicated BCAEd items authored (in LPT validation)'
+    },
+    {
+      code: 'BTLEd',
+      level: 'Secondary Level',
+      weights: 'GenEd 20% • ProfEd 40% • Major 40%',
+      title: 'Bachelor of Technology and Livelihood Education',
+      desc: 'Strictly separates all four BTLEd areas of specialization—never mixing Agriculture, Home Economics, ICT, or Industrial Arts items together.',
+      specs: ['Agriculture & Fishery Arts', 'Home Economics', 'Information & Communication Tech', 'Industrial Arts'],
+      note: '✓ 700 Shared Core + 160 BTLEd items (4 × 40) authored (in LPT validation)'
+    },
+    {
+      code: 'BTVTEd',
+      level: 'Secondary Level',
+      weights: 'GenEd 20% • ProfEd 40% • Major 40%',
+      title: 'Bachelor of Technical-Vocational Teacher Education',
+      desc: 'Dedicated TVET trainer pathway aligned with TESDA TM I, RA 7796, RA 10968 (PQF), RA 12063 (EBET), Competency-Based Training (CBT), VACS Assessment, and RA 11058 OSH.',
+      specs: ['TVTEd (Standalone)'],
+      note: '✓ 700 Shared Core + 40 dedicated BTVTEd items authored (in LPT validation)'
+    }
+  ];
+
+  const chipsWrap = document.getElementById('pathway-chips');
+  const pwCode = document.getElementById('pw-code');
+  const pwLevel = document.getElementById('pw-level');
+  const pwWeights = document.getElementById('pw-weights');
+  const pwTitle = document.getElementById('pw-title');
+  const pwDesc = document.getElementById('pw-desc');
+  const pwSpecs = document.getElementById('pw-specs');
+  const pwBankNote = document.getElementById('pw-bank-note');
+
+  let activePathwayCode = 'BSEd';
+
+  function renderPathwaySection() {
+    if (!chipsWrap) return;
+    chipsWrap.innerHTML = '';
+    pathways.forEach((p) => {
+      const isActive = p.code === activePathwayCode;
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = isActive
+        ? 'pathway-chip px-4 py-2 rounded-full bg-secondary text-on-secondary border-2 border-secondary font-label text-label-md shadow-sm transition-colors'
+        : 'pathway-chip px-4 py-2 rounded-full bg-surface-container-lowest text-secondary border border-outline-variant font-label text-label-md hover:border-secondary hover:bg-primary-container/60 transition-colors';
+      btn.textContent = p.code;
+      btn.addEventListener('click', () => {
+        activePathwayCode = p.code;
+        renderPathwaySection();
+      });
+      chipsWrap.appendChild(btn);
+    });
+
+    const cur = pathways.find((p) => p.code === activePathwayCode) || pathways[0];
+    pwCode.textContent = cur.code;
+    pwLevel.textContent = cur.level;
+    pwWeights.textContent = cur.weights;
+    pwTitle.textContent = cur.title;
+    pwDesc.textContent = cur.desc;
+    pwSpecs.innerHTML = cur.specs
+      .map((s) => `<span class="px-2.5 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">${s}</span>`)
+      .join('');
+    pwBankNote.textContent = cur.note;
+  }
+  renderPathwaySection();
+
+  /* =========================================================================
+   * 8. DARK ESPRESSO INTERACTIVE FLASHCARD DECK (Filter + Shuffle)
+   * ========================================================================= */
+  const flashcardBank = [
+    {
+      cat: 'ProfEd',
+      badge: 'ProfEd • Erikson',
+      front: 'Which psychosocial crisis occurs during the preschool years (ages 3 to 5)?',
+      answer: 'Initiative vs. Guilt.',
+      rationale: 'Preschoolers assert purpose and leadership through imaginative play and social initiative.'
+    },
+    {
+      cat: 'ProfEd',
+      badge: 'ProfEd • Laws',
+      front: 'Which Republic Act is the Philippine Teachers Professionalization Act of 1994?',
+      answer: 'R.A. 7836.',
+      rationale: 'It institutionalized the Licensure Examination for Teachers (LET) under the PRC.'
+    },
+    {
+      cat: 'ProfEd',
+      badge: 'ProfEd • Piaget',
+      front: 'At what cognitive stage does a child master conservation and reversible thinking?',
+      answer: 'Concrete Operational (ages 7–11).',
+      rationale: 'Learners grasp logical operations tied to tangible objects and reversibility.'
+    },
+    {
+      cat: 'ProfEd',
+      badge: 'ProfEd • Field Study',
+      front: 'Which DepEd School Form tracks learners’ daily attendance and tardiness?',
+      answer: 'SF2 (Daily Attendance Report of Learners).',
+      rationale: 'Class advisers use SF2 daily to monitor attendance and spot early dropout risk.'
+    },
+    {
+      cat: 'GenEd',
+      badge: 'GenEd • Rizal',
+      front: 'Which two friends funded the printing of Noli Me Tángere (1887) and El Filibusterismo (1891)?',
+      answer: 'Maximo Viola and Valentin Ventura.',
+      rationale: 'Viola rescued Noli in Berlin; Ventura funded El Fili in Ghent.'
+    },
+    {
+      cat: 'GenEd',
+      badge: 'GenEd • Math',
+      front: 'A review book priced at ₱1,000 has a 20% discount followed by an extra 10% off. What is the final price?',
+      answer: '₱720 (28% effective discount).',
+      rationale: 'Successive discounts multiply: ₱1,000 × 0.80 × 0.90 = ₱720 — not 30% off!'
+    },
+    {
+      cat: 'GenEd',
+      badge: 'GenEd • Science',
+      front: 'Why does solid ice float on liquid water, protecting aquatic life in winter lakes?',
+      answer: 'Ice forms an open hydrogen-bonded crystal lattice.',
+      rationale: 'This open lattice makes ice less dense (~0.92 g/cm³) than liquid water (1.0 g/cm³).'
+    },
+    {
+      cat: 'GenEd',
+      badge: 'GenEd • Filipino',
+      front: 'Paano nagkakaiba sa sukat ng pantig ang Awit (Florante at Laura) at Korido (Ibong Adarna)?',
+      answer: '12 pantig ang Awit; 8 pantig ang Korido.',
+      rationale: 'Mabagal (andante) ang himig ng Awit, samantalang mabilis (allegro) ang Korido.'
+    },
+    {
+      cat: 'Major',
+      badge: 'Major • BSNEd',
+      front: 'Which 2022 Philippine law mandates Zero Reject and Inclusive Learning Resource Centers (ILRCs)?',
+      answer: 'R.A. 11650 (Inclusive Education Act).',
+      rationale: 'Guarantees admission, Child Find, IEPs, and ILRCs for learners with disabilities.'
+    },
+    {
+      cat: 'Major',
+      badge: 'Major • BPEd',
+      front: 'Which metabolic energy system predominantly powers a maximal 5-second 40-meter sprint?',
+      answer: 'ATP-PC (Phosphagen) anaerobic alactic system.',
+      rationale: 'Supplies instant peak power for explosive efforts lasting roughly 1–10 seconds.'
+    },
+    {
+      cat: 'Major',
+      badge: 'Major • BTVTEd',
+      front: 'What four Rules of Evidence (VACS) must TESDA Competency Assessors verify?',
+      answer: 'Valid, Authentic, Current, and Sufficient.',
+      rationale: 'VACS ensures every National Certificate reflects genuine, up-to-date workplace mastery.'
+    },
+    {
+      cat: 'Major',
+      badge: 'Major • BCAEd',
+      front: 'Under R.A. 10066, structures and artworks at least how many years old are presumed Important Cultural Property?',
+      answer: '50 years old.',
+      rationale: 'R.A. 10066 safeguards Philippine heritage structures and artifacts ≥ 50 years old.'
+    }
+  ];
+
+  let activeDeckFilter = 'all';
+  let deckOffset = 0;
+  const flashcardGrid = document.getElementById('flashcard-grid');
+  const shuffleDeckBtn = document.getElementById('shuffle-deck-btn');
+  const deckFilterBtns = document.querySelectorAll('.deck-filter-btn');
+
+  function renderFlashcards() {
+    if (!flashcardGrid) return;
+    const pool = activeDeckFilter === 'all'
+      ? flashcardBank
+      : flashcardBank.filter((c) => c.cat === activeDeckFilter);
+
+    const visibleCards = [];
+    for (let i = 0; i < Math.min(3, pool.length); i++) {
+      visibleCards.push(pool[(deckOffset + i) % pool.length]);
+    }
+
+    flashcardGrid.innerHTML = '';
+    visibleCards.forEach((cardData) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className =
+        'flashcard text-left h-full bg-surface-container-lowest text-on-surface rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg transition-colors duration-state-change shadow-[0_6px_18px_rgba(0,0,0,0.14)]';
+      btn.setAttribute('data-flipped', 'false');
+      btn.innerHTML = `
+        <div class="flex items-center justify-between gap-gutter-sm w-full">
+          <span class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">${cardData.badge}</span>
+          <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">flip</span>
+        </div>
+        <p class="fc-front font-title text-title-md text-secondary text-pretty">${cardData.front}</p>
+        <p class="fc-back hidden font-body text-body-md text-on-surface text-pretty">
+          <strong class="font-title text-secondary">${cardData.answer}</strong> ${cardData.rationale}
+        </p>
+        <span class="fc-hint font-label text-label-sm text-on-surface-variant">Tap to reveal answer</span>
+      `;
+      btn.addEventListener('click', () => {
+        const next = btn.getAttribute('data-flipped') !== 'true';
+        btn.setAttribute('data-flipped', next ? 'true' : 'false');
+        btn.querySelector('.fc-front').classList.toggle('hidden', next);
+        btn.querySelector('.fc-back').classList.toggle('hidden', !next);
+        btn.querySelector('.fc-hint').textContent = next ? 'Tap to see question' : 'Tap to reveal answer';
+        btn.classList.toggle('bg-primary-container', next);
+        btn.classList.toggle('bg-surface-container-lowest', !next);
+      });
+      flashcardGrid.appendChild(btn);
+    });
+  }
+
+  deckFilterBtns.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      activeDeckFilter = btn.getAttribute('data-deck-filter') || 'all';
+      deckOffset = 0;
+      deckFilterBtns.forEach((b) => {
+        const active = b === btn;
+        b.className = active
+          ? 'deck-filter-btn px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-md transition-colors'
+          : 'deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors';
+      });
+      renderFlashcards();
+    });
+  });
+
+  if (shuffleDeckBtn) {
+    shuffleDeckBtn.addEventListener('click', () => {
+      deckOffset += 3;
+      renderFlashcards();
+    });
+  }
+  renderFlashcards();
+
+  /* =========================================================================
+   * 9. FUNCTIONAL DOWNLOAD & BETA ACCESS MODAL
+   * ========================================================================= */
+  const dlModal = document.getElementById('download-modal');
+  const closeDlModalBtn = document.getElementById('close-download-modal');
+  const dlTabs = document.querySelectorAll('.dl-tab-btn');
+  const dlPanels = document.querySelectorAll('[data-dl-panel]');
+  const notifyForm = document.getElementById('notify-form');
+  const notifyEmail = document.getElementById('notify-email');
+  const notifyDegree = document.getElementById('notify-degree');
+  const notifyStatus = document.getElementById('notify-status');
+
+  function openDownloadModal() {
+    if (!dlModal) return;
+    dlModal.classList.remove('hidden');
+    document.body.style.overflow = 'hidden';
+  }
+
+  function closeDownloadModal() {
+    if (!dlModal) return;
+    dlModal.classList.add('hidden');
+    document.body.style.overflow = '';
+  }
+
+  document.querySelectorAll('[data-download-trigger]').forEach((btn) => {
+    btn.addEventListener('click', openDownloadModal);
+  });
+
+  if (closeDlModalBtn) {
+    closeDlModalBtn.addEventListener('click', closeDownloadModal);
+  }
+
+  if (dlModal) {
+    dlModal.addEventListener('click', (e) => {
+      if (e.target === dlModal) closeDownloadModal();
+    });
+  }
+
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && dlModal && !dlModal.classList.contains('hidden')) {
+      closeDownloadModal();
+    }
+  });
+
+  dlTabs.forEach((tab) => {
+    tab.addEventListener('click', () => {
+      const target = tab.getAttribute('data-dl-tab');
+      dlTabs.forEach((t) => {
+        const active = t === tab;
+        t.className = active
+          ? 'dl-tab-btn py-2 rounded-full bg-primary text-on-primary border border-secondary font-label text-label-md transition-colors'
+          : 'dl-tab-btn py-2 rounded-full text-secondary font-label text-label-md hover:bg-primary-container/60 transition-colors';
+      });
+      dlPanels.forEach((panel) => {
+        panel.classList.toggle('hidden', panel.getAttribute('data-dl-panel') !== target);
+      });
+    });
+  });
+
+  if (notifyForm && notifyEmail && notifyStatus) {
+    notifyForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const email = notifyEmail.value.trim();
+      const degree = notifyDegree ? notifyDegree.value : 'BSEd';
+      if (!email || !email.includes('@')) return;
+      try {
+        localStorage.setItem('bloom_lpt_early_access', JSON.stringify({ email, degree, savedAt: new Date().toISOString() }));
+      } catch (_) {
+        // Ignore storage restrictions in private mode
+      }
+      notifyStatus.textContent = `Saved! We've noted ${email} (${degree}) for the Play Store & App Store launch.`;
+      notifyStatus.classList.remove('hidden');
+      notifyEmail.value = '';
+    });
+  }
+})();

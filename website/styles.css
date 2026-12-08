@@ -1,0 +1,179 @@
+/* Daisies & Drills: Bloom LPT — Official Website Styles
+ * Matches Google Stitch Desktop & Mobile design tokens + interactive 30% Daisy/Drill background & custom Daisy->Drill cursor.
+ */
+
+html {
+  scroll-behavior: smooth;
+}
+
+.material-symbols-outlined,
+.material-symbols-rounded,
+.material-symbols-sharp,
+.material-icons {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+/* 30% Opacity Animated Daisy & Drill Background Motifs */
+@keyframes daisy-spin {
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
+}
+
+@keyframes daisy-float {
+  0%, 100% { translate: 0px 0px; }
+  50% { translate: 0px -14px; }
+}
+
+@keyframes drill-buzz {
+  0%, 100% { transform: rotate(-18deg) translate(0, 0); }
+  25% { transform: rotate(-16deg) translate(0.7px, -0.5px); }
+  50% { transform: rotate(-20deg) translate(-0.7px, 0.5px); }
+  75% { transform: rotate(-17deg) translate(0.5px, 0.5px); }
+}
+
+.animate-daisy-slow {
+  animation: daisy-spin 28s linear infinite;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.animate-daisy-float {
+  animation: daisy-float 7s ease-in-out infinite;
+}
+
+.animate-daisy-float-delayed {
+  animation: daisy-float 9s ease-in-out 2s infinite;
+}
+
+.bg-motif {
+  opacity: 0.30;
+  transition: opacity 240ms ease-out, filter 240ms ease-out;
+  will-change: transform, opacity;
+  pointer-events: auto;
+}
+
+.bg-motif.is-near {
+  opacity: 0.56;
+}
+
+.bg-motif:hover,
+.bg-motif.is-popped {
+  opacity: 0.85;
+  filter: drop-shadow(0 6px 14px rgba(58, 29, 12, 0.22));
+}
+
+.bg-motif.is-spinning-fast .animate-daisy-slow {
+  animation-duration: 3s;
+}
+
+/* Custom Daisy -> Drill Mouse Cursor (Desktop / Fine Pointer Only) */
+@media (pointer: fine) {
+  body.bloom-cursor-active,
+  body.bloom-cursor-active a,
+  body.bloom-cursor-active button,
+  body.bloom-cursor-active [role="button"],
+  body.bloom-cursor-active input,
+  body.bloom-cursor-active select,
+  body.bloom-cursor-active label,
+  body.bloom-cursor-active .bg-motif {
+    cursor: none !important;
+  }
+}
+
+#bloom-cursor {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 36px;
+  height: 36px;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: 0;
+  transform: translate3d(-100px, -100px, 0);
+  transition: opacity 160ms ease-out;
+  will-change: transform;
+}
+
+#bloom-cursor.is-visible {
+  opacity: 1;
+}
+
+#bloom-cursor .cursor-daisy,
+#bloom-cursor .cursor-drill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transition: transform 200ms cubic-bezier(0.2, 0.9, 0.3, 1.25), opacity 160ms ease-out;
+  filter: drop-shadow(0 3px 6px rgba(58, 29, 12, 0.28));
+}
+
+#bloom-cursor .cursor-daisy {
+  opacity: 1;
+  transform: scale(1) rotate(0deg);
+}
+
+#bloom-cursor .cursor-drill {
+  opacity: 0;
+  transform: scale(0.55) rotate(-32deg);
+}
+
+/* When hovering buttons/interactive controls, morph smoothly into Power Drill */
+#bloom-cursor.is-drill .cursor-daisy {
+  opacity: 0;
+  transform: scale(0.45) rotate(60deg);
+}
+
+#bloom-cursor.is-drill .cursor-drill {
+  opacity: 1;
+  transform: scale(1.12) rotate(-18deg);
+  animation: drill-buzz 260ms linear infinite;
+}
+
+#bloom-cursor.is-pressed .cursor-daisy {
+  transform: scale(0.84) rotate(28deg);
+}
+
+#bloom-cursor.is-pressed.is-drill .cursor-drill {
+  transform: scale(0.96) rotate(-26deg);
+}
+
+/* Hide custom cursor on touch/coarse-pointer devices */
+@media (pointer: coarse) {
+  #bloom-cursor {
+    display: none !important;
+  }
+}
+
+/* Active Navbar Link Highlight */
+.nav-link-active {
+  color: #3A1D0C;
+  background-color: #FFEFD0;
+}
+
+/* Modal & Drawer transitions */
+.modal-backdrop {
+  background: rgba(58, 29, 12, 0.52);
+  backdrop-filter: blur(4px);
+}
+
+/* Respect reduced motion preference */
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .animate-daisy-slow,
+  .animate-daisy-float,
+  .animate-daisy-float-delayed,
+  #bloom-cursor.is-drill .cursor-drill {
+    animation: none !important;
+  }
+}

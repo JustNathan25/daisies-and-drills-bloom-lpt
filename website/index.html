@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Daisies &amp; Drills: Bloom LPT — Official Website</title>
+  <meta name="description" content="Daisies &amp; Drills: Bloom LPT — Philippine PRC LET 2026–2027 review companion covering all 8 Teacher Education degrees, 17 isolated specializations, offline-first drills, and a pure-text study community.">
+  <link rel="icon" type="image/png" href="./assets/bloom_logo.png">
+
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script>
+    /** @type {import('tailwindcss').Config} */
+    globalThis.tailwind = globalThis.tailwind || {};
+    globalThis.tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            'primary': '#FFC815',
+            'on-primary': '#251A00',
+            'primary-container': '#FFEFD0',
+            'on-primary-container': '#3E2E00',
+            'secondary': '#3A1D0C',
+            'on-secondary': '#FFFFFF',
+            'secondary-container': '#FFEDE6',
+            'on-secondary-container': '#2F1405',
+            'surface': '#FEFCF7',
+            'surface-container-lowest': '#FFFFFF',
+            'surface-container-low': '#F9F7F2',
+            'surface-container': '#F2F1EC',
+            'surface-container-high': '#E4E2DD',
+            'on-surface': '#1B1C19',
+            'on-surface-variant': '#474744',
+            'outline': '#777773',
+            'outline-variant': '#E4E2DD',
+            'success': '#2B5000',
+            'on-success': '#FFFFFF',
+            'success-container': '#D1FFA2',
+            'on-success-container': '#0E2000',
+            'error': '#BA1A1A',
+            'on-error': '#FFFFFF',
+            'error-container': '#FFDAD6',
+            'on-error-container': '#410002',
+          },
+          borderRadius: {
+            'sm': '8px',
+            'DEFAULT': '12px',
+            'md': '12px',
+            'lg': '16px',
+            'xl': '20px',
+            'full': '9999px',
+          },
+          spacing: {
+            'gutter-xs': '4px',
+            'gutter-sm': '8px',
+            'gutter-md': '12px',
+            'gutter-lg': '16px',
+            'gutter-xl': '24px',
+            'section': '32px',
+            'page-margin': '16px',
+          },
+          fontFamily: {
+            'display': ['"Instrument Sans"', 'sans-serif'],
+            'headline': ['"Instrument Sans"', 'sans-serif'],
+            'title': ['"Instrument Sans"', 'sans-serif'],
+            'body': ['"Alata"', 'sans-serif'],
+            'label': ['"Instrument Sans"', 'sans-serif'],
+            'metric': ['"Source Code Pro"', 'monospace'],
+          },
+          fontSize: {
+            'display-lg': ['36px', { lineHeight: '42px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'display-lg-mobile': ['28px', { lineHeight: '34px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'headline-lg': ['24px', { lineHeight: '30px', letterSpacing: '-0.25px', fontWeight: '700' }],
+            'headline-md': ['20px', { lineHeight: '26px', letterSpacing: '-0.15px', fontWeight: '600' }],
+            'title-lg': ['17px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+            'title-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+            'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+            'body-md': ['14px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '400' }],
+            'label-lg': ['14px', { lineHeight: '18px', letterSpacing: '0.1px', fontWeight: '600' }],
+            'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+            'label-sm': ['11px', { lineHeight: '14px', letterSpacing: '0.2px', fontWeight: '500' }],
+            'metric-lg': ['24px', { lineHeight: '28px', letterSpacing: '-0.5px', fontWeight: '700' }],
+            'metric-md': ['15px', { lineHeight: '20px', letterSpacing: '0px', fontWeight: '600' }],
+          },
+          transitionDuration: {
+            'state-change': '120ms',
+            'surface-enter': '250ms',
+          },
+          transitionTimingFunction: {
+            'state-change': 'ease-out',
+            'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+          },
+        },
+      },
+    };
+  </script>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Alata&family=Instrument+Sans:wght@500;600;700&family=Source+Code+Pro:wght@600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block" rel="stylesheet">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body class="bg-surface text-on-surface antialiased">
+
+  <!-- Custom Interactive Cursor: Daisy Flower (Default) -> Power Drill (On Buttons & Interactive Elements) -->
+  <div id="bloom-cursor" aria-hidden="true">
+    <!-- Daisy Flower SVG Cursor -->
+    <svg class="cursor-daisy" viewBox="0 0 32 32" fill="none">
+      <g stroke="#3A1D0C" stroke-width="1.4" fill="#FEFCF7">
+        <ellipse cx="16" cy="6.6" rx="2.7" ry="4.5"></ellipse>
+        <ellipse cx="16" cy="25.4" rx="2.7" ry="4.5"></ellipse>
+        <ellipse cx="6.6" cy="16" rx="4.5" ry="2.7"></ellipse>
+        <ellipse cx="25.4" cy="16" rx="4.5" ry="2.7"></ellipse>
+        <ellipse cx="9.4" cy="9.4" rx="2.6" ry="4.2" transform="rotate(-45 9.4 9.4)"></ellipse>
+        <ellipse cx="22.6" cy="22.6" rx="2.6" ry="4.2" transform="rotate(-45 22.6 22.6)"></ellipse>
+        <ellipse cx="22.6" cy="9.4" rx="2.6" ry="4.2" transform="rotate(45 22.6 9.4)"></ellipse>
+        <ellipse cx="9.4" cy="22.6" rx="2.6" ry="4.2" transform="rotate(45 9.4 22.6)"></ellipse>
+      </g>
+      <circle cx="16" cy="16" r="4.6" fill="#FFC815" stroke="#3A1D0C" stroke-width="1.6"></circle>
+      <circle cx="14.7" cy="14.7" r="1.1" fill="#FEFCF7"></circle>
+    </svg>
+
+    <!-- Power Drill SVG Cursor (Hovering Buttons / Links) -->
+    <svg class="cursor-drill" viewBox="0 0 64 64" fill="none">
+      <g>
+        <!-- Drill Bit pointing top-left -->
+        <path d="M4 25 L18 25 L18 31 L4 31 L2 28 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="2.2" stroke-linejoin="round"></path>
+        <path d="M8 25 L10.5 31 M13 25 L15.5 31" stroke="#3A1D0C" stroke-width="1.8"></path>
+        <!-- Chuck -->
+        <rect x="18" y="22" width="9" height="12" rx="2.2" fill="#3A1D0C"></rect>
+        <!-- Drill Body -->
+        <path d="M27 19 H48 C52 19 54 22 54 27 V31 C54 35 51 37 47 37 H27 Z" fill="#FFC815" stroke="#3A1D0C" stroke-width="2.4" stroke-linejoin="round"></path>
+        <line x1="33" y1="24" x2="45" y2="24" stroke="#3A1D0C" stroke-width="2" stroke-linecap="round"></line>
+        <line x1="33" y1="29" x2="42" y2="29" stroke="#3A1D0C" stroke-width="2" stroke-linecap="round"></line>
+        <!-- Handle & Trigger -->
+        <path d="M35 37 L32 54 C31.5 56.5 33 58 35.5 58 H42 C44 58 45.5 56.5 46 54.5 L48.5 37 Z" fill="#3A1D0C"></path>
+        <path d="M30.5 37 H35 V43.5 H31 C29 43.5 29 37 30.5 37 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8"></path>
+      </g>
+    </svg>
+  </div>
+
+  <div class="min-h-screen flex flex-col bg-surface relative overflow-x-hidden">
+
+    <!-- Floating Pill Navigation (App-Native Vibe — Responsive Desktop & Mobile) -->
+    <header class="sticky top-0 z-40 px-3 md:px-gutter-xl pt-3 md:pt-gutter-lg pb-2 md:pb-gutter-sm bg-primary">
+      <div class="max-w-6xl mx-auto bg-surface-container-lowest border-2 border-secondary rounded-full px-3 md:px-gutter-lg py-2 md:py-gutter-sm flex items-center justify-between gap-2 md:gap-gutter-md shadow-[0_4px_18px_rgba(58,29,12,0.10)]">
+        <a href="#top" class="flex items-center gap-2 md:gap-gutter-sm pl-0.5 md:pl-1 min-w-0">
+          <img src="./assets/bloom_logo.png" alt="Daisies &amp; Drills: Bloom LPT official logo" class="w-8 h-8 md:w-9 md:h-9 rounded-full object-cover border border-outline-variant bg-surface-container-lowest shrink-0">
+          <div class="flex flex-col min-w-0">
+            <span class="font-headline text-label-lg md:text-title-md text-secondary leading-tight truncate">Daisies &amp; Drills</span>
+            <span class="font-label text-label-sm text-on-surface-variant leading-tight truncate">Bloom LPT • 2026–2027</span>
+          </div>
+        </a>
+
+        <!-- Desktop Relevant Navigation -->
+        <nav aria-label="Website navigation" class="hidden md:flex items-center gap-1 lg:gap-2">
+          <a href="#experience" data-nav-link="experience" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">App Tour</a>
+          <a href="#pathways" data-nav-link="pathways" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">LET Pathways</a>
+          <a href="#deck" data-nav-link="deck" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">LPT Flashcards</a>
+          <a href="#community" data-nav-link="community" class="px-3.5 py-1.5 rounded-full font-label text-label-lg text-secondary hover:bg-primary-container/70 transition-colors duration-state-change">Beta Status</a>
+        </nav>
+
+        <div class="flex items-center gap-1.5 md:gap-2 shrink-0">
+          <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-1.5 md:gap-gutter-sm bg-primary text-on-primary border border-secondary px-3.5 md:px-5 py-2 md:py-2.5 rounded-full font-label text-label-md md:text-label-lg transition-colors duration-state-change hover:bg-primary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-secondary active:scale-[0.98]">
+            <span class="material-symbols-outlined text-title-md md:text-title-lg" aria-hidden="true">download</span>
+            <span class="hidden sm:inline">Download App</span>
+            <span class="sm:hidden">Get App</span>
+          </button>
+
+          <!-- Mobile Menu Button -->
+          <button type="button" id="mobile-menu-btn" aria-expanded="false" aria-controls="mobile-nav-drawer" aria-label="Open menu" class="md:hidden inline-flex items-center justify-center w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant text-secondary hover:bg-primary-container transition-colors">
+            <span id="mobile-menu-icon" class="material-symbols-outlined text-title-lg" aria-hidden="true">menu</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Mobile Dropdown Navigation Drawer -->
+      <nav id="mobile-nav-drawer" aria-label="Mobile navigation" class="hidden md:hidden max-w-6xl mx-auto mt-2 bg-surface-container-lowest border-2 border-secondary rounded-xl p-3 shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
+        <div class="flex flex-col gap-1">
+          <a href="#experience" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>App Tour</span>
+            <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="#pathways" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>PRC 2053(A) LET Pathways</span>
+            <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="#deck" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>Interactive LPT Flashcards</span>
+            <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+          </a>
+          <a href="#community" class="mobile-nav-link flex items-center justify-between px-3.5 py-2.5 rounded-lg font-label text-label-lg text-secondary hover:bg-primary-container">
+            <span>Beta Status &amp; Releases</span>
+            <span class="material-symbols-outlined text-title-md text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+          </a>
+        </div>
+      </nav>
+    </header>
+
+    <main id="top" class="flex-1 flex flex-col">
+
+      <!-- HERO STAGE: Sunflower-Yellow Canvas + 30% Mouse-Interactive Daisies & Drills + 3-Part App Collage -->
+      <section class="relative bg-primary border-b-2 border-secondary overflow-hidden pt-5 md:pt-8 pb-8 md:pb-0">
+        <!-- Animated Daisy & Drill Background Layer (30% Opacity, Mouse-Interactive) -->
+        <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
+          <!-- Top-Left White Daisy -->
+          <svg data-parallax="24" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-3 left-3 md:top-8 md:left-12 w-14 h-14 md:w-24 md:h-24 text-surface-container-lowest" viewBox="0 0 24 24" fill="none">
+            <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1.1" fill="currentColor">
+              <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
+              <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1"></ellipse><ellipse cx="18.8" cy="12" rx="3.4" ry="2.1"></ellipse>
+              <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)"></ellipse><ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)"></ellipse>
+              <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)"></ellipse><ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)"></ellipse>
+            </g>
+            <circle cx="12" cy="12" r="3.2" fill="#3A1D0C"></circle>
+          </svg>
+
+          <!-- Top-Right Logo Power Drill -->
+          <svg data-parallax="-28" data-motif-type="drill" class="bg-motif animate-daisy-float-delayed absolute top-5 right-3 md:top-14 md:right-14 w-16 h-16 md:w-28 md:h-28 text-secondary" viewBox="0 0 64 64" fill="none">
+            <g transform="rotate(-24 32 32)">
+              <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8" stroke-linejoin="round"></path>
+              <path d="M9 26 L11 30 M13 26 L15 30" stroke="#3A1D0C" stroke-width="1.4"></path>
+              <rect x="18" y="23" width="9" height="10" rx="2" fill="#3A1D0C"></rect>
+              <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="#3A1D0C"></path>
+              <path d="M31 36 H35 V42 H31 C29.5 42 29.5 36 31 36 Z" fill="#3A1D0C"></path>
+            </g>
+          </svg>
+
+          <!-- Mid-Left / Bottom-Left Logo Power Drill -->
+          <svg data-parallax="20" data-motif-type="drill" class="bg-motif animate-daisy-float-delayed absolute top-96 left-2 md:top-auto md:bottom-16 md:left-10 w-14 h-14 md:w-24 md:h-24 text-secondary" viewBox="0 0 64 64" fill="none">
+            <g transform="rotate(18 32 32)">
+              <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8" stroke-linejoin="round"></path>
+              <rect x="18" y="23" width="9" height="10" rx="2" fill="#3A1D0C"></rect>
+              <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="#3A1D0C"></path>
+            </g>
+          </svg>
+
+          <!-- Bottom-Right White Daisy -->
+          <svg data-parallax="-22" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute bottom-6 right-3 md:bottom-20 md:right-16 w-14 h-14 md:w-20 md:h-20 text-surface-container-lowest" viewBox="0 0 24 24" fill="none">
+            <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1.1" fill="currentColor">
+              <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
+              <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1"></ellipse><ellipse cx="18.8" cy="12" rx="3.4" ry="2.1"></ellipse>
+              <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)"></ellipse><ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)"></ellipse>
+              <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)"></ellipse><ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)"></ellipse>
+            </g>
+            <circle cx="12" cy="12" r="3.2" fill="#3A1D0C"></circle>
+          </svg>
+        </div>
+
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col items-center text-center gap-gutter-md md:gap-gutter-lg">
+          <span class="inline-flex items-center gap-gutter-xs px-3.5 md:px-4 py-1 md:py-1.5 rounded-full bg-secondary text-on-secondary font-label text-label-sm md:text-label-md">
+            PRC Res. No. 2053(A) Ready • 8 Degrees • 17 Specializations
+          </span>
+
+          <h1 class="font-display text-headline-lg md:text-display-lg text-secondary max-w-2xl text-balance">
+            Bloom into a Licensed Professional Teacher, 15 minutes a day.
+          </h1>
+
+          <p class="font-body text-body-md md:text-body-lg text-on-primary max-w-xl text-pretty">
+            Offline-first LET 2026–2027 drills with plain-language rationales, auto-saved mock exams, and a pure-text study feed built for BEEd, BSEd, BECEd, BSNEd, BPEd, BCAEd, BTLEd &amp; BTVTEd educators.
+          </p>
+
+          <div class="flex flex-wrap items-center justify-center gap-gutter-sm md:gap-gutter-md pt-1">
+            <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-secondary text-on-secondary px-5 md:px-6 py-2.5 md:py-3 rounded-full font-label text-label-md md:text-label-lg shadow-[0_4px_14px_rgba(58,29,12,0.18)] transition-colors duration-state-change hover:bg-secondary/90">
+              <span class="material-symbols-outlined text-title-md md:text-title-lg" aria-hidden="true">download</span>
+              <span>Download App</span>
+            </button>
+            <a href="#experience" class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-surface-container-lowest text-secondary border-2 border-secondary px-5 md:px-6 py-2.5 md:py-3 rounded-full font-label text-label-md md:text-label-lg transition-colors duration-state-change hover:bg-primary-container">
+              <span>Explore Inside</span>
+            </a>
+          </div>
+
+          <!-- 3-Part App Collage Stage (Matches Mobile Cutout-First & Desktop 3-Column Layout) -->
+          <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-end pt-2 md:pt-gutter-lg">
+
+            <!-- Center Cutout Filipina Educ Student (First on Mobile, Middle on Desktop) -->
+            <div class="order-1 lg:order-2 lg:col-span-4 flex justify-center">
+              <img src="./assets/filipina_educ_cutout.png" alt="Smiling Filipina college education student in uniform holding a yellow folder" class="w-56 md:w-72 lg:w-80 object-contain drop-shadow-[0_12px_24px_rgba(58,29,12,0.18)] select-none">
+            </div>
+
+            <!-- Left Floating Live App Drill Card -->
+            <div class="order-2 lg:order-1 lg:col-span-4 lg:pb-8">
+              <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg text-left flex flex-col gap-gutter-md shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <span id="hero-drill-tag" class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">ProfEd • Daily Drill</span>
+                  <span id="hero-drill-counter" class="font-metric text-label-md text-secondary tabular-nums">Q1 / 5</span>
+                </div>
+                <p id="hero-drill-prompt" class="font-title text-title-md text-secondary text-pretty">
+                  Which Republic Act is the Magna Carta for Public School Teachers?
+                </p>
+                <div id="hero-drill-options" class="flex flex-col gap-gutter-xs">
+                  <!-- Rendered dynamically by app.js -->
+                </div>
+                <div class="flex items-center justify-between gap-2 pt-1">
+                  <p id="hero-mini-note" class="font-body text-body-md text-on-surface-variant text-pretty flex-1">
+                    Pick an answer to preview instant rationales.
+                  </p>
+                  <button type="button" id="hero-next-q" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary hover:bg-primary-container transition-colors">
+                    <span>Next</span>
+                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">arrow_forward</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <!-- Right Floating Bloom Feed Card -->
+            <div class="order-3 lg:order-3 lg:col-span-4 lg:pb-8">
+              <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg text-left flex flex-col gap-gutter-md shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
+                <div class="flex items-center justify-between gap-gutter-sm">
+                  <div class="flex items-center gap-gutter-xs">
+                    <span id="hero-feed-avatar" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-secondary text-on-secondary font-headline text-label-sm">JR</span>
+                    <span class="font-title text-label-lg text-secondary">Bloom Feed</span>
+                  </div>
+                  <span id="hero-feed-tag" class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">ProfEd</span>
+                </div>
+                <p id="hero-feed-text" class="font-body text-body-md text-on-surface text-pretty">
+                  Piaget&#39;s 4 stages: <strong class="font-title text-secondary">Some People Can Fly</strong> (Sensorimotor, Preoperational, Concrete, Formal).
+                </p>
+                <div class="flex items-center justify-between pt-gutter-xs border-t border-outline-variant">
+                  <button type="button" id="hero-daisy-btn" aria-pressed="true" class="inline-flex items-center gap-gutter-xs text-secondary font-label text-label-md hover:opacity-80 transition-opacity">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                      <g id="hero-daisy-petals" class="text-primary" stroke="#3A1D0C" stroke-width="1.4">
+                        <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="12" cy="18.8" rx="2.1" ry="3.4" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="18.8" cy="12" rx="3.4" ry="2.1" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)" class="hd-petal" fill="currentColor"></ellipse>
+                        <ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)" class="hd-petal" fill="currentColor"></ellipse>
+                      </g>
+                      <circle cx="12" cy="12" r="3.2" fill="#3A1D0C"></circle>
+                    </svg>
+                    <span id="hero-daisy-count" class="font-metric text-label-md tabular-nums">42</span>
+                  </button>
+                  <button type="button" id="hero-next-tip" class="inline-flex items-center gap-1 font-label text-label-sm text-secondary hover:text-on-surface-variant transition-colors">
+                    <span>Next mnemonic</span>
+                    <span class="material-symbols-outlined text-label-lg" aria-hidden="true">refresh</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INTERACTIVE APP TOUR: Tabbed Live Preview Reflecting Current App Status -->
+      <section id="experience" class="relative py-14 md:py-16 bg-surface overflow-hidden">
+        <!-- 30% Opacity Background Daisy & Drill (Mouse Interactive) -->
+        <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
+          <svg data-parallax="20" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-8 right-6 md:top-12 md:right-10 w-20 h-20 md:w-28 md:h-28 text-primary" viewBox="0 0 24 24" fill="none">
+            <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1" fill="currentColor">
+              <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
+              <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1"></ellipse><ellipse cx="18.8" cy="12" rx="3.4" ry="2.1"></ellipse>
+              <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)"></ellipse><ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)"></ellipse>
+              <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)"></ellipse><ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)"></ellipse>
+            </g>
+            <circle cx="12" cy="12" r="3.2" fill="#3A1D0C"></circle>
+          </svg>
+          <svg data-parallax="-22" data-motif-type="drill" class="bg-motif animate-daisy-float-delayed absolute bottom-8 left-4 md:bottom-10 md:left-8 w-20 h-20 md:w-24 md:h-24 text-primary" viewBox="0 0 64 64" fill="none">
+            <g transform="rotate(-22 32 32)">
+              <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8" stroke-linejoin="round"></path>
+              <rect x="18" y="23" width="9" height="10" rx="2" fill="#3A1D0C"></rect>
+              <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="#FFC815" stroke="#3A1D0C" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="#3A1D0C"></path>
+            </g>
+          </svg>
+        </div>
+
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
+          <!-- Left: 4 Interactive Chapter Selectors -->
+          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+            <h2 class="font-headline text-headline-lg text-secondary">
+              How Bloom LPT feels on your phone
+            </h2>
+            <p class="font-body text-body-md text-on-surface-variant pb-gutter-xs">
+              Tap each mode to preview what&#39;s already built inside the Flutter app today.
+            </p>
+
+            <button type="button" data-tour="drills" class="tour-btn text-left p-gutter-lg rounded-xl bg-primary text-on-primary border-2 border-secondary flex items-center justify-between gap-gutter-md transition-colors duration-state-change">
+              <div>
+                <p class="font-title text-title-md">1. Drills, Mock Exams &amp; Auto-Save</p>
+                <p class="font-body text-body-md">5/10/15-item drills, timer, and instant resume on reopen</p>
+              </div>
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">arrow_forward</span>
+            </button>
+
+            <button type="button" data-tour="mistakes" class="tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary">
+              <div>
+                <p class="font-title text-title-md text-secondary">2. Initial Diagnostic &amp; Mistake Review</p>
+                <p class="font-body text-body-md text-on-surface-variant">5-question onboarding check + Review My Mistakes</p>
+              </div>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+            </button>
+
+            <button type="button" data-tour="sync" class="tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary">
+              <div>
+                <p class="font-title text-title-md text-secondary">3. Offline-First Sync, Streaks &amp; Reminders</p>
+                <p class="font-body text-body-md text-on-surface-variant">Supabase sync, 7:00 PM reminders &amp; single-device safety</p>
+              </div>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+            </button>
+
+            <button type="button" data-tour="feed" class="tour-btn text-left p-gutter-lg rounded-xl bg-surface-container-lowest text-on-surface border border-outline-variant flex items-center justify-between gap-gutter-md transition-colors duration-state-change hover:border-secondary">
+              <div>
+                <p class="font-title text-title-md text-secondary">4. Bloom Feed &amp; Story Cards</p>
+                <p class="font-body text-body-md text-on-surface-variant">Text-only mnemonic threads &amp; milestone story cards</p>
+              </div>
+              <span class="material-symbols-outlined text-title-lg text-on-surface-variant" aria-hidden="true">arrow_forward</span>
+            </button>
+          </div>
+
+          <!-- Right: Live App Stage Card -->
+          <div class="lg:col-span-7">
+            <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_10px_28px_rgba(58,29,12,0.08)] flex flex-col gap-gutter-lg">
+              <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
+                <div class="flex items-center gap-gutter-sm">
+                  <span id="tour-icon" class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-primary text-on-primary shrink-0">
+                    <span class="material-symbols-outlined text-title-lg" aria-hidden="true">bolt</span>
+                  </span>
+                  <div>
+                    <h3 id="tour-title" class="font-headline text-headline-md text-secondary">Drills, Mock Exams &amp; Auto-Save</h3>
+                    <p id="tour-sub" class="font-label text-label-md text-on-surface-variant">PRC Weighted Rating + 50% Floor Rule Check</p>
+                  </div>
+                </div>
+                <span id="tour-badge" class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-metric text-label-md tabular-nums shrink-0">1,500 bank</span>
+              </div>
+
+              <p id="tour-body" class="font-body text-body-lg text-on-surface text-pretty">
+                Practice 5, 10, 15, or full timed sets across GenEd, ProfEd, and your exact Specialization. Every selected answer auto-saves live—if you close the app or switch tasks, Bloom LPT pops up a clean Resume prompt when you return.
+              </p>
+
+              <!-- Live Status Checklist Pills inside Preview -->
+              <div id="tour-highlights" class="flex flex-wrap gap-2">
+                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Instant Rationale Toggle</span>
+                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">Auto-Save on Every Tap</span>
+                <span class="px-3 py-1 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary">PRC 50% Floor Check</span>
+              </div>
+
+              <div id="tour-preview" class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex items-center justify-between gap-gutter-md">
+                <div>
+                  <p class="font-title text-title-md text-secondary">LET 2026–2027 Question Bank</p>
+                  <p class="font-body text-body-md text-on-surface-variant">300 GenEd • 400 ProfEd • 800 Specializations (in LPT expert review)</p>
+                </div>
+                <span class="font-metric text-metric-lg text-secondary tabular-nums shrink-0">1,500</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- PRC RES. NO. 2053(A) PATHWAYS & 1,500-QUESTION BLUEPRINT EXPLORER -->
+      <section id="pathways" class="relative py-14 bg-surface-container-low border-y border-outline-variant overflow-hidden">
+        <!-- 30% Opacity Background Daisy & Drill (Mouse Interactive) -->
+        <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
+          <svg data-parallax="-18" data-motif-type="drill" class="bg-motif animate-daisy-float absolute top-8 left-6 w-20 h-20 md:w-24 md:h-24 text-secondary" viewBox="0 0 64 64" fill="none">
+            <g transform="rotate(20 32 32)">
+              <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#3A1D0C" stroke-width="1.8" stroke-linejoin="round"></path>
+              <rect x="18" y="23" width="9" height="10" rx="2" fill="#3A1D0C"></rect>
+              <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="#FFC815" stroke="#3A1D0C" stroke-width="2" stroke-linejoin="round"></path>
+              <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="#3A1D0C"></path>
+            </g>
+          </svg>
+          <svg data-parallax="20" data-motif-type="daisy" class="bg-motif animate-daisy-float-delayed absolute bottom-6 right-8 w-20 h-20 md:w-24 md:h-24 text-primary" viewBox="0 0 24 24" fill="none">
+            <g class="animate-daisy-slow" stroke="#3A1D0C" stroke-width="1" fill="currentColor">
+              <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
+              <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1"></ellipse><ellipse cx="18.8" cy="12" rx="3.4" ry="2.1"></ellipse>
+              <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)"></ellipse><ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)"></ellipse>
+              <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)"></ellipse><ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)"></ellipse>
+            </g>
+            <circle cx="12" cy="12" r="3.2" fill="#3A1D0C"></circle>
+          </svg>
+        </div>
+
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-gutter-xl">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+            <div>
+              <span class="font-label text-label-md text-secondary">PRC Resolution No. 2053(A), s. 2025</span>
+              <h2 class="font-headline text-headline-lg text-secondary">
+                Choose your degree pathway — zero mixed questions
+              </h2>
+            </div>
+            <p class="font-body text-body-md text-on-surface-variant max-w-md">
+              Tap any of the 8 Philippine Teacher Education degrees to inspect its exact LET weighting and isolated specializations.
+            </p>
+          </div>
+
+          <!-- 8 Interactive Degree Chips -->
+          <div id="pathway-chips" class="flex flex-wrap gap-2">
+            <!-- Populated dynamically by app.js -->
+          </div>
+
+          <!-- Selected Pathway Details Card -->
+          <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_6px_20px_rgba(58,29,12,0.06)] grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+            <div class="lg:col-span-7 flex flex-col gap-gutter-sm">
+              <div class="flex flex-wrap items-center gap-2">
+                <span id="pw-code" class="px-3 py-1 rounded-full bg-primary text-on-primary border border-secondary font-metric text-label-md">BSEd</span>
+                <span id="pw-level" class="px-3 py-1 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">Secondary Level</span>
+                <span id="pw-weights" class="px-3 py-1 rounded-full bg-surface-container text-secondary font-metric text-label-sm">GenEd 20% • ProfEd 40% • Major 40%</span>
+              </div>
+              <h3 id="pw-title" class="font-headline text-headline-md text-secondary">Bachelor of Secondary Education</h3>
+              <p id="pw-desc" class="font-body text-body-md text-on-surface-variant text-pretty">
+                Strictly isolates each BSEd major—including keeping Old-Curriculum MAPEH separate from BPEd and BCAEd—so every practice drill matches your exact PRC exam blueprint.
+              </p>
+            </div>
+            <div class="lg:col-span-5 bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-gutter-sm">
+              <p class="font-label text-label-md text-secondary">Covered Isolated Specializations</p>
+              <div id="pw-specs" class="flex flex-wrap gap-1.5">
+                <!-- Populated dynamically -->
+              </div>
+              <p id="pw-bank-note" class="font-label text-label-sm text-success pt-1">
+                ✓ 700 Shared Core + 400 BSEd Major items authored (in LPT validation)
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- DARK ESPRESSO FLASHCARD SECTION WITH 30% YELLOW DAISIES & DRILLS -->
+      <section id="deck" class="relative bg-secondary text-on-secondary py-14 md:py-16 overflow-hidden">
+        <!-- 30% Opacity Yellow Daisy & Drill on Dark Espresso (Mouse Interactive) -->
+        <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
+          <svg data-parallax="22" data-motif-type="daisy" class="bg-motif animate-daisy-float absolute top-6 left-1/2 w-20 h-20 md:w-24 md:h-24 text-primary" viewBox="0 0 24 24" fill="none">
+            <g class="animate-daisy-slow" stroke="#FEFCF7" stroke-width="1" fill="currentColor">
+              <ellipse cx="12" cy="5.2" rx="2.1" ry="3.4"></ellipse><ellipse cx="12" cy="18.8" rx="2.1" ry="3.4"></ellipse>
+              <ellipse cx="5.2" cy="12" rx="3.4" ry="2.1"></ellipse><ellipse cx="18.8" cy="12" rx="3.4" ry="2.1"></ellipse>
+              <ellipse cx="7.2" cy="7.2" rx="2.1" ry="3.2" transform="rotate(-45 7.2 7.2)"></ellipse><ellipse cx="16.8" cy="16.8" rx="2.1" ry="3.2" transform="rotate(-45 16.8 16.8)"></ellipse>
+              <ellipse cx="16.8" cy="7.2" rx="2.1" ry="3.2" transform="rotate(45 16.8 7.2)"></ellipse><ellipse cx="7.2" cy="16.8" rx="2.1" ry="3.2" transform="rotate(45 7.2 16.8)"></ellipse>
+            </g>
+            <circle cx="12" cy="12" r="3.2" fill="#FEFCF7"></circle>
+          </svg>
+          <svg data-parallax="-24" data-motif-type="drill" class="bg-motif animate-daisy-float-delayed absolute bottom-8 right-6 md:right-14 w-20 h-20 md:w-28 md:h-28 text-primary" viewBox="0 0 64 64" fill="none">
+            <g transform="rotate(18 32 32)">
+              <path d="M6 26 L18 26 L18 30 L6 30 Z" fill="#FEFCF7" stroke="#FEFCF7" stroke-width="1.6" stroke-linejoin="round"></path>
+              <rect x="18" y="23" width="9" height="10" rx="2" fill="#FEFCF7"></rect>
+              <path d="M27 20 H47 C51 20 53 23 53 27 V31 C53 34 50 36 47 36 H27 Z" fill="#FFC815" stroke="#FEFCF7" stroke-width="1.8" stroke-linejoin="round"></path>
+              <path d="M35 36 L32 52 C31.5 54 33 56 35.5 56 H41 C43 56 44 54.5 44.5 52.5 L47 36 Z" fill="#FEFCF7"></path>
+            </g>
+          </svg>
+        </div>
+
+        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-gutter-xl">
+          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+            <div>
+              <span class="font-label text-label-md text-primary">Interactive LET 2026–2027 Reviewer</span>
+              <h2 class="font-headline text-headline-lg text-on-secondary">
+                Flip a card to test your LPT readiness
+              </h2>
+            </div>
+
+            <!-- Functional Filter & Shuffle Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" data-deck-filter="all" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-primary text-on-primary font-label text-label-md transition-colors">All</button>
+              <button type="button" data-deck-filter="ProfEd" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">ProfEd</button>
+              <button type="button" data-deck-filter="GenEd" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">GenEd</button>
+              <button type="button" data-deck-filter="Major" class="deck-filter-btn px-3.5 py-1.5 rounded-full bg-surface-container-lowest/15 text-on-secondary border border-on-secondary/25 font-label text-label-md hover:bg-surface-container-lowest/25 transition-colors">Major</button>
+              <button type="button" id="shuffle-deck-btn" class="inline-flex items-center gap-1 px-3.5 py-1.5 rounded-full bg-surface-container-lowest text-secondary font-label text-label-md hover:bg-primary-container transition-colors">
+                <span class="material-symbols-outlined text-title-md" aria-hidden="true">shuffle</span>
+                <span>Shuffle</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="flashcard-grid" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+            <!-- Rendered dynamically by app.js from real LET 2026–2027 items -->
+          </div>
+        </div>
+      </section>
+
+      <!-- CURRENT APP STATUS & BETA VOICES + FINAL CTA -->
+      <section id="community" class="max-w-6xl mx-auto w-full px-4 md:px-gutter-xl py-14 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
+        <article class="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-sm">
+            <span class="self-start px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Live in Current Build</span>
+            <h3 class="font-title text-title-lg text-secondary">Offline-First Android &amp; iOS Beta</h3>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty">
+              Built with Flutter &amp; Supabase: dark-mode splash, email OTP login, single-device session guard, live quiz auto-save &amp; resume, natural Android Back history, and 7:00 PM study reminders.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
+            <span class="font-label text-label-sm text-on-surface-variant">Android APK • iOS IPA</span>
+            <span class="font-metric text-metric-md text-secondary tabular-nums">v1.0 Beta</span>
+          </div>
+        </article>
+
+        <article class="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-sm">
+            <span class="self-start px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">In LPT Expert Validation</span>
+            <h3 class="font-title text-title-lg text-secondary">1,500 Original LET 2026–2027 Items</h3>
+            <p class="font-body text-body-md text-on-surface-variant text-pretty">
+              300 GenEd, 400 ProfEd, and 800 Specialization items across all 17 pathways—zero duplicates, balanced keys, and kept in review until verified by licensed teacher educators in our Admin Portal.
+            </p>
+          </div>
+          <div class="flex items-center justify-between pt-gutter-sm border-t border-outline-variant">
+            <span class="font-label text-label-sm text-on-surface-variant">27 Validated Batches</span>
+            <span class="font-metric text-metric-md text-secondary tabular-nums">1,500 / 1,500</span>
+          </div>
+        </article>
+
+        <div class="lg:col-span-4 bg-primary border-2 border-secondary rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+          <div class="flex flex-col gap-gutter-xs">
+            <h2 class="font-headline text-headline-md text-secondary">
+              Ready to bloom?
+            </h2>
+            <p class="font-body text-body-md text-on-primary text-pretty">
+              Get the Android or iOS Beta build of Daisies &amp; Drills: Bloom LPT and start your 15-minute daily streak.
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-gutter-sm bg-secondary text-on-secondary px-5 py-3 rounded-full font-label text-label-lg transition-colors duration-state-change hover:bg-secondary/90">
+              <span class="material-symbols-outlined text-title-lg" aria-hidden="true">download</span>
+              <span>Download App</span>
+            </button>
+            <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-1.5 bg-surface-container-lowest text-secondary border-2 border-secondary px-4 py-2.5 rounded-full font-label text-label-md hover:bg-primary-container transition-colors">
+              <span class="material-symbols-outlined text-title-md" aria-hidden="true">code</span>
+              <span>GitHub</span>
+            </a>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+    <!-- Footer (Every link functional) -->
+    <footer class="bg-surface-container-lowest border-t border-outline-variant pb-8">
+      <div class="max-w-6xl mx-auto px-4 md:px-gutter-xl py-6 flex flex-col md:flex-row items-center justify-between gap-gutter-md">
+        <a href="#top" class="flex items-center gap-2">
+          <img src="./assets/bloom_logo.png" alt="" class="w-7 h-7 rounded-full object-cover border border-outline-variant">
+          <span class="font-title text-title-md text-secondary">Daisies &amp; Drills: Bloom LPT</span>
+        </a>
+        <div class="flex flex-wrap items-center justify-center gap-4 font-label text-label-md text-on-surface-variant">
+          <a href="#experience" class="hover:text-secondary transition-colors">App Tour</a>
+          <a href="#pathways" class="hover:text-secondary transition-colors">LET Pathways</a>
+          <a href="#deck" class="hover:text-secondary transition-colors">Flashcards</a>
+          <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="hover:text-secondary transition-colors">GitHub Repo</a>
+        </div>
+        <p class="font-label text-label-sm text-on-surface-variant">
+          © 2026 Daisies &amp; Drills: Bloom LPT
+        </p>
+      </div>
+    </footer>
+
+  </div>
+
+  <!-- Functional Download & Beta Access Modal -->
+  <div id="download-modal" role="dialog" aria-modal="true" aria-labelledby="download-modal-title" class="hidden fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl max-w-lg w-full p-gutter-xl shadow-[0_16px_40px_rgba(58,29,12,0.24)] flex flex-col gap-gutter-lg relative">
+      <div class="flex items-start justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <img src="./assets/bloom_logo.png" alt="Bloom LPT logo" class="w-11 h-11 rounded-full border border-outline-variant">
+          <div>
+            <h2 id="download-modal-title" class="font-headline text-headline-md text-secondary">Get Daisies &amp; Drills: Bloom LPT</h2>
+            <p class="font-label text-label-sm text-on-surface-variant">Pre-Release Beta • LET 2026–2027 Companion</p>
+          </div>
+        </div>
+        <button type="button" id="close-download-modal" aria-label="Close download modal" class="w-9 h-9 rounded-full bg-surface-container-low border border-outline-variant text-secondary flex items-center justify-center hover:bg-primary-container transition-colors">
+          <span class="material-symbols-outlined text-title-md" aria-hidden="true">close</span>
+        </button>
+      </div>
+
+      <!-- Platform Tabs -->
+      <div class="grid grid-cols-3 gap-2 bg-surface-container-low p-1 rounded-full border border-outline-variant">
+        <button type="button" data-dl-tab="android" class="dl-tab-btn py-2 rounded-full bg-primary text-on-primary border border-secondary font-label text-label-md transition-colors">Android APK</button>
+        <button type="button" data-dl-tab="ios" class="dl-tab-btn py-2 rounded-full text-secondary font-label text-label-md hover:bg-primary-container/60 transition-colors">iOS IPA</button>
+        <button type="button" data-dl-tab="notify" class="dl-tab-btn py-2 rounded-full text-secondary font-label text-label-md hover:bg-primary-container/60 transition-colors">Early Access</button>
+      </div>
+
+      <!-- Android Panel -->
+      <div data-dl-panel="android" class="flex flex-col gap-gutter-md">
+        <div class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-2">
+          <p class="font-title text-title-md text-secondary">Android Beta Build (Android 8.0+)</p>
+          <p class="font-body text-body-md text-on-surface-variant">
+            Includes offline-first caching, 7:00 PM Daily Study Reminders, Android Home Screen daily quiz widget, and live quiz auto-save.
+          </p>
+          <ol class="list-decimal list-inside font-body text-body-md text-on-surface space-y-1 pt-1">
+            <li>Open the official GitHub Releases page below.</li>
+            <li>Download the latest <code class="font-metric text-label-md bg-primary-container px-1.5 py-0.5 rounded">bloom-lpt-android.apk</code> build.</li>
+            <li>Install on your Android phone and sign up with Email OTP.</li>
+          </ol>
+        </div>
+        <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt/releases" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 bg-secondary text-on-secondary px-5 py-3 rounded-full font-label text-label-lg hover:bg-secondary/90 transition-colors">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">android</span>
+          <span>Open GitHub Releases (Android)</span>
+        </a>
+      </div>
+
+      <!-- iOS Panel -->
+      <div data-dl-panel="ios" class="hidden flex flex-col gap-gutter-md">
+        <div class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-2">
+          <p class="font-title text-title-md text-secondary">iOS Unsigned IPA (via Sideloadly / Codemagic)</p>
+          <p class="font-body text-body-md text-on-surface-variant">
+            While App Store review is upcoming, iPhone testers can sideload our Codemagic-built unsigned <code class="font-metric text-label-md bg-primary-container px-1.5 py-0.5 rounded">.ipa</code> using Sideloadly.
+          </p>
+          <ol class="list-decimal list-inside font-body text-body-md text-on-surface space-y-1 pt-1">
+            <li>Download the latest unsigned <code class="font-metric text-label-md bg-primary-container px-1.5 py-0.5 rounded">.ipa</code> from our GitHub / Codemagic build.</li>
+            <li>Connect your iPhone to Sideloadly on Windows or macOS.</li>
+            <li>Trust your Apple ID developer profile in iOS Settings &rarr; VPN &amp; Device Management.</li>
+          </ol>
+        </div>
+        <a href="https://github.com/JustNathan25/daisies-and-drills-bloom-lpt" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center gap-2 bg-secondary text-on-secondary px-5 py-3 rounded-full font-label text-label-lg hover:bg-secondary/90 transition-colors">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">phone_iphone</span>
+          <span>View iOS Build Instructions on GitHub</span>
+        </a>
+      </div>
+
+      <!-- Early Access Notify Panel -->
+      <form id="notify-form" data-dl-panel="notify" class="hidden flex flex-col gap-gutter-md">
+        <div class="bg-surface-container-low border border-outline-variant rounded-lg p-gutter-lg flex flex-col gap-3">
+          <p class="font-title text-title-md text-secondary">Get notified on Play Store &amp; App Store launch</p>
+          <div>
+            <label for="notify-email" class="block font-label text-label-md text-secondary mb-1">Email address</label>
+            <input id="notify-email" type="email" required placeholder="future.lpt@email.com" class="w-full rounded-lg border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface focus:border-secondary focus:ring-secondary">
+          </div>
+          <div>
+            <label for="notify-degree" class="block font-label text-label-md text-secondary mb-1">Your LET Degree Pathway</label>
+            <select id="notify-degree" class="w-full rounded-lg border-outline-variant bg-surface-container-lowest font-body text-body-md text-on-surface focus:border-secondary focus:ring-secondary">
+              <option value="BEEd">BEEd (Elementary Generalist)</option>
+              <option value="BECEd">BECEd (Early Childhood Education)</option>
+              <option value="BSNEd">BSNEd (Special Needs Education)</option>
+              <option value="BSEd" selected>BSEd (Secondary Education)</option>
+              <option value="BPEd">BPEd (Physical Education)</option>
+              <option value="BCAEd">BCAEd (Culture &amp; Arts Education)</option>
+              <option value="BTLEd">BTLEd (Technology &amp; Livelihood Ed)</option>
+              <option value="BTVTEd">BTVTEd (Tech-Voc Teacher Ed)</option>
+            </select>
+          </div>
+          <p id="notify-status" class="hidden font-body text-body-md text-success"></p>
+        </div>
+        <button type="submit" class="inline-flex items-center justify-center gap-2 bg-primary text-on-primary border-2 border-secondary px-5 py-3 rounded-full font-label text-label-lg hover:bg-primary-container transition-colors">
+          <span class="material-symbols-outlined text-title-lg" aria-hidden="true">notifications_active</span>
+          <span>Save My Early-Access Spot</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <script src="./app.js"></script>
+</body>
+</html>
