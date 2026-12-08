@@ -167,3 +167,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Home Dashboard & Spotlight Tutorial Audit Fixes** (`lib/screens/home_screen.dart`, `lib/main.dart`, `lib/widgets/feature_spotlight_tour.dart`):
   - Updated Home's 0%-progress reviewer card from `Continue Reviewing • 0%` to `Start Your First Reviewer • ~X min read`, guarded "Up Next" drills against empty question pools, and added a gentle pathway-confirmation reminder card when `pathwayNeedsClarification` is true.
   - Replaced hardcoded `"435+ topic drills"` in Spotlight Tour Step 4 with timeless wording and added `WidgetsBindingObserver.didChangeMetrics()` cutout re-measurement on screen rotation/resize.
+- **1,500-Question LET 2026–2027 Blueprint & CSV Import Template** (`docs/QUESTION_BANK_BLUEPRINT.md`, `docs/templates/bloom_lpt_question_import_template.csv`):
+  - Added a 1,500-item PRC Res. No. 2053(A), s. 2025 blueprint (300 GenEd, 400 ProfEd, 800 strictly isolated Specializations across 17 pathways) with 15-batch production/validation workflow and a ready-to-fill Excel/Google Sheets CSV template compatible with the Admin Portal bulk importer.
