@@ -106,9 +106,12 @@ class BloomAppState extends ChangeNotifier {
   bool _isDisposed = false;
   StreamSubscription<AuthState>? _authSub;
   RealtimeChannel? _activeSessionChannel;
+  Timer? _offlineReconnectTimer;
   String? _localDeviceSessionId;
   String? _sessionDisplacedNotice;
   bool _claimingDeviceSession = false;
+  bool _manualAuthInFlight = false;
+  Future<void>? _activeClaimFuture;
 
   String? get sessionDisplacedNotice => _sessionDisplacedNotice;
   String? get localDeviceSessionId => _localDeviceSessionId;
@@ -150,8 +153,14 @@ class BloomAppState extends ChangeNotifier {
 
   /// Claims this device as the sole active device for the signed-in account,
   /// revoking other devices' sessions and updating `user_profiles.active_session_id`.
+  /// Deduplicated so concurrent auth callbacks never generate competing tokens.
   Future<void> _claimLocalDeviceSession() async {
     if (!_sync.isSignedIn || _isPreviewMode) return;
+    if (_activeClaimFuture != null) {
+      return _activeClaimFuture!;
+    }
+    final completer = Completer<void>();
+    _activeClaimFuture = completer.future;
     _claimingDeviceSession = true;
     try {
       _localDeviceSessionId = _generateDeviceSessionId();
@@ -159,8 +168,13 @@ class BloomAppState extends ChangeNotifier {
       await _saveToStorage();
       await _sync.claimSingleDeviceSession(_localDeviceSessionId!);
       _ensureActiveSessionListener();
+      completer.complete();
+    } catch (e, st) {
+      completer.completeError(e, st);
+      rethrow;
     } finally {
       _claimingDeviceSession = false;
+      _activeClaimFuture = null;
     }
   }
 
@@ -204,6 +218,9 @@ class BloomAppState extends ChangeNotifier {
     _authSub = stream.listen((authState) {
       if (_isDisposed) return;
       if (authState.event == AuthChangeEvent.signedIn) {
+        // When signInWithEmail or verifySignupCode is actively running, let it
+        // claim the single-device session and sync in strict sequential order.
+        if (_manualAuthInFlight) return;
         final uid = _sync.userId;
         final switchedAccount = uid != null && uid != _accountUserId;
         if (switchedAccount) {
@@ -240,6 +257,25 @@ class BloomAppState extends ChangeNotifier {
     });
   }
 
+  void _syncOfflineReconnectTimer() {
+    if (_isOffline && !_isDisposed && !_isPreviewMode) {
+      _offlineReconnectTimer ??= Timer.periodic(
+        const Duration(seconds: 15),
+        (_) {
+          if (_isDisposed || !_isOffline) {
+            _offlineReconnectTimer?.cancel();
+            _offlineReconnectTimer = null;
+            return;
+          }
+          unawaited(checkConnectivity());
+        },
+      );
+    } else {
+      _offlineReconnectTimer?.cancel();
+      _offlineReconnectTimer = null;
+    }
+  }
+
   /// Lightweight reachability check for the Home Dashboard offline banner.
   Future<bool> checkConnectivity({bool syncIfOnline = true}) async {
     if (_isPreviewMode) return true;
@@ -247,6 +283,7 @@ class BloomAppState extends ChangeNotifier {
     if (_isDisposed) return online;
     final wasOffline = _isOffline;
     _isOffline = !online;
+    _syncOfflineReconnectTimer();
     if (wasOffline != _isOffline) {
       notifyListeners();
     }
@@ -307,6 +344,8 @@ class BloomAppState extends ChangeNotifier {
     _isDisposed = true;
     _authSub?.cancel();
     _authSub = null;
+    _offlineReconnectTimer?.cancel();
+    _offlineReconnectTimer = null;
     _teardownActiveSessionListener();
     if (_saveDebounceTimer?.isActive ?? false) {
       _saveDebounceTimer?.cancel();
@@ -1922,23 +1961,28 @@ class BloomAppState extends ChangeNotifier {
     required String email,
     required String code,
   }) async {
-    await _sync.verifySignupOtp(email: email, token: code);
-    _isPreviewMode = false;
-    _isVerifyLaterSession = false;
-    _pendingVerificationEmail = null;
-    _clearAccountLocalState();
-    _accountUserId = _sync.userId;
-    _onboardingCompleted = await _hasCompletedSurveyLocally(
-      uid: _accountUserId,
-      email: email,
-    );
-    if (_sync.userFullName != null) {
-      _learnerName = _sync.userFullName!;
+    _manualAuthInFlight = true;
+    try {
+      await _sync.verifySignupOtp(email: email, token: code);
+      _isPreviewMode = false;
+      _isVerifyLaterSession = false;
+      _pendingVerificationEmail = null;
+      _clearAccountLocalState();
+      _accountUserId = _sync.userId;
+      _onboardingCompleted = await _hasCompletedSurveyLocally(
+        uid: _accountUserId,
+        email: email,
+      );
+      if (_sync.userFullName != null) {
+        _learnerName = _sync.userFullName!;
+      }
+      await _saveToStorage();
+      await _claimLocalDeviceSession();
+      await syncWithCloud();
+      notifyListeners();
+    } finally {
+      _manualAuthInFlight = false;
     }
-    await _saveToStorage();
-    await _claimLocalDeviceSession();
-    await syncWithCloud();
-    notifyListeners();
   }
 
   Future<void> resendSignupCode({required String email}) async {
@@ -1957,25 +2001,36 @@ class BloomAppState extends ChangeNotifier {
     required String email,
     required String password,
   }) async {
-    await _sync.signIn(email: email, password: password);
-    _isPreviewMode = false;
-    _isVerifyLaterSession = false;
-    _pendingVerificationEmail = null;
-    final uid = _sync.userId;
-    if (uid != null && uid != _accountUserId) {
-      _clearAccountLocalState();
-      _accountUserId = uid;
+    _manualAuthInFlight = true;
+    try {
+      await _sync.signIn(email: email, password: password);
+      _isPreviewMode = false;
+      _isVerifyLaterSession = false;
+      _pendingVerificationEmail = null;
+      final uid = _sync.userId;
+      if (uid != null && uid != _accountUserId) {
+        _clearAccountLocalState();
+        _accountUserId = uid;
+      }
+      // Respect cloud `survey_completed` (e.g. false for newly admin-created
+      // learners) instead of blindly skipping onboarding before syncWithCloud.
+      _onboardingCompleted = await _hasCompletedSurveyLocally(
+        uid: uid,
+        email: email,
+      );
+      if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
+        _learnerName = _sync.userFullName!;
+      }
+      await _saveToStorage();
+      await _claimLocalDeviceSession();
+      await syncWithCloud();
+      if (_onboardingCompleted) {
+        await _markSurveyCompletedLocally(uid: uid, email: email);
+      }
+      notifyListeners();
+    } finally {
+      _manualAuthInFlight = false;
     }
-    // Existing accounts signing in should never be forced through the New Account Survey
-    _onboardingCompleted = true;
-    await _markSurveyCompletedLocally(uid: uid, email: email);
-    if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
-      _learnerName = _sync.userFullName!;
-    }
-    await _saveToStorage();
-    await _claimLocalDeviceSession();
-    await syncWithCloud();
-    notifyListeners();
   }
 
   Future<void> continueWithoutEmailVerification({
@@ -2093,7 +2148,21 @@ class BloomAppState extends ChangeNotifier {
       final idsToUpload = <String>{..._dirtyQuestionStateIds};
 
       if (snapshot != null) {
-        if (snapshot.cmsQuestions.isNotEmpty) {
+        if (snapshot.cmsQuestionsLoaded) {
+          _remoteCmsQuestions
+            ..clear()
+            ..addAll(snapshot.cmsQuestions);
+          _remoteCmsVersion++;
+          if (snapshot.cmsQuestions.isEmpty) {
+            unawaited(
+              SharedPreferences.getInstance()
+                  .then((p) => p.remove(_cmsCacheKey))
+                  .catchError((_) => false),
+            );
+          } else {
+            unawaited(_saveCmsCacheToStorage(snapshot.cmsQuestions));
+          }
+        } else if (snapshot.cmsQuestions.isNotEmpty) {
           _remoteCmsQuestions
             ..clear()
             ..addAll(snapshot.cmsQuestions);

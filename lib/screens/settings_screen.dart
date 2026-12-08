@@ -669,10 +669,15 @@ class _SettingsScreenState extends State<SettingsScreen>
           style: BloomTypography.titleLg(color: cs.onSurface),
         ),
         content: Text(
-          appState.tr(
-            'Are you sure you want to log out of Bloom LPT?',
-            'Sigurado ka bang gusto mong mag-log out sa Bloom LPT?',
-          ),
+          (appState.hasPendingSync || appState.isOffline)
+              ? appState.tr(
+                  'You have unsynced offline study progress on this device. Logging out now will permanently clear unsynced local changes. Continue?',
+                  'Mayroon kang hindi pa naka-sync na offline study progress sa device na ito. Mabubura ang mga hindi pa naka-sync kung magla-log out ka ngayon. Magpatuloy?',
+                )
+              : appState.tr(
+                  'Are you sure you want to log out of Bloom LPT?',
+                  'Sigurado ka bang gusto mong mag-log out sa Bloom LPT?',
+                ),
           style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
         ),
         actions: [

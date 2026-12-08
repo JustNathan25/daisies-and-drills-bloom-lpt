@@ -153,3 +153,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Auto-Save Quiz / Mock Exam State & Resume Pop-Up** (`lib/screens/quiz_screen.dart`, `lib/main.dart`, `test/quiz_autosave_resume_test.dart`):
   - Auto-saves live `InProgressQuizDraft` (answers, current question index, and remaining timer) on every selected answer and whenever the app is backgrounded/paused/closed (`AppLifecycleState.inactive`/`paused`/`detached`) across Practice, Timed Drill, and Mock Exam modes.
   - Displays a clean **Continue your Practice Quiz / Timed Drill / Mock Exam?** pop-up on app reopen with **`Continue`**, **`Later`** (keeps draft on Home), and **`Discard`** actions.
+- **Offline/Online Sync & Auth Hardening** (`lib/state/bloom_app_state.dart`, `lib/services/supabase_sync_service.dart`, `lib/screens/settings_screen.dart`, `test/single_device_session_test.dart`):
+  - Deduplicated single-device session claiming (`_manualAuthInFlight` + `_activeClaimFuture`) to eliminate any login race between `signInWithEmail` / `verifySignupCode` and `onAuthStateChange`.
+  - Added `cmsQuestionsLoaded` to `CloudUserSnapshot` so clearing/unpublishing all CMS questions in the Admin Portal cleanly clears stale offline CMS caches.
+  - Respected `user_profiles.survey_completed = false` on `signInWithEmail` so newly admin-created learners still receive onboarding.
+  - Added a 15-second auto-reconnect check while offline (cancelled immediately once online) and an unsynced-progress warning in Settings **Log Out**.

@@ -55,6 +55,7 @@ class CloudUserSnapshot {
     this.moduleProgress = const [],
     this.attemptStats = const [],
     this.cmsQuestions = const [],
+    this.cmsQuestionsLoaded = false,
   });
 
   final Map<String, dynamic>? profile;
@@ -63,6 +64,7 @@ class CloudUserSnapshot {
   final List<Map<String, dynamic>> moduleProgress;
   final List<Map<String, dynamic>> attemptStats;
   final List<LptQuestion> cmsQuestions;
+  final bool cmsQuestionsLoaded;
 
   bool get hasAnyData =>
       profile != null ||
@@ -325,12 +327,15 @@ class SupabaseSyncService {
     } catch (_) {}
   }
 
-  Future<List<LptQuestion>> fetchPublishedCmsQuestions({
+  Future<({bool loaded, List<LptQuestion> questions})>
+      _fetchPublishedCmsQuestionsResult({
     LptLevel? level,
     String? major,
   }) async {
     final client = _client;
-    if (client == null || !isSignedIn) return const [];
+    if (client == null || !isSignedIn) {
+      return (loaded: false, questions: const <LptQuestion>[]);
+    }
     try {
       const pageSize = 1000;
       final collected = <LptQuestion>[];
@@ -359,10 +364,24 @@ class SupabaseSyncService {
         if (rows.length < pageSize) break;
         from += pageSize;
       }
-      return List<LptQuestion>.unmodifiable(collected);
+      return (
+        loaded: true,
+        questions: List<LptQuestion>.unmodifiable(collected),
+      );
     } catch (_) {
-      return const [];
+      return (loaded: false, questions: const <LptQuestion>[]);
     }
+  }
+
+  Future<List<LptQuestion>> fetchPublishedCmsQuestions({
+    LptLevel? level,
+    String? major,
+  }) async {
+    final res = await _fetchPublishedCmsQuestionsResult(
+      level: level,
+      major: major,
+    );
+    return res.questions;
   }
 
   Future<CloudUserSnapshot?> pullCloudState() async {
@@ -407,7 +426,7 @@ class SupabaseSyncService {
     );
     final profileMajor = profile?['major'] as String?;
 
-    final cmsQuestions = await fetchPublishedCmsQuestions(
+    final cmsResult = await _fetchPublishedCmsQuestionsResult(
       level: profileLevel,
       major: profileMajor,
     );
@@ -421,7 +440,8 @@ class SupabaseSyncService {
           moduleRows.map((e) => Map<String, dynamic>.from(e)).toList(),
       attemptStats:
           attemptRows.map((e) => Map<String, dynamic>.from(e)).toList(),
-      cmsQuestions: cmsQuestions,
+      cmsQuestions: cmsResult.questions,
+      cmsQuestionsLoaded: cmsResult.loaded,
     );
   }
 

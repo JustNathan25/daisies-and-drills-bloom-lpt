@@ -63,6 +63,10 @@ class _FakeSingleDeviceSyncService extends SupabaseSyncService {
     return null;
   }
 
+  bool fakeSurveyCompleted = true;
+  bool fakeCmsLoaded = true;
+  List<LptQuestion> fakeCmsQuestions = const [];
+
   @override
   Future<CloudUserSnapshot?> pullCloudState() async {
     return CloudUserSnapshot(
@@ -70,8 +74,11 @@ class _FakeSingleDeviceSyncService extends SupabaseSyncService {
         'learner_name': 'Maria',
         'lpt_level': 'secondary',
         'major': 'Mathematics',
+        'survey_completed': fakeSurveyCompleted,
         'active_session_id': remoteActiveSessionId,
       },
+      cmsQuestions: fakeCmsQuestions,
+      cmsQuestionsLoaded: fakeCmsLoaded,
     );
   }
 }
@@ -170,5 +177,52 @@ void main() {
     await state.updateProfile(level: LptLevel.elementary);
     expect(state.educationCourse, 'BEED');
     expect(state.curriculumCode, '');
+  });
+
+  test('Admin-created learner with survey_completed=false enters onboarding on first sign-in',
+      () async {
+    final fakeSync = _FakeSingleDeviceSyncService()
+      ..fakeSurveyCompleted = false;
+    final state = BloomAppState(syncService: fakeSync);
+    await state.loadFromStorage();
+
+    await state.signInWithEmail(
+      email: 'newlearner@example.com',
+      password: 'Password1!',
+    );
+
+    expect(state.onboardingCompleted, isFalse);
+  });
+
+  test('Empty CMS fetch clears previously cached remote CMS questions',
+      () async {
+    final fakeSync = _FakeSingleDeviceSyncService()
+      ..fakeCmsLoaded = true
+      ..fakeCmsQuestions = [
+        LptQuestion.fromCmsJson({
+          'id': 'cms_old_1',
+          'subject_name': 'profEd',
+          'sub_category': 'Assessment',
+          'topic': 'Old Cached Item',
+          'bloom_level': 'apply',
+          'difficulty': 'moderate',
+          'prompt': 'Old cached question prompt text',
+          'choices': ['A', 'B', 'C', 'D'],
+          'correct_index': 0,
+          'rationale': 'Old rationale',
+        }),
+      ];
+    final state = BloomAppState(syncService: fakeSync);
+    await state.loadFromStorage();
+    await state.signInWithEmail(
+      email: 'learner@example.com',
+      password: 'Password1!',
+    );
+    expect(state.allQuestions.any((q) => q.id == 'cms_old_1'), isTrue);
+
+    // Admin clears all CMS questions -> next sync must clear stale cache
+    fakeSync.fakeCmsQuestions = const [];
+    await state.syncWithCloud();
+    expect(state.allQuestions.any((q) => q.id == 'cms_old_1'), isFalse);
   });
 }
