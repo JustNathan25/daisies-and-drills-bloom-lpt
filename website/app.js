@@ -28,7 +28,7 @@
     let isDrill = false;
 
     const INTERACTIVE_SELECTOR =
-      'button, a, [role="button"], input, select, textarea, label, .flashcard, .feature-step-card, .pathway-chip, .deck-filter-btn, .dl-tab-btn';
+      'button, a, [role="button"], input, select, textarea, label, .flashcard, .feature-rail-btn, .pathway-chip, .deck-filter-btn, .dl-tab-btn';
 
     function updateHoverState(target) {
       const overInteractive = Boolean(target && target.closest && target.closest(INTERACTIVE_SELECTOR));
@@ -553,9 +553,14 @@
   renderHeroFeed();
 
   /* =========================================================================
-   * 6. SCROLL-ANIMATED FEATURES SHOWCASE & STICKY CELLPHONE EMULATOR
+   * 6. SCROLL-PINNED FEATURES STAGE (Stationary Emulator + In-Place Text Swap)
    * ========================================================================= */
-  const featureCards = Array.from(document.querySelectorAll('.feature-step-card[data-feature-step]'));
+  const featuresRunway = document.getElementById('features');
+  const featuresStickyStage = featuresRunway ? featuresRunway.querySelector('.features-sticky-stage') : null;
+  const featureSlides = Array.from(document.querySelectorAll('.feature-slide[data-feature-step]'));
+  const railBtns = Array.from(document.querySelectorAll('.feature-rail-btn[data-rail-idx]'));
+  const railFill = document.getElementById('features-rail-fill');
+  const scrollHintEl = document.getElementById('features-scroll-hint');
   const phoneScreens = Array.from(document.querySelectorAll('.phone-screen[data-phone-screen]'));
   const phoneTabs = Array.from(document.querySelectorAll('#phone-bottom-nav .phone-nav-tab'));
   const phoneDotsWrap = document.getElementById('phone-dots');
@@ -564,8 +569,9 @@
   const phoneNextBtn = document.getElementById('phone-next-btn');
   const phoneEmulatorEl = document.getElementById('phone-emulator');
 
-  if (featureCards.length && phoneScreens.length) {
-    const stepKeys = featureCards.map((c) => c.getAttribute('data-feature-step'));
+  if (featureSlides.length && phoneScreens.length) {
+    const stepKeys = featureSlides.map((s) => s.getAttribute('data-feature-step'));
+    const totalSteps = stepKeys.length;
     let activeStepIdx = 0;
     let pulseTimer = null;
 
@@ -573,51 +579,67 @@
     const dotBtns = [];
     if (phoneDotsWrap) {
       phoneDotsWrap.innerHTML = '';
-      stepKeys.forEach((key, idx) => {
+      stepKeys.forEach((_, idx) => {
         const dot = document.createElement('button');
         dot.type = 'button';
         dot.setAttribute('aria-label', `Show feature ${idx + 1}`);
         dot.className = 'h-2 rounded-full transition-all duration-300';
-        dot.addEventListener('click', () => {
-          setActiveFeature(idx, true);
-          featureCards[idx].scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'center' });
-        });
+        dot.addEventListener('click', () => jumpToFeature(idx));
         phoneDotsWrap.appendChild(dot);
         dotBtns.push(dot);
       });
     }
 
+    function isDesktopPinned() {
+      return Boolean(
+        featuresRunway &&
+        featuresStickyStage &&
+        window.innerWidth >= 1024 &&
+        featuresRunway.offsetHeight - featuresStickyStage.offsetHeight > 120
+      );
+    }
+
+    function jumpToFeature(idx) {
+      const target = Math.max(0, Math.min(totalSteps - 1, idx));
+      if (isDesktopPinned()) {
+        const scrollable = featuresRunway.offsetHeight - featuresStickyStage.offsetHeight;
+        const runwayDocTop = featuresRunway.getBoundingClientRect().top + window.scrollY;
+        const headerOffset = 72;
+        const targetProgress = (target + 0.5) / totalSteps;
+        const targetY = runwayDocTop - headerOffset + targetProgress * scrollable;
+        window.scrollTo({ top: targetY, behavior: reducedMotion ? 'auto' : 'smooth' });
+      } else {
+        setActiveFeature(target, true);
+        if (railFill) railFill.style.width = `${(((target + 1) / totalSteps) * 100).toFixed(1)}%`;
+      }
+    }
+
     function setActiveFeature(idx, animatePulse) {
-      const clamped = Math.max(0, Math.min(stepKeys.length - 1, idx));
+      const clamped = Math.max(0, Math.min(totalSteps - 1, idx));
       const changed = clamped !== activeStepIdx;
       activeStepIdx = clamped;
-      const activeKey = stepKeys[clamped];
 
-      // 1. Update feature story cards
-      featureCards.forEach((card, i) => {
-        const active = i === clamped;
-        card.classList.toggle('is-active', active);
-        const badge = card.querySelector('span:first-child');
-        if (badge) {
-          badge.classList.toggle('bg-primary', active);
-          badge.classList.toggle('border', active);
-          badge.classList.toggle('border-secondary', active);
-          badge.classList.toggle('bg-primary-container', !active);
-        }
+      // 1. Directional in-place slide swap on the left text panel
+      featureSlides.forEach((slide, i) => {
+        slide.classList.toggle('is-active', i === clamped);
+        slide.classList.toggle('is-above', i < clamped);
       });
 
-      // 2. Update directional phone screen transitions
+      // 2. Highlight 01..06 rail pills
+      railBtns.forEach((btn, i) => {
+        btn.classList.toggle('is-active', i === clamped);
+        btn.setAttribute('aria-selected', i === clamped ? 'true' : 'false');
+      });
+
+      // 3. Directional screen swap inside the stationary phone emulator
       phoneScreens.forEach((screen) => {
-        const key = screen.getAttribute('data-phone-screen');
-        const screenIdx = stepKeys.indexOf(key);
-        const isActive = screenIdx === clamped;
-        const isAbove = screenIdx < clamped;
-        screen.classList.toggle('is-active', isActive);
-        screen.classList.toggle('is-above', isAbove);
+        const screenIdx = stepKeys.indexOf(screen.getAttribute('data-phone-screen'));
+        screen.classList.toggle('is-active', screenIdx === clamped);
+        screen.classList.toggle('is-above', screenIdx < clamped);
       });
 
-      // 3. Highlight matching 4-tab bottom nav inside phone
-      const targetTab = featureCards[clamped].getAttribute('data-phone-target-tab') || 'home';
+      // 4. Highlight matching 4-tab bottom nav inside phone
+      const targetTab = featureSlides[clamped].getAttribute('data-phone-target-tab') || 'home';
       phoneTabs.forEach((tab) => {
         const isCurrent = tab.getAttribute('data-phone-tab') === targetTab;
         tab.classList.toggle('text-secondary', isCurrent);
@@ -625,7 +647,7 @@
         tab.classList.toggle('text-on-surface-variant', !isCurrent);
       });
 
-      // 4. Update pager dots & counter
+      // 5. Update pager dots, step label & scroll hint
       dotBtns.forEach((dot, i) => {
         const active = i === clamped;
         dot.style.width = active ? '22px' : '8px';
@@ -633,58 +655,84 @@
       });
 
       if (phoneStepLabel) {
-        phoneStepLabel.textContent = `0${clamped + 1} / 0${stepKeys.length}`;
+        phoneStepLabel.textContent = `0${clamped + 1} / 0${totalSteps}`;
       }
 
-      // 5. Subtle tactile phone bounce on screen switch
+      if (scrollHintEl) {
+        const span = scrollHintEl.querySelector('span:first-child');
+        if (span) {
+          span.textContent = clamped === totalSteps - 1
+            ? 'All 6 previewed — keep scrolling'
+            : 'Scroll down to advance';
+        }
+      }
+
+      // 6. Subtle tactile pulse on the stationary phone when screen transitions
       if (changed && animatePulse && phoneEmulatorEl && !reducedMotion) {
-        phoneEmulatorEl.style.transform = 'translateY(-4px) scale(1.012)';
+        phoneEmulatorEl.style.transform = 'translateY(-3px) scale(1.012)';
         clearTimeout(pulseTimer);
         pulseTimer = setTimeout(() => {
           phoneEmulatorEl.style.transform = '';
-        }, 260);
+        }, 240);
       }
     }
 
-    // Click any story card to lock/show its exact phone screen
-    featureCards.forEach((card, idx) => {
-      card.addEventListener('click', () => {
-        setActiveFeature(idx, true);
+    // Rail pill click handlers (01..06)
+    railBtns.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const idx = parseInt(btn.getAttribute('data-rail-idx') || '0', 10);
+        jumpToFeature(idx);
       });
     });
 
     // Prev / Next buttons under the phone
     if (phonePrevBtn) {
       phonePrevBtn.addEventListener('click', () => {
-        const prev = (activeStepIdx - 1 + stepKeys.length) % stepKeys.length;
-        setActiveFeature(prev, true);
+        jumpToFeature((activeStepIdx - 1 + totalSteps) % totalSteps);
       });
     }
     if (phoneNextBtn) {
       phoneNextBtn.addEventListener('click', () => {
-        const next = (activeStepIdx + 1) % stepKeys.length;
-        setActiveFeature(next, true);
+        jumpToFeature((activeStepIdx + 1) % totalSteps);
       });
     }
 
-    // Scroll-driven automatic phone screen sync as user scrolls through the 6 feature cards
-    if ('IntersectionObserver' in window) {
-      const featureObserver = new IntersectionObserver(
-        (entries) => {
-          entries.forEach((entry) => {
-            if (!entry.isIntersecting) return;
-            const idx = featureCards.indexOf(entry.target);
-            if (idx !== -1 && idx !== activeStepIdx) {
-              setActiveFeature(idx, true);
-            }
-          });
-        },
-        { rootMargin: '-34% 0px -38% 0px', threshold: 0.1 }
-      );
-      featureCards.forEach((card) => featureObserver.observe(card));
+    // 60fps scroll-driven sync through the pinned 460vh runway
+    let scrollTicking = false;
+    function syncPinnedFeaturesOnScroll() {
+      scrollTicking = false;
+      if (!isDesktopPinned()) return;
+
+      const rect = featuresRunway.getBoundingClientRect();
+      const scrollable = featuresRunway.offsetHeight - featuresStickyStage.offsetHeight;
+      const headerOffset = 72;
+      const scrolled = headerOffset - rect.top;
+      const progress = Math.max(0, Math.min(1, scrolled / scrollable));
+
+      if (railFill) {
+        const fillPct = Math.max(100 / totalSteps, progress * 100);
+        railFill.style.width = `${fillPct.toFixed(1)}%`;
+      }
+
+      const nextIdx = progress >= 0.999 ? totalSteps - 1 : Math.floor(progress * totalSteps);
+      if (nextIdx !== activeStepIdx) {
+        setActiveFeature(nextIdx, true);
+      }
     }
 
+    window.addEventListener('scroll', () => {
+      if (!scrollTicking) {
+        scrollTicking = true;
+        requestAnimationFrame(syncPinnedFeaturesOnScroll);
+      }
+    }, { passive: true });
+
+    window.addEventListener('resize', () => {
+      requestAnimationFrame(syncPinnedFeaturesOnScroll);
+    }, { passive: true });
+
     setActiveFeature(0, false);
+    syncPinnedFeaturesOnScroll();
   }
 
   /* =========================================================================

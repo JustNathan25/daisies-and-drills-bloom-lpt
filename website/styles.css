@@ -381,37 +381,73 @@ html {
   transform: translate3d(0, -24px, 0) scale(0.96);
 }
 
-/* Feature Scroll Story Cards */
-.feature-step-card {
+/* Feature Scroll-Pinned Stage (Looks visually stationary while scrolling advances 01 -> 06) */
+.features-runway {
   position: relative;
-  opacity: 0.58;
-  transform: translate3d(0, 0, 0) scale(0.985);
+}
+
+@media (min-width: 1024px) {
+  .features-runway {
+    min-height: 460vh;
+  }
+  .features-sticky-stage {
+    position: sticky;
+    top: 72px;
+    height: calc(100svh - 72px);
+    min-height: 620px;
+    display: flex;
+    align-items: center;
+  }
+}
+
+.feature-slides-viewport {
+  position: relative;
+  min-height: 330px;
+}
+
+@media (min-width: 768px) {
+  .feature-slides-viewport {
+    min-height: 360px;
+  }
+}
+
+.feature-slide {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  opacity: 0;
+  transform: translate3d(0, 34px, 0) scale(0.97);
+  pointer-events: none;
   transition:
-    opacity 360ms ease,
-    transform 420ms cubic-bezier(0.22, 1, 0.36, 1),
-    border-color 300ms ease,
-    box-shadow 360ms ease,
-    background-color 300ms ease;
+    opacity 440ms cubic-bezier(0.22, 1, 0.36, 1),
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: opacity, transform;
 }
 
-.feature-step-card:hover {
-  opacity: 0.9;
-}
-
-.feature-step-card.is-active {
+.feature-slide.is-active {
   opacity: 1;
-  transform: translate3d(0, -2px, 0) scale(1);
+  transform: translate3d(0, 0, 0) scale(1);
+  pointer-events: auto;
+  z-index: 2;
+}
+
+.feature-slide.is-above {
+  opacity: 0;
+  transform: translate3d(0, -34px, 0) scale(0.97);
+}
+
+.feature-rail-btn {
+  transition: background-color 220ms ease, color 220ms ease, border-color 220ms ease, transform 220ms ease;
+}
+
+.feature-rail-btn.is-active {
+  background-color: #FFC815;
+  color: #3A1D0C;
   border-color: #3A1D0C;
-  box-shadow: 0 14px 32px rgba(58, 29, 12, 0.12);
-}
-
-.feature-step-card .step-bar {
-  width: 0%;
-  transition: width 500ms cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.feature-step-card.is-active .step-bar {
-  width: 100%;
+  transform: scale(1.06);
 }
 
 /* Respect reduced motion preference */
