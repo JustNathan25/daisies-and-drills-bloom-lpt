@@ -2,14 +2,6 @@ name: Build iOS IPA (Unsigned for Sideloadly)
 
 on:
   workflow_dispatch:
-  push:
-    branches: [ main ]
-    paths:
-      - 'lib/**'
-      - 'ios/**'
-      - 'assets/**'
-      - 'pubspec.yaml'
-      - '.github/workflows/ios-build.yml'
 
 jobs:
   build-ios:

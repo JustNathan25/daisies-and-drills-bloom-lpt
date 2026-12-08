@@ -136,3 +136,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Single-Device Session Enforcement & Edge-Case Fixes** (`20261208_user_profiles_single_device_session.sql`, `supabase_sync_service.dart`, `bloom_app_state.dart`, `auth_screen.dart`, `test/single_device_session_test.dart`):
   - Enforced one active device per account by storing `active_session_id` on `public.user_profiles` (published via Supabase Realtime), revoking other sessions on login (`SignOutScope.others`), and immediately signing out displaced devices locally (`SignOutScope.local`) with an explanatory banner on `AuthScreen` while preserving offline-first study until reconnect.
   - Cancelled scheduled native Android study reminders on `signOut()` and synced `_educationCourse` / `_curriculumCode` when switching Track & Major in Settings.
+- **Codemagic iOS Build Pipeline** (`codemagic.yaml`, `.github/workflows/ios-build.yml`):
+  - Added `codemagic.yaml` (`ios-unsigned-sideloadly` on `mac_mini_m2`) to build `BloomLPT-unsigned.ipa` for Sideloadly on Codemagic's free tier (500 Mac minutes/month, no credit card required).
+  - Switched `.github/workflows/ios-build.yml` to manual `workflow_dispatch` only to avoid failed automatic runs on GitHub billing-locked accounts.
