@@ -145,3 +145,4 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Admin Portal Productivity & UX Upgrade** (`admin-web/index.html`, `admin-web/styles.css`, `admin-web/app.js`):
   - Added client-side Question CMS table pagination (`25 / 50 / 100` rows per page), CSV + JSON Bulk Import with downloadable Sample CSV template, automatic Duplicate Prompt Detector (`Skip duplicate prompts`), and **`Save & Add Next`** workflow in the Question modal.
   - Added a **1,500-Question Target Progress** bar, **Validation Status** filter (`Expert Validated` vs `Needs Review`), inline 1-click Review Status selector in table rows, auto-hiding Specialization Tag for GenEd/ProfEd, and clickable LET degree/pathway toggle chips.
+  - Added dedicated Admin Portal documentation (`docs/ADMIN_PORTAL.md`) covering local setup, all 5 sections, PRC pathway metadata, CSV/JSON bulk import columns, and hosting readiness.
