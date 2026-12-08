@@ -94,6 +94,7 @@ class _AuthScreenState extends State<AuthScreen> {
   String _pendingPassword = '';
   String _pendingFullName = '';
   int? _liveLearnerCount;
+  DateTime? _lastBackPressedAt;
 
   @override
   void initState() {
@@ -533,16 +534,58 @@ class _AuthScreenState extends State<AuthScreen> {
     }
   }
 
+  void _handleSystemBack() {
+    if (_step == _AuthStep.changeEmail) {
+      setState(() {
+        _step = _AuthStep.verifyCode;
+        _errorText = null;
+      });
+      return;
+    }
+    if (_step == _AuthStep.verifyCode) {
+      setState(() {
+        _step = _AuthStep.credentials;
+        _errorText = null;
+      });
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBackPressedAt != null &&
+        now.difference(_lastBackPressedAt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackPressedAt = now;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: switch (_step) {
-        _AuthStep.credentials => _buildSignInSignUpScreen(context),
-        _AuthStep.verifyCode => SafeArea(child: _buildConfirmCodeScreen(context)),
-        _AuthStep.changeEmail => SafeArea(child: _buildChangeEmailScreen(context)),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleSystemBack();
+        }
       },
+      child: Scaffold(
+        backgroundColor: cs.surface,
+        body: switch (_step) {
+          _AuthStep.credentials => _buildSignInSignUpScreen(context),
+          _AuthStep.verifyCode => SafeArea(child: _buildConfirmCodeScreen(context)),
+          _AuthStep.changeEmail => SafeArea(child: _buildChangeEmailScreen(context)),
+        },
+      ),
     );
   }
 

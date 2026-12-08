@@ -1,5 +1,6 @@
 import 'dart:ui';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'config/supabase_config.dart';
 import 'models/bloom_models.dart';
@@ -257,6 +258,8 @@ class BloomMainShell extends StatefulWidget {
 
 class _BloomMainShellState extends State<BloomMainShell> {
   int _tabIndex = 0;
+  final List<int> _tabHistory = [];
+  DateTime? _lastBackPressedAt;
   DateTime? _lastRoutePushAt;
   // Lazy-instantiate tabs only once visited to minimize startup work on low-end phones.
   final Set<int> _visitedTabs = {0};
@@ -498,15 +501,77 @@ class _BloomMainShellState extends State<BloomMainShell> {
     }
   }
 
-  void _selectTab(int index) {
+  void _selectTab(int index, {bool recordHistory = true}) {
+    if (index == _tabIndex) return;
     setState(() {
+      if (recordHistory) {
+        if (_tabHistory.isEmpty || _tabHistory.last != _tabIndex) {
+          _tabHistory.add(_tabIndex);
+          if (_tabHistory.length > 12) {
+            _tabHistory.removeAt(0);
+          }
+        }
+      }
       _tabIndex = index;
       _visitedTabs.add(index);
     });
   }
 
+  void _handleSystemBack() {
+    // 1. If the 4-step Feature Spotlight Tour is open, dismiss it instead of exiting.
+    if (widget.appState.showHomeFeatureTour && _tabIndex == 0) {
+      widget.appState.dismissHomeFeatureTour();
+      _maybeRequestNotificationApproval();
+      return;
+    }
+
+    // 2. Step back naturally through the user's visited tab history.
+    if (_tabHistory.isNotEmpty) {
+      final previousTab = _tabHistory.removeLast();
+      _selectTab(previousTab, recordHistory: false);
+      return;
+    }
+
+    // 3. If not on Home, return to Home before exiting.
+    if (_tabIndex != 0) {
+      _selectTab(0, recordHistory: false);
+      return;
+    }
+
+    // 4. On Home with no prior history: double-back within 2s to exit cleanly.
+    final now = DateTime.now();
+    if (_lastBackPressedAt != null &&
+        now.difference(_lastBackPressedAt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackPressedAt = now;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.appState.tr(
+              'Press back again to exit',
+              'Pindutin muli ang back para lumabas',
+            ),
+          ),
+          duration: const Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   void _openPracticeWithMode(QuizMode mode) {
     setState(() {
+      if (_tabIndex != 3 &&
+          (_tabHistory.isEmpty || _tabHistory.last != _tabIndex)) {
+        _tabHistory.add(_tabIndex);
+        if (_tabHistory.length > 12) {
+          _tabHistory.removeAt(0);
+        }
+      }
       _requestedPracticeMode = mode;
       _practiceModeRequestToken++;
       _tabIndex = 3;
@@ -689,7 +754,14 @@ class _BloomMainShellState extends State<BloomMainShell> {
 
         final showTour = widget.appState.showHomeFeatureTour && _tabIndex == 0;
 
-        return Stack(
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              _handleSystemBack();
+            }
+          },
+          child: Stack(
           children: [
             Scaffold(
               backgroundColor: cs.surface,
@@ -753,6 +825,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
                 ),
               ),
           ],
+          ),
         );
       },
     );

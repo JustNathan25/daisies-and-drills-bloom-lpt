@@ -48,6 +48,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
 
   String? _nameError;
   bool _saving = false;
+  DateTime? _lastBackPressedAt;
 
   // Stage 4: 5-Question Initial Diagnostic Assessment state
   List<LptQuestion> _warmupQuestions = const [];
@@ -582,11 +583,53 @@ class _OnboardingScreenState extends State<OnboardingScreen>
     widget.onCompleted();
   }
 
+  void _handleSystemBack() {
+    if (_stage == 2) {
+      if (_degreeStep > 0) {
+        _stepBackDegreeFlow();
+        return;
+      }
+      setState(() => _stage = 1);
+      return;
+    }
+    if (_stage == 3) {
+      setState(() {
+        _stage = 2;
+        _degreeStep = 3;
+      });
+      return;
+    }
+    final now = DateTime.now();
+    if (_lastBackPressedAt != null &&
+        now.difference(_lastBackPressedAt!) < const Duration(seconds: 2)) {
+      SystemNavigator.pop();
+      return;
+    }
+    _lastBackPressedAt = now;
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          content: Text('Press back again to exit'),
+          duration: Duration(seconds: 2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
 
-    return Scaffold(
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) {
+          _handleSystemBack();
+        }
+      },
+      child: Scaffold(
       backgroundColor: cs.surface,
       body: SafeArea(
         child: Center(
@@ -606,6 +649,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
             ),
           ),
         ),
+      ),
       ),
     );
   }
