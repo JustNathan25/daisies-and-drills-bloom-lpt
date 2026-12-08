@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -88,6 +89,8 @@ class _AuthScreenState extends State<AuthScreen> {
   bool _submitting = false;
   bool _resending = false;
   bool _resendSuccess = false;
+  Timer? _resendCooldownTimer;
+  int _resendCooldownSeconds = 0;
   String? _errorText;
   String? _infoText;
   String _pendingEmail = '';
@@ -128,6 +131,7 @@ class _AuthScreenState extends State<AuthScreen> {
 
   @override
   void dispose() {
+    _resendCooldownTimer?.cancel();
     _signInEmailController.dispose();
     _signInPasswordController.dispose();
     _signUpNameController.dispose();
@@ -159,11 +163,63 @@ class _AuthScreenState extends State<AuthScreen> {
     );
   }
 
+  void _startResendCooldown([int seconds = 60]) {
+    _resendCooldownTimer?.cancel();
+    setState(() => _resendCooldownSeconds = seconds);
+    _resendCooldownTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_resendCooldownSeconds <= 1) {
+        timer.cancel();
+        setState(() => _resendCooldownSeconds = 0);
+      } else {
+        setState(() => _resendCooldownSeconds--);
+      }
+    });
+  }
+
+  String _friendlyAuthError(Object error, {required String fallback}) {
+    if (error is AuthException) {
+      final lower = error.message.toLowerCase();
+      if (lower.contains('invalid login credentials')) {
+        return 'Incorrect email or password. Please try again.';
+      }
+      if (lower.contains('already registered') ||
+          lower.contains('already been registered')) {
+        return 'An account with this email already exists. Try signing in instead.';
+      }
+      if (lower.contains('token has expired') ||
+          (lower.contains('otp') && lower.contains('invalid'))) {
+        return 'That verification code is invalid or expired. Request a new code and try again.';
+      }
+      if (lower.contains('rate limit') ||
+          lower.contains('for security purposes') ||
+          lower.contains('too many requests')) {
+        return 'Too many requests. Please wait a moment before trying again.';
+      }
+      if (lower.contains('provider is not enabled')) {
+        return 'Google Sign-In is not enabled yet. Please sign in with email and password.';
+      }
+      return error.message;
+    }
+    final raw = error.toString().toLowerCase();
+    if (raw.contains('socketexception') ||
+        raw.contains('failed host lookup') ||
+        raw.contains('clientexception') ||
+        raw.contains('timed out') ||
+        raw.contains('network')) {
+      return 'You appear to be offline. Please check your internet connection and try again.';
+    }
+    return fallback;
+  }
+
   Future<void> _submitSignIn() async {
     final email = _signInEmailController.text.trim();
     final password = _signInPasswordController.text;
 
-    if (email.isEmpty || !email.contains('@')) {
+    if (!_isValidEmail(email)) {
       setState(() => _errorText = 'Please enter a valid email address.');
       return;
     }
@@ -198,11 +254,21 @@ class _AuthScreenState extends State<AuthScreen> {
           _infoText = null;
         });
       } else {
-        setState(() => _errorText = e.message);
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not sign in. Please try again.',
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
-        setState(() => _errorText = 'Connection error: $e');
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not sign in right now. Please try again.',
+          ),
+        );
       }
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -273,10 +339,15 @@ class _AuthScreenState extends State<AuthScreen> {
         if (!mounted) return;
         widget.onAuthenticated();
       }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _errorText = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorText = 'Connection error: $e');
+      if (mounted) {
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not create your account right now. Please try again.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -299,10 +370,15 @@ class _AuthScreenState extends State<AuthScreen> {
       await _saveSignUpProfileIfProvided();
       if (!mounted) return;
       widget.onAuthenticated();
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _errorText = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorText = 'Verification failed: $e');
+      if (mounted) {
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Verification failed. Please check your code and try again.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -340,16 +416,29 @@ class _AuthScreenState extends State<AuthScreen> {
               'Email not confirmed yet. Click the confirmation link in your email, then try again.';
         });
       } else {
-        setState(() => _errorText = e.message);
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not verify your email status right now.',
+          ),
+        );
       }
     } catch (e) {
-      if (mounted) setState(() => _errorText = 'Could not verify status: $e');
+      if (mounted) {
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not verify your email status right now. Please try again.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
   }
 
   Future<void> _resendCode() async {
+    if (_resending || _resendCooldownSeconds > 0) return;
     setState(() {
       _resending = true;
       _errorText = null;
@@ -360,11 +449,17 @@ class _AuthScreenState extends State<AuthScreen> {
       await widget.appState.resendSignupCode(email: _pendingEmail);
       if (mounted) {
         setState(() => _resendSuccess = true);
+        _startResendCooldown(60);
       }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _errorText = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorText = 'Could not resend code: $e');
+      if (mounted) {
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not resend the code right now. Please try again.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _resending = false);
     }
@@ -372,10 +467,10 @@ class _AuthScreenState extends State<AuthScreen> {
 
   Future<void> _handleForgotPassword() async {
     final email = _signInEmailController.text.trim();
-    if (email.isEmpty || !email.contains('@')) {
+    if (!_isValidEmail(email)) {
       setState(
         () => _errorText =
-            'Enter your email address above first, then tap Forgot password.',
+            'Enter a valid email address above first, then tap Forgot password.',
       );
       return;
     }
@@ -393,10 +488,15 @@ class _AuthScreenState extends State<AuthScreen> {
           () => _infoText = 'Password reset instructions sent to $email.',
         );
       }
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _errorText = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorText = 'Could not send reset email: $e');
+      if (mounted) {
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not send reset email right now. Please try again.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -410,13 +510,14 @@ class _AuthScreenState extends State<AuthScreen> {
     });
     try {
       await widget.appState.signInWithGoogle();
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _errorText = e.message);
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(
-          () => _errorText =
-              'Google Sign-In is not enabled yet. Please sign in with email and password.',
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback:
+                'Could not complete Google Sign-In. Please try again or use email and password.',
+          ),
         );
       }
     } finally {
@@ -425,6 +526,9 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   void _onOtpDigitChanged(int index, String value) {
+    if (_errorText != null) {
+      _errorText = null;
+    }
     final digits = value.replaceAll(RegExp(r'\D'), '');
     if (digits.length > 1) {
       // Handle pasting a full 6-digit code
@@ -525,10 +629,15 @@ class _AuthScreenState extends State<AuthScreen> {
         _resendSuccess = true;
         _errorText = null;
       });
-    } on AuthException catch (e) {
-      if (mounted) setState(() => _errorText = e.message);
     } catch (e) {
-      if (mounted) setState(() => _errorText = 'Could not update email: $e');
+      if (mounted) {
+        setState(
+          () => _errorText = _friendlyAuthError(
+            e,
+            fallback: 'Could not update email right now. Please try again.',
+          ),
+        );
+      }
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -1379,13 +1488,23 @@ class _AuthScreenState extends State<AuthScreen> {
                                 ),
                               ),
                               InkWell(
-                                onTap: _resending ? null : _resendCode,
+                                onTap: (_resending || _resendCooldownSeconds > 0)
+                                    ? null
+                                    : _resendCode,
                                 child: Text(
-                                  _resending ? 'Sending...' : 'Resend code',
+                                  _resending
+                                      ? 'Sending...'
+                                      : _resendCooldownSeconds > 0
+                                          ? 'Resend in ${_resendCooldownSeconds}s'
+                                          : 'Resend code',
                                   style: BloomTypography.labelMd(
-                                    color: cs.secondary,
+                                    color: _resendCooldownSeconds > 0
+                                        ? cs.onSurfaceVariant
+                                        : cs.secondary,
                                   ).copyWith(
-                                    decoration: TextDecoration.underline,
+                                    decoration: _resendCooldownSeconds > 0
+                                        ? TextDecoration.none
+                                        : TextDecoration.underline,
                                   ),
                                 ),
                               ),

@@ -161,3 +161,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Splash Screen Dark Mode, Instant Offline Startup & Polish** (`lib/screens/splash_screen.dart`, `lib/main.dart`, `test/splash_screen_test.dart`):
   - Converted `IntroSplashScreen` to theme-aware `ColorScheme` tokens (eliminates bright white startup flash in Dark Mode), clamped `minHeight` safely for tiny/split-screen viewports, and added subtle emblem fade-in + status `AnimatedSwitcher` respecting `reducedMotion`.
   - Moved startup connectivity probing to a non-blocking background call so offline launches enter immediately instead of stalling 2–3 seconds, and localized splash status messages (`EN` / `FIL`).
+- **Account Creation & Email Verification Polish** (`lib/screens/auth_screen.dart`, `test/auth_screen_audit_test.dart`):
+  - Replaced raw Dart/Supabase exception strings across Sign In, Sign Up, OTP Verification, Resend, Forgot Password, Change Email, and Google Sign-In with friendly, human-readable error messages.
+  - Added a 60-second cooldown countdown (`Resend in 59s`) on **Resend code**, aligned Sign In & Forgot Password with full `_isValidEmail` validation, and cleared stale OTP error banners as soon as a digit is edited.
