@@ -139,3 +139,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Codemagic iOS Build Pipeline** (`codemagic.yaml`, `.github/workflows/ios-build.yml`):
   - Added `codemagic.yaml` (`ios-unsigned-sideloadly` on `mac_mini_m2`) to build `BloomLPT-unsigned.ipa` for Sideloadly on Codemagic's free tier (500 Mac minutes/month, no credit card required).
   - Switched `.github/workflows/ios-build.yml` to manual `workflow_dispatch` only to avoid failed automatic runs on GitHub billing-locked accounts.
+- **Admin Portal & Mobile Sync 1,500+ Question Scaling** (`admin-web/index.html`, `admin-web/app.js`, `lib/services/supabase_sync_service.dart`):
+  - Replaced the 500-row cap in `admin-web/app.js` and unpaginated mobile CMS query in `SupabaseSyncService.fetchPublishedCmsQuestions` with `.range()` pagination (1,000 rows/page) so 1,500+ questions load with zero truncation.
+  - Added PRC Res. No. 2053(A), s. 2025 pathway metadata fields (`pathway_id`, `exam_level`, `curriculum_version`, `blueprint_version`), separated `BTLEd` / `BTVTEd` / `BPEd` / `BCAEd` / `BECEd` / `BSNEd` specialization options, and added 200-row chunked batching for Bulk Import JSON, Bulk Publish/Archive, and Bulk Delete.

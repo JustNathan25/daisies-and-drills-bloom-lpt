@@ -332,24 +332,34 @@ class SupabaseSyncService {
     final client = _client;
     if (client == null || !isSignedIn) return const [];
     try {
-      var query = client
-          .from('lpt_questions')
-          .select()
-          .eq('review_status', 'published');
-      // Avoid downloading unrelated Secondary specializations
-      if (level == LptLevel.elementary) {
-        query = query.isFilter('major_tag', null);
-      } else if (major != null && major.isNotEmpty) {
-        // Strip characters that could alter PostgREST .or() filter syntax
-        final sanitized = major.replaceAll(_safeMajorTagRegex, '').trim();
-        if (sanitized.isNotEmpty) {
-          query = query.or('major_tag.is.null,major_tag.eq."$sanitized"');
+      const pageSize = 1000;
+      final collected = <LptQuestion>[];
+      var from = 0;
+
+      while (true) {
+        var query = client
+            .from('lpt_questions')
+            .select()
+            .eq('review_status', 'published');
+        // Avoid downloading unrelated Secondary specializations
+        if (level == LptLevel.elementary) {
+          query = query.isFilter('major_tag', null);
+        } else if (major != null && major.isNotEmpty) {
+          // Strip characters that could alter PostgREST .or() filter syntax
+          final sanitized = major.replaceAll(_safeMajorTagRegex, '').trim();
+          if (sanitized.isNotEmpty) {
+            query = query.or('major_tag.is.null,major_tag.eq."$sanitized"');
+          }
         }
+        final rows = await query.range(from, from + pageSize - 1);
+        if (rows.isEmpty) break;
+        collected.addAll(
+          rows.map((r) => LptQuestion.fromCmsJson(Map<String, dynamic>.from(r))),
+        );
+        if (rows.length < pageSize) break;
+        from += pageSize;
       }
-      final rows = await query;
-      return rows
-          .map((r) => LptQuestion.fromCmsJson(Map<String, dynamic>.from(r)))
-          .toList(growable: false);
+      return List<LptQuestion>.unmodifiable(collected);
     } catch (_) {
       return const [];
     }

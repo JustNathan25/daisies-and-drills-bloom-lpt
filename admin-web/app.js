@@ -18,7 +18,15 @@ const SECONDARY_MAJORS = [
   'Social Studies',
   'Values Education',
   'MAPEH',
-  'TLE / TVTEd',
+  'Physical Education',
+  'Culture and Arts Education',
+  'Agriculture and Fishery Arts',
+  'Home Economics',
+  'Information and Communication Technology',
+  'Industrial Arts',
+  'TVTEd',
+  'Early Childhood Education',
+  'Special Needs Education',
 ];
 
 // ==================== Application State ====================
@@ -113,6 +121,10 @@ const el = {
   qMajorTag: document.getElementById('q-major-tag'),
   qTopic: document.getElementById('q-topic'),
   qBloom: document.getElementById('q-bloom'),
+  qExamLevel: document.getElementById('q-exam-level'),
+  qCurriculumVersion: document.getElementById('q-curriculum-version'),
+  qPathwayIds: document.getElementById('q-pathway-ids'),
+  qBlueprintVersion: document.getElementById('q-blueprint-version'),
   qPrompt: document.getElementById('q-prompt'),
   qChoices: [
     document.getElementById('q-choice-0'),
@@ -324,6 +336,25 @@ async function fetchAllUsers() {
   }));
 }
 
+async function fetchAllQuestions() {
+  const pageSize = 1000;
+  const all = [];
+  let from = 0;
+  while (true) {
+    const { data, error } = await supabase
+      .from('lpt_questions')
+      .select('*')
+      .order('updated_at', { ascending: false })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    if (!data || data.length === 0) break;
+    all.push(...data);
+    if (data.length < pageSize) break;
+    from += pageSize;
+  }
+  return all;
+}
+
 async function refreshAllData() {
   el.refreshBtn.disabled = true;
   el.refreshBtn.textContent = 'Refreshing...';
@@ -331,17 +362,13 @@ async function refreshAllData() {
   try {
     const [
       learners,
-      questionsRes,
+      questions,
       reportsRes,
       postsRes,
       commReportsRes,
     ] = await Promise.all([
       fetchAllUsers(),
-      supabase
-        .from('lpt_questions')
-        .select('*')
-        .order('updated_at', { ascending: false })
-        .limit(500),
+      fetchAllQuestions(),
       supabase
         .from('question_reports')
         .select('id,user_id,question_id,reason,details,status,created_at')
@@ -362,7 +389,7 @@ async function refreshAllData() {
     ]);
 
     state.learners = learners;
-    state.questions = questionsRes.data || [];
+    state.questions = questions || [];
     state.questionReports = reportsRes.data || [];
     state.communityPosts = postsRes.data || [];
     state.communityReports = commReportsRes.data || [];
@@ -837,6 +864,12 @@ function openQuestionModal(existing = null, isDuplicate = false) {
     el.qMajorTag.value = existing.major_tag || '';
     el.qTopic.value = existing.topic || '';
     el.qBloom.value = existing.bloom_level || 'apply';
+    el.qExamLevel.value = existing.exam_level || '';
+    el.qCurriculumVersion.value = existing.curriculum_version || '';
+    el.qPathwayIds.value = Array.isArray(existing.pathway_id)
+      ? existing.pathway_id.join(', ')
+      : '';
+    el.qBlueprintVersion.value = existing.blueprint_version || '';
     el.qDifficulty.value = existing.difficulty || 'moderate';
     el.qPrompt.value = existing.prompt || '';
     const choices = Array.isArray(existing.choices) ? existing.choices : [];
@@ -858,6 +891,10 @@ function openQuestionModal(existing = null, isDuplicate = false) {
         : '';
     el.qStatus.value = 'published';
     el.qBloom.value = 'apply';
+    el.qExamLevel.value = '';
+    el.qCurriculumVersion.value = '';
+    el.qPathwayIds.value = '';
+    el.qBlueprintVersion.value = '';
     el.qDifficulty.value = 'moderate';
     el.qCorrect.value = '0';
   }
@@ -877,6 +914,11 @@ async function handleQuestionSave(event) {
   const subject = el.qSubject.value;
   const generatedId = `cms_${subject}_${Date.now()}`;
 
+  const pathwayIds = el.qPathwayIds.value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
   const payload = {
     id: existingId || generatedId,
     subject_name: subject,
@@ -889,6 +931,10 @@ async function handleQuestionSave(event) {
     bloom_level: el.qBloom.value,
     difficulty: el.qDifficulty.value,
     review_status: el.qStatus.value,
+    pathway_id: pathwayIds.length > 0 ? pathwayIds : null,
+    exam_level: el.qExamLevel.value || null,
+    curriculum_version: el.qCurriculumVersion.value || null,
+    blueprint_version: el.qBlueprintVersion.value.trim() || null,
     prompt: el.qPrompt.value.trim(),
     choices: el.qChoices.map((i) => i.value.trim()),
     correct_index: Number(el.qCorrect.value),
@@ -943,6 +989,11 @@ function validateImportJson() {
         typeof item.rationale === 'string' &&
         item.rationale.trim().length >= 5
       ) {
+        const rawPathways = Array.isArray(item.pathway_id)
+          ? item.pathway_id.map((p) => String(p).trim()).filter(Boolean)
+          : typeof item.pathway_id === 'string' && item.pathway_id.trim()
+            ? item.pathway_id.split(',').map((p) => p.trim()).filter(Boolean)
+            : [];
         valid.push({
           id: item.id || `cms_${subject}_${now}_${idx}`,
           subject_name: subject,
@@ -955,6 +1006,14 @@ function validateImportJson() {
           bloom_level: item.bloom_level || 'apply',
           difficulty: item.difficulty || 'moderate',
           review_status: item.review_status || 'published',
+          pathway_id: rawPathways.length > 0 ? rawPathways : null,
+          exam_level: item.exam_level ? String(item.exam_level).trim() : null,
+          curriculum_version: item.curriculum_version
+            ? String(item.curriculum_version).trim()
+            : null,
+          blueprint_version: item.blueprint_version
+            ? String(item.blueprint_version).trim()
+            : null,
           prompt: item.prompt.trim(),
           choices,
           correct_index: correct,
@@ -978,12 +1037,16 @@ async function handleBulkImport() {
     return;
   }
   el.importSubmitBtn.disabled = true;
-  el.importSubmitBtn.textContent = 'Importing...';
+  const batchSize = 200;
   try {
-    const { error } = await supabase
-      .from('lpt_questions')
-      .upsert(validRows, { onConflict: 'id' });
-    if (error) throw error;
+    for (let i = 0; i < validRows.length; i += batchSize) {
+      const batch = validRows.slice(i, i + batchSize);
+      el.importSubmitBtn.textContent = `Importing ${Math.min(i + batch.length, validRows.length)} / ${validRows.length}...`;
+      const { error } = await supabase
+        .from('lpt_questions')
+        .upsert(batch, { onConflict: 'id' });
+      if (error) throw error;
+    }
     el.importBackdrop.classList.add('hidden');
     el.importJsonText.value = '';
     el.importValidationMsg.textContent = '';
@@ -1481,6 +1544,10 @@ el.downloadSampleBtn.addEventListener('click', () => {
       bloom_level: 'apply',
       difficulty: 'moderate',
       review_status: 'published',
+      exam_level: 'Shared',
+      pathway_id: ['beed_current', 'bsed_english'],
+      curriculum_version: 'current',
+      blueprint_version: null,
       prompt:
         'Which classroom assessment strategy best helps learners monitor their own understanding during a lesson?',
       choices: [
@@ -1587,16 +1654,21 @@ el.qSelectAll.addEventListener('change', () => {
 async function runBulkStatusUpdate(newStatus) {
   const ids = Array.from(state.selectedQuestionIds);
   if (ids.length === 0) return;
-  const { error } = await supabase
-    .from('lpt_questions')
-    .update({ review_status: newStatus, updated_at: new Date().toISOString() })
-    .in('id', ids);
-  if (error) {
-    showToast(`Bulk update failed: ${error.message}`);
-  } else {
+  const chunkSize = 200;
+  try {
+    for (let i = 0; i < ids.length; i += chunkSize) {
+      const chunk = ids.slice(i, i + chunkSize);
+      const { error } = await supabase
+        .from('lpt_questions')
+        .update({ review_status: newStatus, updated_at: new Date().toISOString() })
+        .in('id', chunk);
+      if (error) throw error;
+    }
     state.selectedQuestionIds.clear();
     showToast(`${ids.length} questions marked ${newStatus}.`);
     await refreshAllData();
+  } catch (err) {
+    showToast(`Bulk update failed: ${err.message || err}`);
   }
 }
 
@@ -1610,13 +1682,18 @@ el.bulkDeleteBtn.addEventListener('click', async () => {
   const ids = Array.from(state.selectedQuestionIds);
   if (ids.length === 0) return;
   if (!confirm(`Permanently delete ${ids.length} selected questions?`)) return;
-  const { error } = await supabase.from('lpt_questions').delete().in('id', ids);
-  if (error) {
-    showToast(`Bulk delete failed: ${error.message}`);
-  } else {
+  const chunkSize = 200;
+  try {
+    for (let i = 0; i < ids.length; i += chunkSize) {
+      const chunk = ids.slice(i, i + chunkSize);
+      const { error } = await supabase.from('lpt_questions').delete().in('id', chunk);
+      if (error) throw error;
+    }
     state.selectedQuestionIds.clear();
     showToast(`Deleted ${ids.length} questions.`);
     await refreshAllData();
+  } catch (err) {
+    showToast(`Bulk delete failed: ${err.message || err}`);
   }
 });
 

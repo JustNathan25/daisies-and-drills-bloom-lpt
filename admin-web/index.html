@@ -245,16 +245,24 @@
                   <option value="specialization">Specialization</option>
                 </select>
                 <select id="question-major-filter">
-                  <option value="all">All Majors</option>
-                  <option value="English">English</option>
-                  <option value="Filipino">Filipino</option>
-                  <option value="Mathematics">Mathematics</option>
-                  <option value="Biological Science">Biological Science</option>
-                  <option value="Physical Science">Physical Science</option>
-                  <option value="Social Studies">Social Studies</option>
-                  <option value="Values Education">Values Education</option>
-                  <option value="MAPEH">MAPEH</option>
-                  <option value="TLE / TVTEd">TLE / TVTEd</option>
+                  <option value="all">All Specializations</option>
+                  <option value="English">English (BSEd)</option>
+                  <option value="Filipino">Filipino (BSEd)</option>
+                  <option value="Mathematics">Mathematics (BSEd)</option>
+                  <option value="Biological Science">Biological Science (BSEd)</option>
+                  <option value="Physical Science">Physical Science (BSEd)</option>
+                  <option value="Social Studies">Social Studies (BSEd)</option>
+                  <option value="Values Education">Values Education (BSEd)</option>
+                  <option value="MAPEH">MAPEH (BSEd Old)</option>
+                  <option value="Physical Education">Physical Education (BPEd)</option>
+                  <option value="Culture and Arts Education">Culture and Arts Education (BCAEd)</option>
+                  <option value="Agriculture and Fishery Arts">Agriculture and Fishery Arts (BTLEd)</option>
+                  <option value="Home Economics">Home Economics (BTLEd)</option>
+                  <option value="Information and Communication Technology">ICT (BTLEd)</option>
+                  <option value="Industrial Arts">Industrial Arts (BTLEd)</option>
+                  <option value="TVTEd">TVTEd (BTVTEd)</option>
+                  <option value="Early Childhood Education">Early Childhood Education (BECEd / BEEd Old)</option>
+                  <option value="Special Needs Education">Special Needs Education (BSNEd / BEEd Old)</option>
                 </select>
                 <select id="question-status-filter">
                   <option value="all">All Statuses</option>
@@ -425,18 +433,26 @@
             <input id="q-subcategory" type="text" placeholder="e.g., Assessment of Learning" required />
           </div>
           <div class="field">
-            <label for="q-major-tag">Major Tag (only for Specialization)</label>
+            <label for="q-major-tag">Specialization Tag (only for Specialization)</label>
             <select id="q-major-tag">
               <option value="">None (GenEd / ProfEd)</option>
-              <option value="English">English</option>
-              <option value="Filipino">Filipino</option>
-              <option value="Mathematics">Mathematics</option>
-              <option value="Biological Science">Biological Science</option>
-              <option value="Physical Science">Physical Science</option>
-              <option value="Social Studies">Social Studies</option>
-              <option value="Values Education">Values Education</option>
-              <option value="MAPEH">MAPEH</option>
-              <option value="TLE / TVTEd">TLE / TVTEd</option>
+              <option value="English">English (BSEd)</option>
+              <option value="Filipino">Filipino (BSEd)</option>
+              <option value="Mathematics">Mathematics (BSEd)</option>
+              <option value="Biological Science">Biological Science (BSEd)</option>
+              <option value="Physical Science">Physical Science (BSEd)</option>
+              <option value="Social Studies">Social Studies (BSEd)</option>
+              <option value="Values Education">Values Education (BSEd)</option>
+              <option value="MAPEH">MAPEH (BSEd Old)</option>
+              <option value="Physical Education">Physical Education (BPEd)</option>
+              <option value="Culture and Arts Education">Culture and Arts Education (BCAEd)</option>
+              <option value="Agriculture and Fishery Arts">Agriculture and Fishery Arts (BTLEd)</option>
+              <option value="Home Economics">Home Economics (BTLEd)</option>
+              <option value="Information and Communication Technology">ICT (BTLEd)</option>
+              <option value="Industrial Arts">Industrial Arts (BTLEd)</option>
+              <option value="TVTEd">TVTEd (BTVTEd)</option>
+              <option value="Early Childhood Education">Early Childhood Education (BECEd / BEEd Old)</option>
+              <option value="Special Needs Education">Special Needs Education (BSNEd / BEEd Old)</option>
             </select>
           </div>
         </div>
@@ -456,6 +472,37 @@
               <option value="evaluate">Evaluate</option>
               <option value="create">Create</option>
             </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-exam-level">Exam Level (PRC Pathway)</label>
+            <select id="q-exam-level">
+              <option value="">Auto / Unspecified</option>
+              <option value="Elementary">Elementary</option>
+              <option value="Secondary">Secondary</option>
+              <option value="Shared">Shared (All Levels)</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="q-curriculum-version">Curriculum Version (optional)</label>
+            <select id="q-curriculum-version">
+              <option value="">Any / Shared</option>
+              <option value="current">Current Curriculum</option>
+              <option value="old">Old Curriculum</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="field">
+            <label for="q-pathway-ids">Pathway IDs (comma-separated, optional)</label>
+            <input id="q-pathway-ids" type="text" placeholder="e.g., bsed_english, bsed_current_english" />
+          </div>
+          <div class="field">
+            <label for="q-blueprint-version">Blueprint Version (set only after expert review)</label>
+            <input id="q-blueprint-version" type="text" placeholder="Leave blank until validated" />
           </div>
         </div>
 
