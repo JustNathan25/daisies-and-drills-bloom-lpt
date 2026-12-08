@@ -38,13 +38,25 @@ class BloomFeatureSpotlightOverlay extends StatefulWidget {
 }
 
 class _BloomFeatureSpotlightOverlayState
-    extends State<BloomFeatureSpotlightOverlay> {
+    extends State<BloomFeatureSpotlightOverlay> with WidgetsBindingObserver {
   int _index = 0;
   Rect? _targetRect;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _measureCurrent());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeMetrics() {
     WidgetsBinding.instance.addPostFrameCallback((_) => _measureCurrent());
   }
 

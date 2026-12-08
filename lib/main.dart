@@ -1036,7 +1036,7 @@ class _BloomMainShellState extends State<BloomMainShell> {
                       icon: Icons.explore_outlined,
                       title: 'Learn, Practice & Profile',
                       description:
-                          'Jump between 19 PRC reviewers, 435+ topic drills & timed mock exams, and your social study profile anytime.',
+                          'Jump between structured LET reviewers, topic drills & timed mock exams, and your study profile anytime.',
                       padding: 4,
                       borderRadius: 16,
                     ),

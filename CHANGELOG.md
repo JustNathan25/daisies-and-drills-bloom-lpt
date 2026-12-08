@@ -164,3 +164,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Account Creation & Email Verification Polish** (`lib/screens/auth_screen.dart`, `test/auth_screen_audit_test.dart`):
   - Replaced raw Dart/Supabase exception strings across Sign In, Sign Up, OTP Verification, Resend, Forgot Password, Change Email, and Google Sign-In with friendly, human-readable error messages.
   - Added a 60-second cooldown countdown (`Resend in 59s`) on **Resend code**, aligned Sign In & Forgot Password with full `_isValidEmail` validation, and cleared stale OTP error banners as soon as a digit is edited.
+- **Home Dashboard & Spotlight Tutorial Audit Fixes** (`lib/screens/home_screen.dart`, `lib/main.dart`, `lib/widgets/feature_spotlight_tour.dart`):
+  - Updated Home's 0%-progress reviewer card from `Continue Reviewing • 0%` to `Start Your First Reviewer • ~X min read`, guarded "Up Next" drills against empty question pools, and added a gentle pathway-confirmation reminder card when `pathwayNeedsClarification` is true.
+  - Replaced hardcoded `"435+ topic drills"` in Spotlight Tour Step 4 with timeless wording and added `WidgetsBindingObserver.didChangeMetrics()` cutout re-measurement on screen rotation/resize.

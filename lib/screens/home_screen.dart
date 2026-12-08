@@ -45,13 +45,49 @@ class HomeDashboardScreen extends StatelessWidget {
   final GlobalKey? dailyGoalTourKey;
   final GlobalKey? upNextTourKey;
 
+  void _startGuardedQuiz(
+    BuildContext context, {
+    required String quizKey,
+    required String title,
+    required String subtitle,
+    required List<LptQuestion> questions,
+    required QuizMode mode,
+    LptSubject? subject,
+  }) {
+    if (questions.isEmpty) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              appState.tr(
+                'No questions are available for this topic yet. Try another subject in Practice.',
+                'Wala pang available na tanong sa paksang ito. Subukan ang ibang paksa sa Practice.',
+              ),
+            ),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      return;
+    }
+    onStartQuiz(
+      quizKey: quizKey,
+      title: title,
+      subtitle: subtitle,
+      questions: questions,
+      mode: mode,
+      subject: subject,
+    );
+  }
+
   void _runRecommendation(
     BuildContext context,
     StudyRecommendation rec,
   ) {
     switch (rec.type) {
       case RecommendationType.reviewMistakes:
-        onStartQuiz(
+        _startGuardedQuiz(
+          context,
           quizKey: 'review_mistakes',
           title: 'Review Missed Questions',
           subtitle: 'Targeted Mistake Practice',
@@ -59,7 +95,8 @@ class HomeDashboardScreen extends StatelessWidget {
           mode: QuizMode.practice,
         );
       case RecommendationType.spacedRepetition:
-        onStartQuiz(
+        _startGuardedQuiz(
+          context,
           quizKey: 'spaced_review',
           title: 'Spaced Review',
           subtitle: 'Due Today',
@@ -82,7 +119,8 @@ class HomeDashboardScreen extends StatelessWidget {
                 appState.studyPhase == ExamStudyPhase.finalCrunch
             ? QuizMode.timedDrill
             : QuizMode.practice;
-        onStartQuiz(
+        _startGuardedQuiz(
+          context,
           quizKey: 'subject_${subj.name}',
           title: '${subj.shortLabel} Focus Practice',
           subtitle: '${subj.fullLabel} • ${appState.studyPhase.label}',
@@ -97,7 +135,8 @@ class HomeDashboardScreen extends StatelessWidget {
             ? QuizMode.timedDrill
             : QuizMode.practice;
         final qs = appState.buildAdaptiveDrill(subject: subj, count: count);
-        onStartQuiz(
+        _startGuardedQuiz(
+          context,
           quizKey: 'starter_${subj?.name ?? 'mix'}_$count',
           title: rec.title,
           subtitle: subj?.fullLabel ?? appState.level.label,
@@ -292,6 +331,42 @@ class HomeDashboardScreen extends StatelessWidget {
                             )
                           : const SizedBox.shrink(),
                     ),
+
+                    if (appState.pathwayNeedsClarification) ...[
+                      BloomCard(
+                        onTap: onOpenProfile,
+                        padding: const EdgeInsets.all(BloomSpacing.md),
+                        backgroundColor: cs.primaryContainer,
+                        borderColor: BloomColors.primary,
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.school_outlined,
+                              size: 19,
+                              color: cs.onPrimaryContainer,
+                            ),
+                            const SizedBox(width: BloomSpacing.sm),
+                            Expanded(
+                              child: Text(
+                                appState.tr(
+                                  'Confirm your LET degree & specialization in Profile → Settings when ready.',
+                                  'Kumpirmahin ang iyong kurso at espesyalisasyon sa Profile → Settings kapag handa na.',
+                                ),
+                                style: BloomTypography.labelMd(
+                                  color: cs.onPrimaryContainer,
+                                ),
+                              ),
+                            ),
+                            Icon(
+                              Icons.chevron_right_rounded,
+                              size: 18,
+                              color: cs.onPrimaryContainer,
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.md),
+                    ],
 
                     if (appState.isPreviewMode) ...[
                       BloomCard(
@@ -496,17 +571,24 @@ class HomeDashboardScreen extends StatelessWidget {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    appState.tr(
-                                      'Continue Reviewing',
-                                      'Ituloy ang Pagbabalik-aral',
-                                    ),
+                                    continueMod.progress > 0
+                                        ? appState.tr(
+                                            'Continue Reviewing',
+                                            'Ituloy ang Pagbabalik-aral',
+                                          )
+                                        : appState.tr(
+                                            'Start Your First Reviewer',
+                                            'Simulan ang Unang Reviewer',
+                                          ),
                                     style: BloomTypography.titleMd(
                                       color: cs.secondary,
                                     ),
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    '${continueMod.title} • ${(continueMod.progress * 100).round()}%',
+                                    continueMod.progress > 0
+                                        ? '${continueMod.title} • ${(continueMod.progress * 100).round()}%'
+                                        : '${continueMod.title} • ~${continueMod.readMinutes} min read',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: BloomTypography.bodyMd(
