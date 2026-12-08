@@ -497,7 +497,7 @@ html {
     min-height: 500vh;
   }
   .features-sticky-stage {
-    position: sticky;
+    position: sticky !important;
     top: 72px;
     height: calc(100svh - 72px);
     display: flex;
