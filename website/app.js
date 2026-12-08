@@ -837,4 +837,44 @@
       notifyEmail.value = '';
     });
   }
+
+  /* =========================================================================
+   * 10. SMOOTH SCROLL-REVEAL TRANSITIONS & TOP READING PROGRESS BAR
+   * ========================================================================= */
+  const revealEls = Array.from(document.querySelectorAll('.reveal'));
+  if (revealEls.length) {
+    if (reducedMotion || !('IntersectionObserver' in window)) {
+      revealEls.forEach((el) => el.classList.add('is-revealed'));
+    } else {
+      const revealObserver = new IntersectionObserver(
+        (entries, obs) => {
+          entries.forEach((entry) => {
+            if (!entry.isIntersecting) return;
+            const el = entry.target;
+            const delay = parseInt(el.getAttribute('data-delay') || '0', 10);
+            if (delay > 0) {
+              el.style.transitionDelay = `${delay}ms`;
+            }
+            el.classList.add('is-revealed');
+            obs.unobserve(el);
+          });
+        },
+        { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+      );
+      revealEls.forEach((el) => revealObserver.observe(el));
+    }
+  }
+
+  const scrollProgress = document.getElementById('scroll-progress');
+  if (scrollProgress) {
+    function updateScrollProgress() {
+      const doc = document.documentElement;
+      const maxScroll = doc.scrollHeight - window.innerHeight;
+      const pct = maxScroll > 0 ? Math.min(100, Math.max(0, (window.scrollY / maxScroll) * 100)) : 0;
+      scrollProgress.style.width = `${pct.toFixed(1)}%`;
+    }
+    window.addEventListener('scroll', updateScrollProgress, { passive: true });
+    window.addEventListener('resize', updateScrollProgress, { passive: true });
+    updateScrollProgress();
+  }
 })();

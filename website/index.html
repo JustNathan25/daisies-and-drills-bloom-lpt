@@ -117,6 +117,9 @@
 </head>
 <body class="bg-surface text-on-surface antialiased">
 
+  <!-- Smooth Top Scroll Progress Indicator -->
+  <div id="scroll-progress" aria-hidden="true"></div>
+
   <!-- Custom Interactive Cursor: Daisy Flower (Default) -> Power Drill (On Buttons & Interactive Elements) -->
   <div id="bloom-cursor" aria-hidden="true">
     <!-- Daisy Flower SVG Cursor -->
@@ -157,8 +160,8 @@
   <div class="min-h-screen flex flex-col bg-surface relative overflow-x-hidden">
 
     <!-- Floating Pill Navigation (App-Native Vibe — Responsive Desktop & Mobile) -->
-    <header class="sticky top-0 z-40 px-3 md:px-gutter-xl pt-3 md:pt-gutter-lg pb-2 md:pb-gutter-sm bg-primary">
-      <div class="max-w-6xl mx-auto bg-surface-container-lowest border-2 border-secondary rounded-full px-3 md:px-gutter-lg py-2 md:py-gutter-sm flex items-center justify-between gap-2 md:gap-gutter-md shadow-[0_4px_18px_rgba(58,29,12,0.10)]">
+    <header class="sticky top-0 z-40 px-3 md:px-gutter-xl pt-2.5 pb-1.5 bg-primary">
+      <div class="max-w-6xl mx-auto bg-surface-container-lowest border-2 border-secondary rounded-full px-3 md:px-gutter-lg py-1.5 md:py-2 flex items-center justify-between gap-2 md:gap-gutter-md shadow-[0_4px_18px_rgba(58,29,12,0.10)]">
         <a href="#top" class="flex items-center gap-2 md:gap-gutter-sm pl-0.5 md:pl-1 min-w-0">
           <img src="./assets/bloom_logo.png" alt="Daisies &amp; Drills: Bloom LPT official logo" class="w-8 h-8 md:w-9 md:h-9 rounded-full object-cover border border-outline-variant bg-surface-container-lowest shrink-0">
           <div class="flex flex-col min-w-0">
@@ -214,8 +217,8 @@
 
     <main id="top" class="flex-1 flex flex-col">
 
-      <!-- HERO STAGE: Sunflower-Yellow Canvas + 30% Mouse-Interactive Daisies & Drills + 3-Part App Collage -->
-      <section class="relative bg-primary border-b-2 border-secondary overflow-hidden pt-5 md:pt-8 pb-8 md:pb-0">
+      <!-- HERO STAGE: Full-Viewport Responsive Sunflower-Yellow Canvas + 30% Animated Motifs + Larger Student Cutout + Cards -->
+      <section class="hero-stage relative bg-primary border-b-2 border-secondary overflow-hidden pt-3 md:pt-4 pb-6 lg:pb-0 flex flex-col justify-between">
         <!-- Animated Daisy & Drill Background Layer (30% Opacity, Mouse-Interactive) -->
         <div class="interactive-bg-layer absolute inset-0 z-0" aria-hidden="true">
           <!-- Top-Left White Daisy -->
@@ -263,40 +266,42 @@
           </svg>
         </div>
 
-        <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col items-center text-center gap-gutter-md md:gap-gutter-lg">
-          <span class="inline-flex items-center gap-gutter-xs px-3.5 md:px-4 py-1 md:py-1.5 rounded-full bg-secondary text-on-secondary font-label text-label-sm md:text-label-md">
-            PRC Res. No. 2053(A) Ready • 8 Degrees • 17 Specializations
-          </span>
+        <div class="relative z-10 max-w-6xl w-full mx-auto px-4 md:px-gutter-xl flex-1 flex flex-col items-center justify-between text-center gap-3 md:gap-4">
+          <div class="flex flex-col items-center gap-2.5 md:gap-3 pt-1">
+            <span class="reveal inline-flex items-center gap-gutter-xs px-3.5 md:px-4 py-1 rounded-full bg-secondary text-on-secondary font-label text-label-sm md:text-label-md" data-delay="0">
+              PRC Res. No. 2053(A) Ready • 8 Degrees • 17 Specializations
+            </span>
 
-          <h1 class="font-display text-headline-lg md:text-display-lg text-secondary max-w-2xl text-balance">
-            Bloom into a Licensed Professional Teacher, 15 minutes a day.
-          </h1>
+            <h1 class="reveal font-display text-[26px] leading-[31px] sm:text-[32px] sm:leading-[38px] lg:text-[38px] lg:leading-[43px] tracking-[-0.5px] font-bold text-secondary max-w-2xl text-balance" data-delay="80">
+              Bloom into a Licensed Professional Teacher, 15 minutes a day.
+            </h1>
 
-          <p class="font-body text-body-md md:text-body-lg text-on-primary max-w-xl text-pretty">
-            Offline-first LET 2026–2027 drills with plain-language rationales, auto-saved mock exams, and a pure-text study feed built for BEEd, BSEd, BECEd, BSNEd, BPEd, BCAEd, BTLEd &amp; BTVTEd educators.
-          </p>
+            <p class="reveal font-body text-body-md md:text-[15px] md:leading-[22px] text-on-primary max-w-xl text-pretty" data-delay="140">
+              Offline-first LET 2026–2027 drills with plain-language rationales, auto-saved mock exams, and a pure-text study feed built for all 8 Teacher Education degrees.
+            </p>
 
-          <div class="flex flex-wrap items-center justify-center gap-gutter-sm md:gap-gutter-md pt-1">
-            <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-secondary text-on-secondary px-5 md:px-6 py-2.5 md:py-3 rounded-full font-label text-label-md md:text-label-lg shadow-[0_4px_14px_rgba(58,29,12,0.18)] transition-colors duration-state-change hover:bg-secondary/90">
-              <span class="material-symbols-outlined text-title-md md:text-title-lg" aria-hidden="true">download</span>
-              <span>Download App</span>
-            </button>
-            <a href="#experience" class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-surface-container-lowest text-secondary border-2 border-secondary px-5 md:px-6 py-2.5 md:py-3 rounded-full font-label text-label-md md:text-label-lg transition-colors duration-state-change hover:bg-primary-container">
-              <span>Explore Inside</span>
-            </a>
+            <div class="reveal flex flex-wrap items-center justify-center gap-gutter-sm md:gap-gutter-md pt-0.5" data-delay="200">
+              <button type="button" data-download-trigger class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-secondary text-on-secondary px-5 md:px-6 py-2.5 rounded-full font-label text-label-md md:text-label-lg shadow-[0_4px_14px_rgba(58,29,12,0.18)] transition-colors duration-state-change hover:bg-secondary/90">
+                <span class="material-symbols-outlined text-title-md md:text-title-lg" aria-hidden="true">download</span>
+                <span>Download App</span>
+              </button>
+              <a href="#experience" class="inline-flex items-center justify-center gap-gutter-xs md:gap-gutter-sm bg-surface-container-lowest text-secondary border-2 border-secondary px-5 md:px-6 py-2.5 rounded-full font-label text-label-md md:text-label-lg transition-colors duration-state-change hover:bg-primary-container">
+                <span>Explore Inside</span>
+              </a>
+            </div>
           </div>
 
-          <!-- 3-Part App Collage Stage (Matches Mobile Cutout-First & Desktop 3-Column Layout) -->
-          <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-end pt-2 md:pt-gutter-lg">
+          <!-- 3-Part App Collage Stage (Full-Fit on Any Device, Larger Responsive Student Cutout) -->
+          <div class="w-full grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-5 items-end pt-1">
 
-            <!-- Center Cutout Filipina Educ Student (First on Mobile, Middle on Desktop) -->
-            <div class="order-1 lg:order-2 lg:col-span-4 flex justify-center">
-              <img src="./assets/filipina_educ_cutout.png" alt="Smiling Filipina college education student in uniform holding a yellow folder" class="w-56 md:w-72 lg:w-80 object-contain drop-shadow-[0_12px_24px_rgba(58,29,12,0.18)] select-none">
+            <!-- Center Cutout Filipina Educ Student (Larger & Responsive across Mobile/Tablet/Desktop) -->
+            <div class="reveal reveal-scale order-1 lg:order-2 lg:col-span-4 flex justify-center items-end relative" data-delay="220">
+              <img src="./assets/filipina_educ_cutout.png" alt="Smiling Filipina college education student in uniform holding a yellow folder" class="hero-student-img block drop-shadow-[0_14px_26px_rgba(58,29,12,0.20)] select-none">
             </div>
 
             <!-- Left Floating Live App Drill Card -->
-            <div class="order-2 lg:order-1 lg:col-span-4 lg:pb-8">
-              <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg text-left flex flex-col gap-gutter-md shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
+            <div class="reveal reveal-left order-2 lg:order-1 lg:col-span-4 lg:pb-5" data-delay="280">
+              <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-4 text-left flex flex-col gap-2.5 shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
                 <div class="flex items-center justify-between gap-gutter-sm">
                   <span id="hero-drill-tag" class="px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">ProfEd • Daily Drill</span>
                   <span id="hero-drill-counter" class="font-metric text-label-md text-secondary tabular-nums">Q1 / 5</span>
@@ -304,11 +309,11 @@
                 <p id="hero-drill-prompt" class="font-title text-title-md text-secondary text-pretty">
                   Which Republic Act is the Magna Carta for Public School Teachers?
                 </p>
-                <div id="hero-drill-options" class="flex flex-col gap-gutter-xs">
+                <div id="hero-drill-options" class="flex flex-col gap-1.5">
                   <!-- Rendered dynamically by app.js -->
                 </div>
-                <div class="flex items-center justify-between gap-2 pt-1">
-                  <p id="hero-mini-note" class="font-body text-body-md text-on-surface-variant text-pretty flex-1">
+                <div class="flex items-center justify-between gap-2 pt-0.5">
+                  <p id="hero-mini-note" class="font-body text-[13px] leading-[18px] text-on-surface-variant text-pretty flex-1">
                     Pick an answer to preview instant rationales.
                   </p>
                   <button type="button" id="hero-next-q" class="shrink-0 inline-flex items-center gap-1 px-3 py-1.5 rounded-full bg-surface-container-low border border-outline-variant font-label text-label-sm text-secondary hover:bg-primary-container transition-colors">
@@ -320,8 +325,8 @@
             </div>
 
             <!-- Right Floating Bloom Feed Card -->
-            <div class="order-3 lg:order-3 lg:col-span-4 lg:pb-8">
-              <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg text-left flex flex-col gap-gutter-md shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
+            <div class="reveal reveal-right order-3 lg:order-3 lg:col-span-4 lg:pb-5" data-delay="320">
+              <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-4 text-left flex flex-col gap-2.5 shadow-[0_8px_24px_rgba(58,29,12,0.14)]">
                 <div class="flex items-center justify-between gap-gutter-sm">
                   <div class="flex items-center gap-gutter-xs">
                     <span id="hero-feed-avatar" class="inline-flex items-center justify-center w-7 h-7 rounded-full bg-secondary text-on-secondary font-headline text-label-sm">JR</span>
@@ -385,7 +390,7 @@
 
         <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
           <!-- Left: 4 Interactive Chapter Selectors -->
-          <div class="lg:col-span-5 flex flex-col gap-gutter-md">
+          <div class="reveal reveal-left lg:col-span-5 flex flex-col gap-gutter-md">
             <h2 class="font-headline text-headline-lg text-secondary">
               How Bloom LPT feels on your phone
             </h2>
@@ -427,7 +432,7 @@
           </div>
 
           <!-- Right: Live App Stage Card -->
-          <div class="lg:col-span-7">
+          <div class="reveal reveal-right lg:col-span-7" data-delay="120">
             <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_10px_28px_rgba(58,29,12,0.08)] flex flex-col gap-gutter-lg">
               <div class="flex items-center justify-between gap-gutter-md pb-gutter-md border-b border-outline-variant">
                 <div class="flex items-center gap-gutter-sm">
@@ -489,7 +494,7 @@
         </div>
 
         <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-gutter-xl">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+          <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
             <div>
               <span class="font-label text-label-md text-secondary">PRC Resolution No. 2053(A), s. 2025</span>
               <h2 class="font-headline text-headline-lg text-secondary">
@@ -507,7 +512,7 @@
           </div>
 
           <!-- Selected Pathway Details Card -->
-          <div class="bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_6px_20px_rgba(58,29,12,0.06)] grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center">
+          <div class="reveal reveal-scale bg-surface-container-lowest border-2 border-secondary rounded-xl p-gutter-lg md:p-gutter-xl shadow-[0_6px_20px_rgba(58,29,12,0.06)] grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-center" data-delay="100">
             <div class="lg:col-span-7 flex flex-col gap-gutter-sm">
               <div class="flex flex-wrap items-center gap-2">
                 <span id="pw-code" class="px-3 py-1 rounded-full bg-primary text-on-primary border border-secondary font-metric text-label-md">BSEd</span>
@@ -556,7 +561,7 @@
         </div>
 
         <div class="relative z-10 max-w-6xl mx-auto px-4 md:px-gutter-xl flex flex-col gap-gutter-xl">
-          <div class="flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
+          <div class="reveal flex flex-col md:flex-row md:items-end justify-between gap-gutter-md">
             <div>
               <span class="font-label text-label-md text-primary">Interactive LET 2026–2027 Reviewer</span>
               <h2 class="font-headline text-headline-lg text-on-secondary">
@@ -577,7 +582,7 @@
             </div>
           </div>
 
-          <div id="flashcard-grid" class="grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch">
+          <div id="flashcard-grid" class="reveal grid grid-cols-1 md:grid-cols-3 gap-gutter-lg items-stretch" data-delay="120">
             <!-- Rendered dynamically by app.js from real LET 2026–2027 items -->
           </div>
         </div>
@@ -585,7 +590,7 @@
 
       <!-- CURRENT APP STATUS & BETA VOICES + FINAL CTA -->
       <section id="community" class="max-w-6xl mx-auto w-full px-4 md:px-gutter-xl py-14 grid grid-cols-1 lg:grid-cols-12 gap-gutter-lg items-stretch">
-        <article class="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <article class="reveal lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="0">
           <div class="flex flex-col gap-gutter-sm">
             <span class="self-start px-2.5 py-0.5 rounded-full bg-success-container text-on-success-container font-label text-label-sm">Live in Current Build</span>
             <h3 class="font-title text-title-lg text-secondary">Offline-First Android &amp; iOS Beta</h3>
@@ -599,7 +604,7 @@
           </div>
         </article>
 
-        <article class="lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <article class="reveal lg:col-span-4 bg-surface-container-lowest border border-outline-variant rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="120">
           <div class="flex flex-col gap-gutter-sm">
             <span class="self-start px-2.5 py-0.5 rounded-full bg-primary-container text-on-primary-container font-label text-label-sm">In LPT Expert Validation</span>
             <h3 class="font-title text-title-lg text-secondary">1,500 Original LET 2026–2027 Items</h3>
@@ -613,7 +618,7 @@
           </div>
         </article>
 
-        <div class="lg:col-span-4 bg-primary border-2 border-secondary rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg">
+        <div class="reveal reveal-scale lg:col-span-4 bg-primary border-2 border-secondary rounded-xl p-gutter-xl flex flex-col justify-between gap-gutter-lg" data-delay="220">
           <div class="flex flex-col gap-gutter-xs">
             <h2 class="font-headline text-headline-md text-secondary">
               Ready to bloom?
