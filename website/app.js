@@ -1351,4 +1351,20 @@
     window.addEventListener('resize', updateScrollProgress, { passive: true });
     updateScrollProgress();
   }
+
+  /* =========================================================================
+   * 11. MINI DAISY BACK-TO-TOP BUTTON (Lower Right)
+   * ========================================================================= */
+  const backToTopBtn = document.getElementById('back-to-top-btn');
+  if (backToTopBtn) {
+    function syncBackToTop() {
+      backToTopBtn.classList.toggle('is-visible', window.scrollY > 320);
+    }
+    backToTopBtn.addEventListener('click', (e) => {
+      spawnPetalBurst(e.clientX, e.clientY, 6);
+      window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+    });
+    window.addEventListener('scroll', syncBackToTop, { passive: true });
+    syncBackToTop();
+  }
 })();
