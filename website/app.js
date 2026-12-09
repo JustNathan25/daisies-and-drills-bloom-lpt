@@ -1183,7 +1183,7 @@
     },
     {
       q: 'How does the PRC Weighted Rating & 50% Floor Rule work in the app?',
-      a: 'Instead of a flat raw score, Bloom LPT grades BEEd at 40% GenEd / 60% ProfEd and Secondary degrees at 20% GenEd / 40% ProfEd / 40% Major, while checking that no subject falls below 50%. We also enforce a 2-Retake Review Lock so you actually study your rationales before retaking.'
+      a: 'Instead of a flat raw score, Bloom LPT grades BEEd at 40% GenEd / 60% ProfEd and Secondary degrees at 20% GenEd / 40% ProfEd / 40% Major, while flagging any subject below 50%. You can review full explanations and retake quizzes anytime—with First, Latest, and Best attempt scores tracked separately.'
     },
     {
       q: 'Why does Bloom LPT allow only one active device login at a time?',
