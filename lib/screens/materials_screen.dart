@@ -85,6 +85,8 @@ class _StudyModuleReaderSheet extends StatefulWidget {
 
 class _StudyModuleReaderSheetState extends State<_StudyModuleReaderSheet> {
   bool _restoredOffset = false;
+  final Set<int> _flippedCards = <int>{};
+  final Map<int, int> _quickCheckAnswers = <int, int>{};
 
   void _restoreScrollIfNeeded(ScrollController controller) {
     if (_restoredOffset || widget.initialScrollOffset <= 0) return;
@@ -99,6 +101,17 @@ class _StudyModuleReaderSheetState extends State<_StudyModuleReaderSheet> {
     });
   }
 
+  void _syncInteractiveProgress(StudyModule module) {
+    final totalInteractive =
+        module.flashcards.length + module.quickChecks.length;
+    if (totalInteractive == 0 || module.isCompleted) return;
+    final done = _flippedCards.length + _quickCheckAnswers.length;
+    final computed = (0.25 + (done / totalInteractive) * 0.7).clamp(0.25, 0.95);
+    if (computed > module.progress) {
+      widget.appState.updateModuleProgress(module.id, computed);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -107,11 +120,24 @@ class _StudyModuleReaderSheetState extends State<_StudyModuleReaderSheet> {
         final cs = Theme.of(context).colorScheme;
         final module = widget.appState.moduleById(widget.moduleId) ??
             widget.fallbackModule;
+        final totalInteractive =
+            module.flashcards.length + module.quickChecks.length;
+        final completedInteractive =
+            _flippedCards.length + _quickCheckAnswers.length;
+        final allChecksAnswered = module.quickChecks.isNotEmpty &&
+            _quickCheckAnswers.length == module.quickChecks.length;
+        final correctChecks = _quickCheckAnswers.entries
+            .where(
+              (e) =>
+                  e.key < module.quickChecks.length &&
+                  module.quickChecks[e.key].correctIndex == e.value,
+            )
+            .length;
 
         return DraggableScrollableSheet(
-          initialChildSize: 0.82,
+          initialChildSize: 0.88,
           minChildSize: 0.5,
-          maxChildSize: 0.94,
+          maxChildSize: 0.96,
           expand: false,
           builder: (_, scrollController) {
             _restoreScrollIfNeeded(scrollController);
@@ -150,20 +176,24 @@ class _StudyModuleReaderSheetState extends State<_StudyModuleReaderSheet> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 10,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: cs.primaryContainer,
-                            borderRadius:
-                                BorderRadius.circular(BloomRadius.full),
-                          ),
-                          child: Text(
-                            module.moduleLabel,
-                            style: BloomTypography.labelMd(
-                              color: cs.onPrimaryContainer,
+                        Flexible(
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: cs.primaryContainer,
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.full),
+                            ),
+                            child: Text(
+                              '${module.moduleLabel} • ${module.lessonMetaLabel}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: BloomTypography.labelMd(
+                                color: cs.onPrimaryContainer,
+                              ),
                             ),
                           ),
                         ),
@@ -193,32 +223,81 @@ class _StudyModuleReaderSheetState extends State<_StudyModuleReaderSheet> {
                       module.summary,
                       style: BloomTypography.bodyLg(color: cs.onSurfaceVariant),
                     ),
+
+                    // Live Active-Learning Progress Strip
+                    if (totalInteractive > 0) ...[
+                      const SizedBox(height: BloomSpacing.md),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 8,
+                        ),
+                        decoration: BoxDecoration(
+                          color: cs.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(BloomRadius.md),
+                          border: Border.all(color: cs.outlineVariant),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              Icons.auto_awesome_outlined,
+                              size: 16,
+                              color: cs.secondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Active Recall Progress: $completedInteractive / $totalInteractive steps',
+                                style: BloomTypography.labelMd(
+                                  color: cs.secondary,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${((completedInteractive / totalInteractive) * 100).round()}%',
+                              style: BloomTypography.metricMd(
+                                color: cs.secondary,
+                              ).copyWith(fontSize: 13),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // 1. CORE CONCEPTS
                     const SizedBox(height: BloomSpacing.xl),
                     Text(
-                      'Key Concepts & Definitions',
+                      '1. Core Concepts & High-Yield Facts',
                       style: BloomTypography.titleLg(color: cs.onSurface),
                     ),
                     const SizedBox(height: BloomSpacing.md),
-                    ...module.keyPoints.map(
-                      (point) => Padding(
-                        padding: const EdgeInsets.only(bottom: BloomSpacing.md),
+                    ...module.keyPoints.asMap().entries.map(
+                      (entry) => Padding(
+                        padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
                         child: BloomCard(
                           padding: const EdgeInsets.all(BloomSpacing.md),
                           child: Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.only(top: 2),
-                                child: Icon(
-                                  Icons.local_florist,
-                                  size: 16,
-                                  color: cs.secondary,
+                              Container(
+                                width: 24,
+                                height: 24,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: cs.primaryContainer,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: Text(
+                                  '${entry.key + 1}',
+                                  style: BloomTypography.labelSm(
+                                    color: cs.onPrimaryContainer,
+                                  ).copyWith(fontWeight: FontWeight.w700),
                                 ),
                               ),
                               const SizedBox(width: BloomSpacing.md),
                               Expanded(
                                 child: Text(
-                                  point,
+                                  entry.value,
                                   style: BloomTypography.bodyMd(
                                     color: cs.onSurface,
                                   ),
@@ -229,36 +308,420 @@ class _StudyModuleReaderSheetState extends State<_StudyModuleReaderSheet> {
                         ),
                       ),
                     ),
-                    if (widget.topicQs.isNotEmpty) ...[
-                      const SizedBox(height: BloomSpacing.sm),
+
+                    // 2. SIDE-BY-SIDE COMPARISONS ("Don't Confuse These!")
+                    if (module.comparisons.isNotEmpty) ...[
+                      const SizedBox(height: BloomSpacing.lg),
                       Text(
-                        'Example Board Application',
+                        '2. Don’t Confuse These!',
                         style: BloomTypography.titleLg(color: cs.onSurface),
                       ),
                       const SizedBox(height: BloomSpacing.sm),
+                      ...module.comparisons.map(
+                        (row) => Padding(
+                          padding:
+                              const EdgeInsets.only(bottom: BloomSpacing.sm),
+                          child: BloomCard(
+                            backgroundColor: cs.surfaceContainerLow,
+                            padding: const EdgeInsets.all(BloomSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: cs.primaryContainer,
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.sm,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          row.leftLabel,
+                                          textAlign: TextAlign.center,
+                                          style: BloomTypography.labelMd(
+                                            color: cs.onPrimaryContainer,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                    Padding(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 8,
+                                      ),
+                                      child: Text(
+                                        'vs',
+                                        style: BloomTypography.labelSm(
+                                          color: cs.onSurfaceVariant,
+                                        ),
+                                      ),
+                                    ),
+                                    Expanded(
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 5,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: cs.secondary,
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.sm,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          row.rightLabel,
+                                          textAlign: TextAlign.center,
+                                          style: BloomTypography.labelMd(
+                                            color: cs.onSecondary,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: BloomSpacing.sm),
+                                Text(
+                                  row.keyDifference,
+                                  style: BloomTypography.bodyMd(
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+
+                    // 3. MEMORY MNEMONIC ANCHOR
+                    if (module.mnemonicBody != null) ...[
+                      const SizedBox(height: BloomSpacing.lg),
                       BloomCard(
-                        backgroundColor: cs.surfaceContainerLow,
+                        backgroundColor: cs.primaryContainer,
+                        borderColor: BloomColors.primary,
                         padding: const EdgeInsets.all(BloomSpacing.md),
-                        child: Column(
+                        child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Text(
-                              widget.topicQs.first.prompt,
-                              style:
-                                  BloomTypography.titleMd(color: cs.onSurface),
+                            Icon(
+                              Icons.lightbulb_outline_rounded,
+                              size: 22,
+                              color: cs.onPrimaryContainer,
                             ),
-                            const SizedBox(height: BloomSpacing.xs),
-                            Text(
-                              'Key Takeaway: ${widget.topicQs.first.rationale}',
-                              style: BloomTypography.bodyMd(
-                                color: cs.onSurfaceVariant,
+                            const SizedBox(width: BloomSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    module.mnemonicTitle ?? 'Memory Mnemonic',
+                                    style: BloomTypography.titleMd(
+                                      color: cs.onPrimaryContainer,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    module.mnemonicBody!,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onPrimaryContainer,
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ],
                         ),
                       ),
                     ],
-                    const SizedBox(height: BloomSpacing.xl),
+
+                    // 4. WATCH OUT: COMMON LET TRAP
+                    if (module.examTrap != null) ...[
+                      const SizedBox(height: BloomSpacing.md),
+                      BloomCard(
+                        backgroundColor: cs.errorContainer.withValues(alpha: 0.65),
+                        borderColor: cs.error.withValues(alpha: 0.35),
+                        padding: const EdgeInsets.all(BloomSpacing.md),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.warning_amber_rounded,
+                              size: 22,
+                              color: cs.onErrorContainer,
+                            ),
+                            const SizedBox(width: BloomSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Watch Out: Common LET Trap',
+                                    style: BloomTypography.titleMd(
+                                      color: cs.onErrorContainer,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    module.examTrap!,
+                                    style: BloomTypography.bodyMd(
+                                      color: cs.onErrorContainer,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    // 5. ACTIVE RECALL FLASHCARDS (Tap to Flip)
+                    if (module.flashcards.isNotEmpty) ...[
+                      const SizedBox(height: BloomSpacing.xl),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '3. Tap-to-Flip Flashcards',
+                            style: BloomTypography.titleLg(color: cs.onSurface),
+                          ),
+                          Text(
+                            '${_flippedCards.length} / ${module.flashcards.length} flipped',
+                            style: BloomTypography.labelMd(
+                              color: cs.onSurfaceVariant,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: BloomSpacing.sm),
+                      ...module.flashcards.asMap().entries.map((entry) {
+                        final idx = entry.key;
+                        final card = entry.value;
+                        final flipped = _flippedCards.contains(idx);
+                        return Padding(
+                          padding:
+                              const EdgeInsets.only(bottom: BloomSpacing.sm),
+                          child: BloomCard(
+                            onTap: () {
+                              setState(() {
+                                if (flipped) {
+                                  _flippedCards.remove(idx);
+                                } else {
+                                  _flippedCards.add(idx);
+                                }
+                              });
+                              _syncInteractiveProgress(module);
+                            },
+                            backgroundColor: flipped
+                                ? BloomColors.successContainer
+                                : cs.surfaceContainerLowest,
+                            borderColor: flipped
+                                ? BloomColors.success.withValues(alpha: 0.45)
+                                : cs.outlineVariant,
+                            padding: const EdgeInsets.all(BloomSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(
+                                      flipped
+                                          ? 'ANSWER • Card ${idx + 1}'
+                                          : 'RECALL • Card ${idx + 1}',
+                                      style: BloomTypography.labelSm(
+                                        color: flipped
+                                            ? BloomColors.onSuccessContainer
+                                            : cs.onSurfaceVariant,
+                                      ).copyWith(fontWeight: FontWeight.w700),
+                                    ),
+                                    Icon(
+                                      Icons.flip_rounded,
+                                      size: 16,
+                                      color: flipped
+                                          ? BloomColors.onSuccessContainer
+                                          : cs.secondary,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  flipped ? card.back : card.front,
+                                  style: (flipped
+                                          ? BloomTypography.bodyMd(
+                                              color: BloomColors
+                                                  .onSuccessContainer,
+                                            )
+                                          : BloomTypography.titleMd(
+                                              color: cs.onSurface,
+                                            )),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  flipped
+                                      ? 'Tap to hide answer'
+                                      : 'Tap to reveal answer',
+                                  style: BloomTypography.labelSm(
+                                    color: flipped
+                                        ? BloomColors.onSuccessContainer
+                                            .withValues(alpha: 0.75)
+                                        : cs.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+
+                    // 6. INLINE QUICK CHECK MINI-QUIZ
+                    if (module.quickChecks.isNotEmpty) ...[
+                      const SizedBox(height: BloomSpacing.xl),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            '4. Quick Understanding Check',
+                            style: BloomTypography.titleLg(color: cs.onSurface),
+                          ),
+                          if (allChecksAnswered)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: BloomColors.successContainer,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.full),
+                              ),
+                              child: Text(
+                                '$correctChecks / ${module.quickChecks.length} Correct',
+                                style: BloomTypography.labelSm(
+                                  color: BloomColors.onSuccessContainer,
+                                ).copyWith(fontWeight: FontWeight.w700),
+                              ),
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: BloomSpacing.sm),
+                      ...module.quickChecks.asMap().entries.map((entry) {
+                        final qIdx = entry.key;
+                        final check = entry.value;
+                        final pickedIdx = _quickCheckAnswers[qIdx];
+                        final answered = pickedIdx != null;
+                        final isCorrect = pickedIdx == check.correctIndex;
+
+                        return Padding(
+                          padding:
+                              const EdgeInsets.only(bottom: BloomSpacing.md),
+                          child: BloomCard(
+                            padding: const EdgeInsets.all(BloomSpacing.md),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Check ${qIdx + 1}: ${check.prompt}',
+                                  style: BloomTypography.titleMd(
+                                    color: cs.onSurface,
+                                  ),
+                                ),
+                                const SizedBox(height: BloomSpacing.sm),
+                                ...check.options.asMap().entries.map((opt) {
+                                  final oIdx = opt.key;
+                                  final isPicked = pickedIdx == oIdx;
+                                  final isRightOpt =
+                                      answered && oIdx == check.correctIndex;
+                                  final isWrongPick =
+                                      answered && isPicked && !isCorrect;
+
+                                  Color bg = cs.surfaceContainerLow;
+                                  Color border = cs.outlineVariant;
+                                  Color fg = cs.onSurface;
+                                  if (isRightOpt) {
+                                    bg = BloomColors.successContainer;
+                                    border = BloomColors.success;
+                                    fg = BloomColors.onSuccessContainer;
+                                  } else if (isWrongPick) {
+                                    bg = cs.errorContainer;
+                                    border = cs.error;
+                                    fg = cs.onErrorContainer;
+                                  }
+
+                                  return Padding(
+                                    padding: const EdgeInsets.only(bottom: 6),
+                                    child: InkWell(
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.md,
+                                      ),
+                                      onTap: () {
+                                        setState(() {
+                                          _quickCheckAnswers[qIdx] = oIdx;
+                                        });
+                                        _syncInteractiveProgress(module);
+                                      },
+                                      child: Container(
+                                        width: double.infinity,
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical: 10,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: bg,
+                                          borderRadius: BorderRadius.circular(
+                                            BloomRadius.md,
+                                          ),
+                                          border: Border.all(color: border),
+                                        ),
+                                        child: Text(
+                                          '${String.fromCharCode(65 + oIdx)}. ${opt.value}',
+                                          style: BloomTypography.bodyMd(
+                                            color: fg,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }),
+                                if (answered) ...[
+                                  const SizedBox(height: 6),
+                                  Container(
+                                    width: double.infinity,
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: isCorrect
+                                          ? BloomColors.successContainer
+                                              .withValues(alpha: 0.6)
+                                          : cs.primaryContainer,
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.sm,
+                                      ),
+                                    ),
+                                    child: Text(
+                                      '${isCorrect ? 'Correct! ' : 'Takeaway: '}${check.rationale}',
+                                      style: BloomTypography.bodyMd(
+                                        color: isCorrect
+                                            ? BloomColors.onSuccessContainer
+                                            : cs.onPrimaryContainer,
+                                      ).copyWith(fontSize: 13),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        );
+                      }),
+                    ],
+
+                    const SizedBox(height: BloomSpacing.lg),
                     if (widget.onStartQuiz != null &&
                         widget.topicQs.isNotEmpty) ...[
                       BloomPrimaryButton(
@@ -357,6 +820,14 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
         return Icons.gavel_outlined;
       case 'school':
         return Icons.school_outlined;
+      case 'calculate':
+        return Icons.calculate_outlined;
+      case 'favorite_outline':
+        return Icons.favorite_outline;
+      case 'music_note':
+        return Icons.music_note_outlined;
+      case 'build':
+        return Icons.build_outlined;
       default:
         return Icons.menu_book_outlined;
     }
@@ -400,8 +871,13 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
     final headerFg = BloomLivelyHeader.foregroundColor(context);
     final headerSubFg = BloomLivelyHeader.subtitleColor(context);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+    return RefreshIndicator(
+      color: BloomColors.secondary,
+      backgroundColor: BloomColors.primary,
+      onRefresh: widget.appState.pullToRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: BloomSpacing.section),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -427,7 +903,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                 ),
                 const SizedBox(height: BloomSpacing.xs),
                 Text(
-                  'Read short PRC reviewers, then practice directly from each lesson.',
+                  'Active-learning PRC lessons with comparisons, mnemonics, flashcards & quick checks.',
                   style: BloomTypography.bodyMd(color: headerSubFg),
                 ),
               ],
@@ -550,7 +1026,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   ),
                   const SizedBox(height: BloomSpacing.xs),
                   Text(
-                    '${continueModule.readMinutes} min read • ${continueModule.summary}',
+                    '${continueModule.lessonMetaLabel} • ${continueModule.summary}',
                     style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
                   ),
                   const SizedBox(height: BloomSpacing.md),
@@ -672,7 +1148,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              '${module.moduleLabel} • ${module.pages} pages • ${module.statusLabel}',
+                              '${module.moduleLabel} • ${module.lessonMetaLabel}',
                               style: BloomTypography.bodyMd(
                                 color: cs.onSurfaceVariant,
                               ).copyWith(fontSize: 13),
@@ -692,6 +1168,7 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

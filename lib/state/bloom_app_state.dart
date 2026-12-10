@@ -364,6 +364,7 @@ class BloomAppState extends ChangeNotifier {
   int _studyReminderMinute = 0;
   bool _defaultInstantFeedback = true;
   bool _notificationPromptShown = false;
+  bool _starterChecklistSkipped = false;
   NotificationPermissionStatus _notificationPermissionStatus =
       NotificationPermissionStatus.unsupported;
   String? _profilePhotoPath;
@@ -383,6 +384,38 @@ class BloomAppState extends ChangeNotifier {
   bool get isLoaded => _isLoaded;
   bool get onboardingCompleted => _onboardingCompleted;
   bool get pendingStarterWarmup => _pendingStarterWarmup;
+  bool get hasOpenedAnyLesson =>
+      _moduleProgress.values.any((v) => v > 0) ||
+      (_lastOpenedModuleId != null && _lastOpenedModuleId!.isNotEmpty);
+  bool get hasCompletedStarterDrill => _drillsCompleted > 0;
+  bool get isStarterChecklistComplete =>
+      hasOpenedAnyLesson && hasCompletedStarterDrill;
+  bool get showStarterChecklist =>
+      !_starterChecklistSkipped && !isStarterChecklistComplete;
+
+  Future<void> skipStarterChecklist() async {
+    if (_starterChecklistSkipped) return;
+    _starterChecklistSkipped = true;
+    notifyListeners();
+    await _saveToStorage();
+  }
+
+  /// Messenger-style pull-to-refresh helper used across Home, Learn, Practice,
+  /// Progress, and Profile: checks connectivity, syncs cloud state if online,
+  /// and refreshes UI smoothly.
+  Future<void> pullToRefresh() async {
+    final started = DateTime.now();
+    try {
+      await checkConnectivity(syncIfOnline: true);
+    } catch (_) {
+      // Keep cached offline state gracefully
+    }
+    notifyListeners();
+    final elapsedMs = DateTime.now().difference(started).inMilliseconds;
+    if (elapsedMs < 320) {
+      await Future<void>.delayed(Duration(milliseconds: 320 - elapsedMs));
+    }
+  }
   int get onboardingStage => _onboardingStage;
   int get warmupScoreCorrect => _warmupScoreCorrect;
   int get warmupScoreTotal => _warmupScoreTotal;
@@ -1696,6 +1729,8 @@ class BloomAppState extends ChangeNotifier {
           );
         _notificationPromptShown =
             map['notificationPromptShown'] as bool? ?? false;
+        _starterChecklistSkipped =
+            map['starterChecklistSkipped'] as bool? ?? false;
         _localDeviceSessionId = map['localDeviceSessionId'] as String?;
         _widgetSubjectFilter =
             map['widgetSubjectFilter'] as String? ?? 'adaptive';
@@ -2549,6 +2584,7 @@ class BloomAppState extends ChangeNotifier {
         'featuredMilestoneIds': _featuredMilestoneIds,
         'profilePosts': _profilePosts.map((p) => p.toJson()).toList(),
         'notificationPromptShown': _notificationPromptShown,
+        'starterChecklistSkipped': _starterChecklistSkipped,
         'localDeviceSessionId': _localDeviceSessionId,
         'widgetSubjectFilter': _widgetSubjectFilter,
         'widgetShowStreak': _widgetShowStreak,

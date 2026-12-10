@@ -227,6 +227,7 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
         return MaterialApp(
           title: 'Daisies&Drills',
           debugShowCheckedModeBanner: false,
+          scrollBehavior: const _BloomDragScrollBehavior(),
           theme: buildBloomTheme(),
           darkTheme: buildBloomDarkTheme(),
           themeMode: _appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
@@ -252,6 +253,21 @@ class _BloomLptAppState extends State<BloomLptApp> with WidgetsBindingObserver {
       },
     );
   }
+}
+
+/// Enables pull-to-refresh and smooth drag scrolling across touch, mouse,
+/// and trackpad devices (phones + Chrome Web).
+class _BloomDragScrollBehavior extends MaterialScrollBehavior {
+  const _BloomDragScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.unknown,
+      };
 }
 
 /// Clean Pro 5-tab main shell matching Stitch "Home Dashboard (Clean Pro)":
@@ -726,6 +742,31 @@ class _BloomMainShellState extends State<BloomMainShell> {
 
   void _selectTab(int index, {bool recordHistory = true}) {
     if (index == _tabIndex) return;
+    // Soft-lock Bloom (2), Practice (3), and Progress (4) during Day 1 Checklist,
+    // while giving users an instant 1-tap "Unlock All" right in the snackbar.
+    if (widget.appState.showStarterChecklist && index >= 2) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            behavior: SnackBarBehavior.floating,
+            content: Text(
+              widget.appState.tr(
+                'Finish your 2-step Day 1 Checklist on Home first—or unlock all tabs anytime.',
+                'Tapusin muna ang 2-step Day 1 Checklist sa Home—o i-unlock lahat anumang oras.',
+              ),
+            ),
+            action: SnackBarAction(
+              label: widget.appState.tr('Unlock All', 'I-unlock Lahat'),
+              onPressed: () {
+                widget.appState.skipStarterChecklist();
+                _selectTab(index, recordHistory: recordHistory);
+              },
+            ),
+          ),
+        );
+      return;
+    }
     setState(() {
       if (recordHistory) {
         if (_tabHistory.isEmpty || _tabHistory.last != _tabIndex) {

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
+import '../data/bloom_badges.dart';
 import '../services/community_service.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
@@ -161,11 +162,12 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
     final text = _composerController.text.trim();
     if (text.isEmpty || _isPublishing) return;
 
-    if (CommunityService.currentUserId == null) {
+    if (CommunityService.currentUserId == null ||
+        !CommunityService.isEmailVerified) {
       _showSnack(
         appState.tr(
-          'Sign in with a verified account to post in Bloom Community.',
-          'Mag-sign in muna para makapag-post sa Bloom Community.',
+          'Verify your email in Settings → Account Center to post in Bloom Community.',
+          'I-verify muna ang iyong email sa Settings → Account Center para makapag-post.',
         ),
       );
       return;
@@ -180,6 +182,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
             ? _activeFilter
             : 'ProfEd',
         body: text,
+        authorBadges: BloomBadgeRegistry.resolveTopBadgeIds(appState),
       );
       if (!mounted) return;
       _composerController.clear();
@@ -201,11 +204,12 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
   }
 
   Future<void> _togglePostLike(CommunityPost post) async {
-    if (CommunityService.currentUserId == null) {
+    if (CommunityService.currentUserId == null ||
+        !CommunityService.isEmailVerified) {
       _showSnack(
         appState.tr(
-          'Sign in to give a Daisy reaction.',
-          'Mag-sign in para mag-react sa post.',
+          'Verify your email in Settings → Account Center to give a Daisy reaction.',
+          'I-verify muna ang iyong email para mag-react sa post.',
         ),
       );
       return;
@@ -266,11 +270,12 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
     required String body,
     String? parentCommentId,
   }) async {
-    if (CommunityService.currentUserId == null) {
+    if (CommunityService.currentUserId == null ||
+        !CommunityService.isEmailVerified) {
       _showSnack(
         appState.tr(
-          'Sign in to join the thread.',
-          'Mag-sign in para makapag-comment.',
+          'Verify your email in Settings → Account Center to comment.',
+          'I-verify muna ang iyong email para makapag-comment.',
         ),
       );
       return;
@@ -302,11 +307,12 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
     String postId,
     CommunityComment comment,
   ) async {
-    if (CommunityService.currentUserId == null) {
+    if (CommunityService.currentUserId == null ||
+        !CommunityService.isEmailVerified) {
       _showSnack(
         appState.tr(
-          'Sign in to react to comments.',
-          'Mag-sign in para mag-react sa comment.',
+          'Verify your email in Settings → Account Center to react to comments.',
+          'I-verify muna ang iyong email para mag-react sa comment.',
         ),
       );
       return;
@@ -900,6 +906,9 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                   final comments = _commentsByPost[post.id] ?? const [];
                   final isOwnPost =
                       CommunityService.currentUserId == post.userId;
+                  final topBadges = isOwnPost
+                      ? BloomBadgeRegistry.resolveTopBadgeIds(appState)
+                      : post.authorBadges;
 
                   return Center(
                     child: ConstrainedBox(
@@ -909,6 +918,7 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
                         initials: _initialsFor(post.authorName),
                         relativeTime: _relativeTime(post.createdAt),
                         isOwnPost: isOwnPost,
+                        topBadgeIds: topBadges,
                         isExpanded: isExpanded,
                         isLoadingComments: isLoadingComments,
                         comments: comments,
@@ -1058,6 +1068,7 @@ class _CommunityPostCard extends StatefulWidget {
     required this.initials,
     required this.relativeTime,
     required this.isOwnPost,
+    this.topBadgeIds = const [],
     required this.isExpanded,
     required this.isLoadingComments,
     required this.comments,
@@ -1076,6 +1087,7 @@ class _CommunityPostCard extends StatefulWidget {
   final String initials;
   final String relativeTime;
   final bool isOwnPost;
+  final List<String> topBadgeIds;
   final bool isExpanded;
   final bool isLoadingComments;
   final List<CommunityComment> comments;
@@ -1187,6 +1199,58 @@ class _CommunityPostCardState extends State<_CommunityPostCard> {
                         color: cs.onSurfaceVariant,
                       ),
                     ),
+                    if (widget.topBadgeIds.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: 4,
+                        runSpacing: 4,
+                        children: widget.topBadgeIds
+                            .map((id) => BloomBadgeRegistry.byId[id])
+                            .whereType<BloomMiniBadgeMeta>()
+                            .take(3)
+                            .map((badge) {
+                              final bColors = badge.colors(cs);
+                              return Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: bColors.bg,
+                                  borderRadius: BorderRadius.circular(
+                                    BloomRadius.full,
+                                  ),
+                                  border: Border.all(
+                                    color: bColors.border,
+                                    width: 0.8,
+                                  ),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      badge.icon,
+                                      size: 11,
+                                      color: bColors.fg,
+                                    ),
+                                    const SizedBox(width: 3),
+                                    Text(
+                                      badge.label,
+                                      style: BloomTypography.labelSm(
+                                        color: bColors.fg,
+                                      ).copyWith(
+                                        fontSize: 9.5,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.1,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            })
+                            .toList(growable: false),
+                      ),
+                    ],
                   ],
                 ),
               ),

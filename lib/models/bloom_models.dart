@@ -215,6 +215,45 @@ class LptQuestion {
       };
 }
 
+/// Side-by-side contrast row for high-confusion LET concepts (e.g., Tyler vs. Taba).
+class StudyComparisonRow {
+  const StudyComparisonRow({
+    required this.leftLabel,
+    required this.rightLabel,
+    required this.keyDifference,
+  });
+
+  final String leftLabel;
+  final String rightLabel;
+  final String keyDifference;
+}
+
+/// Active-recall tap-to-flip flashcard embedded inside a StudyModule lesson.
+class StudyFlashcard {
+  const StudyFlashcard({
+    required this.front,
+    required this.back,
+  });
+
+  final String front;
+  final String back;
+}
+
+/// Inline "Check Your Understanding" question embedded inside a StudyModule lesson.
+class StudyQuickCheck {
+  const StudyQuickCheck({
+    required this.prompt,
+    required this.options,
+    required this.correctIndex,
+    required this.rationale,
+  });
+
+  final String prompt;
+  final List<String> options;
+  final int correctIndex;
+  final String rationale;
+}
+
 class StudyModule {
   const StudyModule({
     required this.id,
@@ -227,6 +266,12 @@ class StudyModule {
     required this.readMinutes,
     required this.iconName,
     required this.keyPoints,
+    this.comparisons = const [],
+    this.mnemonicTitle,
+    this.mnemonicBody,
+    this.examTrap,
+    this.flashcards = const [],
+    this.quickChecks = const [],
     this.majorTag,
     this.progress = 0.0,
     this.isSaved = false,
@@ -242,6 +287,12 @@ class StudyModule {
   final int readMinutes;
   final String iconName;
   final List<String> keyPoints;
+  final List<StudyComparisonRow> comparisons;
+  final String? mnemonicTitle;
+  final String? mnemonicBody;
+  final String? examTrap;
+  final List<StudyFlashcard> flashcards;
+  final List<StudyQuickCheck> quickChecks;
   final String? majorTag;
   final double progress; // 0.0 to 1.0
   final bool isSaved;
@@ -252,7 +303,15 @@ class StudyModule {
     if (isCompleted) return 'Completed';
     if (progress > 0) return '${(progress * 100).round()}% read';
     if (isSaved) return 'Saved';
-    return '$readMinutes min read';
+    return '$readMinutes min lesson';
+  }
+
+  /// Honest summary of interactive learning elements inside this lesson.
+  String get lessonMetaLabel {
+    final parts = <String>['$readMinutes min'];
+    if (flashcards.isNotEmpty) parts.add('${flashcards.length} flashcards');
+    if (quickChecks.isNotEmpty) parts.add('${quickChecks.length} checks');
+    return parts.join(' • ');
   }
 
   StudyModule copyWith({
@@ -270,6 +329,12 @@ class StudyModule {
       readMinutes: readMinutes,
       iconName: iconName,
       keyPoints: keyPoints,
+      comparisons: comparisons,
+      mnemonicTitle: mnemonicTitle,
+      mnemonicBody: mnemonicBody,
+      examTrap: examTrap,
+      flashcards: flashcards,
+      quickChecks: quickChecks,
       majorTag: majorTag,
       progress: progress ?? this.progress,
       isSaved: isSaved ?? this.isSaved,

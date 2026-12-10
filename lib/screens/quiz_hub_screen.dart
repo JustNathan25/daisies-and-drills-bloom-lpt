@@ -154,8 +154,13 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
     final headerFg = BloomLivelyHeader.foregroundColor(context);
     final headerSubFg = BloomLivelyHeader.subtitleColor(context);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+    return RefreshIndicator(
+      color: BloomColors.secondary,
+      backgroundColor: BloomColors.primary,
+      onRefresh: appState.pullToRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: BloomSpacing.section),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -597,6 +602,7 @@ class _QuizHubScreenState extends State<QuizHubScreen> {
             ),
           ),
         ],
+      ),
       ),
     );
   }

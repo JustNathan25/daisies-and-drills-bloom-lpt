@@ -162,8 +162,13 @@ class HomeDashboardScreen extends StatelessWidget {
     final headerFg = BloomLivelyHeader.foregroundColor(context);
     final headerSubFg = BloomLivelyHeader.subtitleColor(context);
 
-    return SingleChildScrollView(
-      padding: const EdgeInsets.only(bottom: BloomSpacing.section),
+    return RefreshIndicator(
+      color: BloomColors.secondary,
+      backgroundColor: BloomColors.primary,
+      onRefresh: appState.pullToRefresh,
+      child: SingleChildScrollView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.only(bottom: BloomSpacing.section),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -404,293 +409,595 @@ class HomeDashboardScreen extends StatelessWidget {
                       const SizedBox(height: BloomSpacing.lg),
                     ],
 
-                    // 2. Up Next: Recommended Action Section
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(
-                          appState.tr('Up Next', 'Susunod'),
-                          style: BloomTypography.headlineMd(
-                            color: cs.secondary,
-                          ),
-                        ),
-                        Text(
-                          appState.tr(
-                            'What to study today',
-                            'Ano ang pag-aaralan ngayon?',
-                          ),
-                          style: BloomTypography.labelSm(
-                            color: cs.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: BloomSpacing.md),
-                    KeyedSubtree(
-                      key: upNextTourKey,
-                      child: BloomCard(
-                        radius: BloomRadius.xl,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                    // 2. GUIDED DAY-1 STARTER CHECKLIST (For new users until done or skipped)
+                    if (appState.showStarterChecklist) ...[
+                      _DayOneStarterSection(
+                        appState: appState,
+                        firstModule: continueMod,
+                        onOpenFirstLesson: () {
+                          if (continueMod != null) {
+                            onOpenModule(continueMod);
+                          } else {
+                            onNavigateTab(1);
+                          }
+                        },
+                        onStartWarmupDrill: () {
+                          final qs = appState.buildAdaptiveDrill(count: 5);
+                          _startGuardedQuiz(
+                            context,
+                            quizKey: 'day1_warmup_5',
+                            title: appState.tr(
+                              'Day 1 Warm-Up Drill',
+                              'Day 1 Warm-Up Drill',
+                            ),
+                            subtitle: appState.trackSummary,
+                            questions: qs,
+                            mode: QuizMode.practice,
+                          );
+                        },
+                        onSkipChecklist: () => appState.skipStarterChecklist(),
+                      ),
+                    ] else ...[
+                      // 2. Up Next: Today's Single Focused Study Action
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: [
-                              Flexible(
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 10,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: cs.primaryContainer,
-                                    borderRadius: BorderRadius.circular(
-                                      BloomRadius.full,
-                                    ),
-                                  ),
-                                  child: Text(
-                                    'Recommended • ~${rec.estimatedMinutes} min',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: BloomTypography.labelMd(
-                                      color: cs.onPrimaryContainer,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: BloomSpacing.xs),
-                              Icon(
-                                Icons.auto_awesome,
-                                size: 19,
-                                color: cs.secondary,
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: BloomSpacing.md),
                           Text(
-                            rec.title,
+                            appState.tr('Today’s Focus', 'Pokus Ngayon'),
                             style: BloomTypography.headlineMd(
                               color: cs.secondary,
                             ),
                           ),
-                          const SizedBox(height: 4),
                           Text(
-                            rec.reason,
-                            style: BloomTypography.bodyMd(
+                            appState.tr(
+                              'Recommended next step',
+                              'Inirerekomendang hakbang',
+                            ),
+                            style: BloomTypography.labelSm(
                               color: cs.onSurfaceVariant,
                             ),
-                          ),
-                          const SizedBox(height: BloomSpacing.lg),
-                          BloomPrimaryButton(
-                            label: rec.actionLabel,
-                            icon: Icons.play_arrow_rounded,
-                            onPressed: () => _runRecommendation(context, rec),
                           ),
                         ],
                       ),
-                      ),
-                    ),
-
-                    // Continue Reviewing Compact Row
-                    if (draft != null) ...[
                       const SizedBox(height: BloomSpacing.md),
-                      BloomCard(
-                        onTap: onResumeDraft,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: cs.primaryContainer,
-                                borderRadius:
-                                    BorderRadius.circular(BloomRadius.md),
-                              ),
-                              child: Icon(
-                                Icons.play_circle_filled_rounded,
-                                color: cs.secondary,
-                                size: 20,
-                              ),
-                            ),
-                            const SizedBox(width: BloomSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                      KeyedSubtree(
+                        key: upNextTourKey,
+                        child: BloomCard(
+                          radius: BloomRadius.xl,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    appState.tr(
-                                      'Continue Unfinished Quiz',
-                                      'Ituloy ang Pagsusulit',
-                                    ),
-                                    style: BloomTypography.titleMd(
-                                      color: cs.secondary,
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: cs.primaryContainer,
+                                        borderRadius: BorderRadius.circular(
+                                          BloomRadius.full,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Recommended • ~${rec.estimatedMinutes} min',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: BloomTypography.labelMd(
+                                          color: cs.onPrimaryContainer,
+                                        ),
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    '${draft.title} • ${draft.answeredCount}/${draft.totalItems} answered',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: BloomTypography.bodyMd(
-                                      color: cs.onSurfaceVariant,
-                                    ),
+                                  const SizedBox(width: BloomSpacing.xs),
+                                  Icon(
+                                    Icons.auto_awesome,
+                                    size: 19,
+                                    color: cs.secondary,
                                   ),
                                 ],
                               ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              color: cs.onSurfaceVariant,
-                            ),
-                          ],
+                              const SizedBox(height: BloomSpacing.md),
+                              Text(
+                                rec.title,
+                                style: BloomTypography.headlineMd(
+                                  color: cs.secondary,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                rec.reason,
+                                style: BloomTypography.bodyMd(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                              const SizedBox(height: BloomSpacing.lg),
+                              BloomPrimaryButton(
+                                label: rec.actionLabel,
+                                icon: Icons.play_arrow_rounded,
+                                onPressed: () =>
+                                    _runRecommendation(context, rec),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
-                    ] else if (continueMod != null) ...[
-                      const SizedBox(height: BloomSpacing.md),
-                      BloomCard(
-                        onTap: () => onOpenModule(continueMod),
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 40,
-                              height: 40,
-                              decoration: BoxDecoration(
-                                color: cs.primaryContainer,
-                                borderRadius:
-                                    BorderRadius.circular(BloomRadius.md),
+
+                      // Continue Reviewing Compact Row
+                      if (draft != null) ...[
+                        const SizedBox(height: BloomSpacing.md),
+                        BloomCard(
+                          onTap: onResumeDraft,
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: cs.primaryContainer,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.md),
+                                ),
+                                child: Icon(
+                                  Icons.play_circle_filled_rounded,
+                                  color: cs.secondary,
+                                  size: 20,
+                                ),
                               ),
-                              child: Icon(
-                                Icons.menu_book_rounded,
-                                color: cs.secondary,
-                                size: 20,
+                              const SizedBox(width: BloomSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      appState.tr(
+                                        'Continue Unfinished Quiz',
+                                        'Ituloy ang Pagsusulit',
+                                      ),
+                                      style: BloomTypography.titleMd(
+                                        color: cs.secondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${draft.title} • ${draft.answeredCount}/${draft.totalItems} answered',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: BloomTypography.bodyMd(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (continueMod != null) ...[
+                        const SizedBox(height: BloomSpacing.md),
+                        BloomCard(
+                          onTap: () => onOpenModule(continueMod),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 40,
+                                height: 40,
+                                decoration: BoxDecoration(
+                                  color: cs.primaryContainer,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.md),
+                                ),
+                                child: Icon(
+                                  Icons.menu_book_rounded,
+                                  color: cs.secondary,
+                                  size: 20,
+                                ),
+                              ),
+                              const SizedBox(width: BloomSpacing.md),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      continueMod.progress > 0
+                                          ? appState.tr(
+                                              'Continue Lesson',
+                                              'Ituloy ang Aralin',
+                                            )
+                                          : appState.tr(
+                                              'Start Your Next Lesson',
+                                              'Simulan ang Susunod na Aralin',
+                                            ),
+                                      style: BloomTypography.titleMd(
+                                        color: cs.secondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      continueMod.progress > 0
+                                          ? '${continueMod.title} • ${(continueMod.progress * 100).round()}%'
+                                          : '${continueMod.title} • ${continueMod.lessonMetaLabel}',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: BloomTypography.bodyMd(
+                                        color: cs.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: cs.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+
+                      const SizedBox(height: BloomSpacing.xl),
+
+                      // 3. Clean 2-Card Study Shortcuts (No duplicate bottom-nav clutter!)
+                      Text(
+                        appState.tr('Quick Shortcuts', 'Mabilis na Aksyon'),
+                        style: BloomTypography.headlineMd(color: cs.secondary),
+                      ),
+                      const SizedBox(height: BloomSpacing.md),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _QuickAccessCard(
+                                icon: Icons.assignment_outlined,
+                                title: appState.tr('Mock Exam', 'Mock Exam'),
+                                subtitle: appState.tr(
+                                  'PRC timed simulation',
+                                  'Timed na pagsusulit',
+                                ),
+                                highlightIcon: true,
+                                onTap: () => onOpenPracticeMode != null
+                                    ? onOpenPracticeMode!(QuizMode.mockExam)
+                                    : onNavigateTab(3),
                               ),
                             ),
                             const SizedBox(width: BloomSpacing.md),
                             Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    continueMod.progress > 0
-                                        ? appState.tr(
-                                            'Continue Reviewing',
-                                            'Ituloy ang Pagbabalik-aral',
-                                          )
-                                        : appState.tr(
-                                            'Start Your First Reviewer',
-                                            'Simulan ang Unang Reviewer',
-                                          ),
-                                    style: BloomTypography.titleMd(
-                                      color: cs.secondary,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    continueMod.progress > 0
-                                        ? '${continueMod.title} • ${(continueMod.progress * 100).round()}%'
-                                        : '${continueMod.title} • ~${continueMod.readMinutes} min read',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: BloomTypography.bodyMd(
-                                      color: cs.onSurfaceVariant,
-                                    ),
-                                  ),
-                                ],
+                              child: _QuickAccessCard(
+                                icon: Icons.history_edu_outlined,
+                                title: appState.tr(
+                                  'Review Mistakes',
+                                  'Balikan ang Mali',
+                                ),
+                                subtitle: appState.incorrectQuestions.isNotEmpty
+                                    ? '${appState.incorrectQuestions.length} saved items'
+                                    : appState.tr(
+                                        'Zero mistakes yet',
+                                        'Wala pang mali',
+                                      ),
+                                onTap: () {
+                                  if (appState.incorrectQuestions.isNotEmpty) {
+                                    _startGuardedQuiz(
+                                      context,
+                                      quizKey: 'review_mistakes',
+                                      title: 'Review Missed Questions',
+                                      subtitle: 'Targeted Mistake Practice',
+                                      questions: appState.incorrectQuestions,
+                                      mode: QuizMode.practice,
+                                    );
+                                  } else {
+                                    onNavigateTab(3);
+                                  }
+                                },
                               ),
-                            ),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              color: cs.onSurfaceVariant,
                             ),
                           ],
                         ),
                       ),
                     ],
-
-                    const SizedBox(height: BloomSpacing.xl),
-
-                    // 3. Quick Access 2×2 Grid
-                    Text(
-                      appState.tr('Quick Access', 'Mabilis na Access'),
-                      style: BloomTypography.headlineMd(color: cs.secondary),
-                    ),
-                    const SizedBox(height: BloomSpacing.md),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: _QuickAccessCard(
-                              icon: Icons.library_books_outlined,
-                              title: appState.tr(
-                                'Study Library',
-                                'Mga Reviewer',
-                              ),
-                              subtitle:
-                                  '${appState.modules.length} review notes',
-                              onTap: () => onNavigateTab(1),
-                            ),
-                          ),
-                          const SizedBox(width: BloomSpacing.md),
-                          Expanded(
-                            child: _QuickAccessCard(
-                              icon: Icons.quiz_rounded,
-                              title: appState.tr(
-                                'Practice Quiz',
-                                'Practice Quiz',
-                              ),
-                              subtitle: appState.tr(
-                                'Topic drills',
-                                'Mga drill',
-                              ),
-                              highlightIcon: true,
-                              onTap: () => onOpenPracticeMode != null
-                                  ? onOpenPracticeMode!(QuizMode.practice)
-                                  : onNavigateTab(3),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: BloomSpacing.md),
-                    IntrinsicHeight(
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Expanded(
-                            child: _QuickAccessCard(
-                              icon: Icons.assignment_outlined,
-                              title: appState.tr('Mock Exam', 'Mock Exam'),
-                              subtitle: appState.tr(
-                                'Timed 150-item',
-                                '150-item na pagsusulit',
-                              ),
-                              onTap: () => onOpenPracticeMode != null
-                                  ? onOpenPracticeMode!(QuizMode.mockExam)
-                                  : onNavigateTab(3),
-                            ),
-                          ),
-                          const SizedBox(width: BloomSpacing.md),
-                          Expanded(
-                            child: _QuickAccessCard(
-                              icon: Icons.forum_outlined,
-                              title: appState.tr('Bloom Feed', 'Bloom Feed'),
-                              subtitle: appState.tr(
-                                'Tips & threads',
-                                'Mga tip at usapan',
-                              ),
-                              onTap: () => onNavigateTab(2),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
                   ],
                 ),
               ),
             ),
           ),
         ],
+      ),
+      ),
+    );
+  }
+}
+
+/// Guided Day-1 Starter Checklist for brand-new users:
+/// Keeps Home calm and focused on 2 high-value steps while letting users
+/// skip and unlock all features anytime in 1 tap.
+class _DayOneStarterSection extends StatelessWidget {
+  const _DayOneStarterSection({
+    required this.appState,
+    required this.firstModule,
+    required this.onOpenFirstLesson,
+    required this.onStartWarmupDrill,
+    required this.onSkipChecklist,
+  });
+
+  final BloomAppState appState;
+  final StudyModule? firstModule;
+  final VoidCallback onOpenFirstLesson;
+  final VoidCallback onStartWarmupDrill;
+  final VoidCallback onSkipChecklist;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final step1Done = appState.hasOpenedAnyLesson;
+    final step2Done = appState.hasCompletedStarterDrill;
+    final doneCount = (step1Done ? 1 : 0) + (step2Done ? 1 : 0);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              appState.tr('Start Here', 'Magsimula Dito'),
+              style: BloomTypography.headlineMd(color: cs.secondary),
+            ),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer,
+                borderRadius: BorderRadius.circular(BloomRadius.full),
+              ),
+              child: Text(
+                '$doneCount / 2 ${appState.tr('done', 'tapos')}',
+                style: BloomTypography.labelMd(color: cs.onPrimaryContainer),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: BloomSpacing.sm),
+        BloomCard(
+          radius: BloomRadius.xl,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                appState.tr(
+                  'Day 1 Starter Checklist',
+                  'Day 1 Starter Checklist',
+                ),
+                style: BloomTypography.titleLg(color: cs.secondary),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                appState.tr(
+                  'Complete these 2 quick steps to unlock Mock Exams, Bloom Community, and full Progress analytics—or skip anytime.',
+                  'Tapusin ang 2 mabilis na hakbang upang ma-unlock ang lahat ng features—o i-skip anumang oras.',
+                ),
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              BloomProgressBar(value: doneCount / 2),
+              const SizedBox(height: BloomSpacing.md),
+
+              // Step 1: Open 1 Active Lesson
+              _StarterChecklistRow(
+                stepNumber: 1,
+                done: step1Done,
+                title: appState.tr(
+                  'Read 1 Active Lesson',
+                  'Magbasa ng 1 Active Lesson',
+                ),
+                subtitle: firstModule != null
+                    ? '${firstModule!.title} (${firstModule!.lessonMetaLabel})'
+                    : appState.tr(
+                        'Try flashcards & quick checks',
+                        'Subukan ang flashcards at quick checks',
+                      ),
+                actionLabel: step1Done
+                    ? appState.tr('Done', 'Tapos')
+                    : appState.tr('Open', 'Buksan'),
+                onTap: onOpenFirstLesson,
+              ),
+              const SizedBox(height: BloomSpacing.sm),
+
+              // Step 2: Finish 5-Item Warm-Up Drill
+              _StarterChecklistRow(
+                stepNumber: 2,
+                done: step2Done,
+                title: appState.tr(
+                  'Finish a 5-Item Warm-Up Drill',
+                  'Tapusin ang 5-Item Warm-Up Drill',
+                ),
+                subtitle: appState.tr(
+                  'Instant rationales • Lights up your Day 1 streak',
+                  'May paliwanag agad • Sisimulan ang iyong streak',
+                ),
+                actionLabel: step2Done
+                    ? appState.tr('Done', 'Tapos')
+                    : appState.tr('Start', 'Simulan'),
+                onTap: onStartWarmupDrill,
+              ),
+
+              const SizedBox(height: BloomSpacing.md),
+              Center(
+                child: TextButton(
+                  onPressed: onSkipChecklist,
+                  child: Text(
+                    appState.tr(
+                      'Skip checklist & unlock everything',
+                      'I-skip ang checklist at i-unlock lahat',
+                    ),
+                    style: BloomTypography.labelMd(color: cs.onSurfaceVariant)
+                        .copyWith(decoration: TextDecoration.underline),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: BloomSpacing.lg),
+
+        // Soft-Locked Preview Card
+        BloomCard(
+          backgroundColor: cs.surfaceContainerLow,
+          child: Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainer,
+                  borderRadius: BorderRadius.circular(BloomRadius.md),
+                ),
+                child: Icon(
+                  Icons.lock_outline_rounded,
+                  size: 20,
+                  color: cs.onSurfaceVariant,
+                ),
+              ),
+              const SizedBox(width: BloomSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appState.tr(
+                        'More Study Tools Locked',
+                        'Naka-lock ang Ibang Tools',
+                      ),
+                      style: BloomTypography.titleMd(color: cs.onSurface),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      appState.tr(
+                        'Mock Exams, Bloom Community & Analytics unlock right after your 2 steps.',
+                        'Ma-uunlock ang Mock Exams, Community at Analytics pagkatapos ng 2 hakbang.',
+                      ),
+                      style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                          .copyWith(fontSize: 12.5),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: BloomSpacing.xs),
+              TextButton(
+                onPressed: onSkipChecklist,
+                child: Text(
+                  appState.tr('Unlock', 'I-unlock'),
+                  style: BloomTypography.labelMd(color: cs.secondary),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _StarterChecklistRow extends StatelessWidget {
+  const _StarterChecklistRow({
+    required this.stepNumber,
+    required this.done,
+    required this.title,
+    required this.subtitle,
+    required this.actionLabel,
+    required this.onTap,
+  });
+
+  final int stepNumber;
+  final bool done;
+  final String title;
+  final String subtitle;
+  final String actionLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(BloomRadius.md),
+      child: Container(
+        padding: const EdgeInsets.all(BloomSpacing.md),
+        decoration: BoxDecoration(
+          color: done
+              ? BloomColors.successContainer.withValues(alpha: 0.55)
+              : cs.surfaceContainerLow,
+          borderRadius: BorderRadius.circular(BloomRadius.md),
+          border: Border.all(
+            color: done
+                ? BloomColors.success.withValues(alpha: 0.45)
+                : cs.outlineVariant,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: done ? BloomColors.success : BloomColors.primary,
+              ),
+              child: done
+                  ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+                  : Text(
+                      '$stepNumber',
+                      style: BloomTypography.labelMd(
+                        color: BloomColors.onPrimary,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+            ),
+            const SizedBox(width: BloomSpacing.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: BloomTypography.titleMd(
+                      color: done ? BloomColors.onSuccessContainer : cs.secondary,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.bodyMd(
+                      color: cs.onSurfaceVariant,
+                    ).copyWith(fontSize: 12.5),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: BloomSpacing.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: done ? BloomColors.successContainer : cs.secondary,
+                borderRadius: BorderRadius.circular(BloomRadius.full),
+              ),
+              child: Text(
+                actionLabel,
+                style: BloomTypography.labelSm(
+                  color: done ? BloomColors.onSuccessContainer : cs.onSecondary,
+                ).copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

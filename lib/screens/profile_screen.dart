@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -7,6 +8,7 @@ import '../models/bloom_models.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import '../widgets/bloom_image_cropper.dart';
 import 'materials_screen.dart';
 import 'settings_screen.dart';
 
@@ -40,6 +42,11 @@ class ProfileScreen extends StatefulWidget {
 class _ProfileScreenState extends State<ProfileScreen> {
   final ImagePicker _picker = ImagePicker();
   int _activeTab = 0; // 0 = Activity, 1 = Badges, 2 = Saved
+  String _badgeFilter = 'all'; // all, unlocked, rare, legendary
+  String? _cachedPhotoKey;
+  Uint8List? _cachedPhotoBytes;
+  String? _cachedCoverKey;
+  Uint8List? _cachedCoverBytes;
 
   BloomAppState get appState => widget.appState;
 
@@ -69,13 +76,90 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return 'Batch ${months[date.month - 1]} ${date.year}';
   }
 
-  bool _hasValidLocalFile(String? path) {
-    if (kIsWeb || path == null || path.isEmpty) return false;
+  bool _hasValidPhoto(String? source) {
+    if (source == null || source.trim().isEmpty) return false;
+    final trimmed = source.trim();
+    // Never treat ephemeral browser blob: URLs as valid persisted photos
+    // (they expire on reload and cause broken image icons).
+    if (trimmed.startsWith('blob:')) return false;
+    if (trimmed.startsWith('data:image/') ||
+        trimmed.startsWith('http://') ||
+        trimmed.startsWith('https://')) {
+      return true;
+    }
+    if (kIsWeb) return false;
     try {
-      return File(path).existsSync();
+      return File(trimmed).existsSync();
     } catch (_) {
       return false;
     }
+  }
+
+  Uint8List? _decodeDataUri(String source, {required bool isCover}) {
+    if (isCover && _cachedCoverKey == source && _cachedCoverBytes != null) {
+      return _cachedCoverBytes;
+    }
+    if (!isCover && _cachedPhotoKey == source && _cachedPhotoBytes != null) {
+      return _cachedPhotoBytes;
+    }
+    final commaIdx = source.indexOf(',');
+    if (commaIdx == -1) return null;
+    try {
+      final decoded = base64Decode(source.substring(commaIdx + 1));
+      if (isCover) {
+        _cachedCoverKey = source;
+        _cachedCoverBytes = decoded;
+      } else {
+        _cachedPhotoKey = source;
+        _cachedPhotoBytes = decoded;
+      }
+      return decoded;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Widget _buildStoredPhoto(
+    String source, {
+    required bool isCover,
+    required Widget fallback,
+    double? width,
+    double? height,
+  }) {
+    final trimmed = source.trim();
+    if (trimmed.startsWith('data:image/')) {
+      final bytes = _decodeDataUri(trimmed, isCover: isCover);
+      if (bytes != null) {
+        return Image.memory(
+          bytes,
+          width: width,
+          height: height,
+          fit: BoxFit.cover,
+          gaplessPlayback: true,
+          errorBuilder: (_, _, _) => fallback,
+        );
+      }
+      return fallback;
+    }
+    if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+      return Image.network(
+        trimmed,
+        width: width,
+        height: height,
+        fit: BoxFit.cover,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    if (kIsWeb) return fallback;
+    return Image.file(
+      File(trimmed),
+      width: width,
+      height: height,
+      fit: BoxFit.cover,
+      gaplessPlayback: true,
+      errorBuilder: (_, _, _) => fallback,
+    );
   }
 
   void _showSnack(String message) {
@@ -103,18 +187,44 @@ class _ProfileScreenState extends State<ProfileScreen> {
     try {
       final XFile? picked = await _picker.pickImage(
         source: ImageSource.gallery,
-        maxWidth: isCover ? 1400 : 720,
-        maxHeight: isCover ? 700 : 720,
-        imageQuality: 85,
+        maxWidth: isCover ? 1600 : 1024,
+        maxHeight: isCover ? 1000 : 1024,
+        imageQuality: 90,
       );
-      if (picked == null) return;
+      if (picked == null || !mounted) return;
+
+      final Uint8List rawBytes = await picked.readAsBytes();
+      if (rawBytes.isEmpty || !mounted) return;
+
+      final Uint8List? croppedBytes = await showBloomImageCropper(
+        context,
+        imageBytes: rawBytes,
+        isCover: isCover,
+        title: isCover
+            ? appState.tr('Crop Cover Photo', 'I-crop ang Cover Photo')
+            : appState.tr('Crop Profile Photo', 'I-crop ang Profile Photo'),
+        hint: appState.tr(
+          'Drag to position • Use slider or pinch to zoom',
+          'I-drag para ayusin • Gamitin ang slider para mag-zoom',
+        ),
+        cancelLabel: appState.tr('Cancel', 'Kanselahin'),
+        saveLabel: appState.tr('Save', 'I-save'),
+      );
+
+      if (croppedBytes == null || !mounted) return;
+
+      final dataUri = 'data:image/png;base64,${base64Encode(croppedBytes)}';
       if (isCover) {
-        await appState.setCoverPhotoPath(picked.path);
+        _cachedCoverKey = dataUri;
+        _cachedCoverBytes = croppedBytes;
+        await appState.setCoverPhotoPath(dataUri);
         _showSnack(
           appState.tr('Cover photo updated!', 'Na-update ang cover photo!'),
         );
       } else {
-        await appState.setProfilePhotoPath(picked.path);
+        _cachedPhotoKey = dataUri;
+        _cachedPhotoBytes = croppedBytes;
+        await appState.setProfilePhotoPath(dataUri);
         _showSnack(
           appState.tr('Profile photo updated!', 'Na-update ang profile photo!'),
         );
@@ -131,7 +241,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
   Future<void> _showPhotoOptionsSheet({required bool isCover}) async {
     final cs = Theme.of(context).colorScheme;
-    final hasPhoto = _hasValidLocalFile(
+    final hasPhoto = _hasValidPhoto(
       isCover ? appState.coverPhotoPath : appState.profilePhotoPath,
     );
     await showModalBottomSheet<void>(
@@ -306,68 +416,428 @@ class _ProfileScreenState extends State<ProfileScreen> {
   List<_MilestoneItem> _buildMilestones() {
     final completedModules =
         appState.modules.where((m) => m.progress >= 1.0).length;
-    final hasMock = appState.recentSessions.any((s) => s.isTimedExam);
+    final totalModules = appState.modules.length;
+    final timedMocks =
+        appState.recentSessions.where((s) => s.isTimedExam).toList();
+    final hasMock = timedMocks.isNotEmpty;
+    final hasPassedMock = timedMocks.any((s) => s.scorePercent >= 75);
+    final hasPerfectSession = appState.recentSessions
+        .any((s) => s.totalItems >= 5 && s.scorePercent >= 100);
     final accuracy = appState.averagePracticeAccuracy ?? 0;
     final hasAccuracy = appState.averagePracticeAccuracy != null;
+    final drills = appState.drillsCompleted;
+    final bestStreak = appState.bestStreakDays;
+    final savedTotal = appState.bookmarkedCount +
+        appState.modules.where((m) => m.isSaved).length;
+    final noFloorViolations =
+        drills >= 50 && !appState.hasSubjectBelowFifty;
+    final topnotcherReady = drills >= 500 &&
+        hasAccuracy &&
+        accuracy >= 85 &&
+        hasPassedMock &&
+        !appState.hasSubjectBelowFifty;
+
+    double ratio(num current, num target) =>
+        target <= 0 ? 0.0 : (current / target).clamp(0.0, 1.0).toDouble();
 
     return [
+      // COMMON — Starter Milestones
       _MilestoneItem(
         id: 'first_bloom',
         icon: Icons.wb_sunny_rounded,
         title: 'First Bloom',
-        subtitle: 'Complete 1st drill',
-        unlocked: appState.drillsCompleted >= 1,
-        progressLabel: appState.drillsCompleted >= 1 ? 'Unlocked' : '0 / 1 drill',
+        subtitle: 'Complete your 1st drill',
+        howToUnlock:
+            'Answer at least 1 LET practice question to start your Bloom LPT journey.',
+        rarity: _AchievementRarity.common,
+        unlocked: drills >= 1,
+        progress: ratio(drills, 1),
+        progressLabel: drills >= 1 ? 'Unlocked' : '$drills / 1',
+      ),
+      _MilestoneItem(
+        id: 'lesson_explorer',
+        icon: Icons.auto_stories_rounded,
+        title: 'Lesson Explorer',
+        subtitle: 'Finish 1st active lesson',
+        howToUnlock:
+            'Complete any active-learning PRC lesson in the Learn tab.',
+        rarity: _AchievementRarity.common,
+        unlocked: completedModules >= 1,
+        progress: ratio(completedModules, 1),
+        progressLabel:
+            completedModules >= 1 ? 'Unlocked' : '$completedModules / 1',
       ),
       _MilestoneItem(
         id: 'streak_3',
         icon: Icons.local_florist_rounded,
-        title: '3-Day Streak',
-        subtitle: '3 days in a row',
-        unlocked: appState.bestStreakDays >= 3,
-        progressLabel: appState.bestStreakDays >= 3
-            ? 'Unlocked'
-            : '${appState.bestStreakDays} / 3d',
+        title: '3-Day Sprout',
+        subtitle: '3-day study streak',
+        howToUnlock: 'Study for 3 consecutive calendar days.',
+        rarity: _AchievementRarity.common,
+        unlocked: bestStreak >= 3,
+        progress: ratio(bestStreak, 3),
+        progressLabel: bestStreak >= 3 ? 'Unlocked' : '$bestStreak / 3d',
       ),
+      _MilestoneItem(
+        id: 'curator',
+        icon: Icons.bookmark_added_rounded,
+        title: 'Study Curator',
+        subtitle: 'Save 5 questions or lessons',
+        howToUnlock:
+            'Bookmark at least 5 high-yield questions or lessons for quick revision.',
+        rarity: _AchievementRarity.common,
+        unlocked: savedTotal >= 5,
+        progress: ratio(savedTotal, 5),
+        progressLabel: savedTotal >= 5 ? 'Unlocked' : '$savedTotal / 5',
+      ),
+
+      // RARE — Consistent Study Habits
       _MilestoneItem(
         id: 'streak_7',
         icon: Icons.local_fire_department_rounded,
-        title: 'Early Bird',
+        title: '7-Day Bloom',
         subtitle: '7-day study streak',
-        unlocked: appState.bestStreakDays >= 7,
-        progressLabel: appState.bestStreakDays >= 7
-            ? 'Unlocked'
-            : '${appState.bestStreakDays} / 7d',
+        howToUnlock:
+            'Maintain a full 7-day study streak without breaking your chain.',
+        rarity: _AchievementRarity.rare,
+        unlocked: bestStreak >= 7,
+        progress: ratio(bestStreak, 7),
+        progressLabel: bestStreak >= 7 ? 'Unlocked' : '$bestStreak / 7d',
       ),
       _MilestoneItem(
         id: 'passing_pace',
         icon: Icons.workspace_premium_rounded,
         title: 'Passing Pace',
-        subtitle: '75%+ accuracy',
-        unlocked: hasAccuracy && accuracy >= 75,
-        progressLabel: hasAccuracy
-            ? (accuracy >= 75 ? '$accuracy% avg' : '$accuracy% / 75%')
-            : '0% / 75%',
+        subtitle: '75%+ avg (≥ 20 items)',
+        howToUnlock:
+            'Reach at least 75% average practice accuracy after answering 20 or more items.',
+        rarity: _AchievementRarity.rare,
+        unlocked: drills >= 20 && hasAccuracy && accuracy >= 75,
+        progress: drills < 20
+            ? ratio(drills, 20) * 0.5
+            : ratio(accuracy, 75),
+        progressLabel: drills >= 20 && accuracy >= 75
+            ? '$accuracy% avg'
+            : (drills < 20 ? '$drills/20 Qs' : '$accuracy% / 75%'),
       ),
       _MilestoneItem(
         id: 'mock_challenger',
         icon: Icons.timer_rounded,
-        title: 'Mock Ready',
-        subtitle: 'Finish mock exam',
+        title: 'Mock Challenger',
+        subtitle: 'Finish 1st timed mock exam',
+        howToUnlock:
+            'Complete a full timed Mock Examination under exam countdown pressure.',
+        rarity: _AchievementRarity.rare,
         unlocked: hasMock,
+        progress: hasMock ? 1.0 : 0.0,
         progressLabel: hasMock ? 'Unlocked' : '0 / 1 exam',
       ),
       _MilestoneItem(
         id: 'dedicated_reader',
         icon: Icons.menu_book_rounded,
         title: 'Bookworm',
-        subtitle: '3 PRC reviewers',
-        unlocked: completedModules >= 3,
-        progressLabel: completedModules >= 3
-            ? 'Unlocked'
-            : '$completedModules / 3 done',
+        subtitle: 'Complete 5 PRC lessons',
+        howToUnlock:
+            'Master 5 active-learning PRC lessons across ProfEd, GenEd, or your Major.',
+        rarity: _AchievementRarity.rare,
+        unlocked: completedModules >= 5,
+        progress: ratio(completedModules, 5),
+        progressLabel:
+            completedModules >= 5 ? 'Unlocked' : '$completedModules / 5',
+      ),
+      _MilestoneItem(
+        id: 'centurion',
+        icon: Icons.bolt_rounded,
+        title: 'Centurion Driller',
+        subtitle: 'Answer 100 LET questions',
+        howToUnlock:
+            'Build real board stamina by answering 100 cumulative practice questions.',
+        rarity: _AchievementRarity.rare,
+        unlocked: drills >= 100,
+        progress: ratio(drills, 100),
+        progressLabel: drills >= 100 ? 'Unlocked' : '$drills / 100',
+      ),
+
+      // EPIC — Deep Mastery & Consistency
+      _MilestoneItem(
+        id: 'flawless_drill',
+        icon: Icons.auto_awesome_rounded,
+        title: 'Flawless Drill',
+        subtitle: '100% on a 5+ item set',
+        howToUnlock:
+            'Achieve a perfect 100% score on any quiz or drill with at least 5 questions.',
+        rarity: _AchievementRarity.epic,
+        unlocked: hasPerfectSession,
+        progress: hasPerfectSession ? 1.0 : 0.0,
+        progressLabel: hasPerfectSession ? 'Unlocked' : '0 / 1 perfect',
+      ),
+      _MilestoneItem(
+        id: 'streak_14',
+        icon: Icons.whatshot_rounded,
+        title: '14-Day Dedication',
+        subtitle: '2-week study streak',
+        howToUnlock:
+            'Sustain 14 consecutive days of daily LET review—true board-exam grit.',
+        rarity: _AchievementRarity.epic,
+        unlocked: bestStreak >= 14,
+        progress: ratio(bestStreak, 14),
+        progressLabel: bestStreak >= 14 ? 'Unlocked' : '$bestStreak / 14d',
+      ),
+      _MilestoneItem(
+        id: 'zero_floor_guardian',
+        icon: Icons.shield_rounded,
+        title: 'Zero-Floor Guardian',
+        subtitle: 'All subjects ≥ 50% (50+ Qs)',
+        howToUnlock:
+            'Answer at least 50 questions while keeping EVERY active PRC subject at or above the 50% Floor Rule.',
+        rarity: _AchievementRarity.epic,
+        unlocked: noFloorViolations,
+        progress: ratio(drills, 50) * (appState.hasSubjectBelowFifty ? 0.6 : 1.0),
+        progressLabel: noFloorViolations
+            ? 'Floor Safe'
+            : (drills < 50 ? '$drills / 50 Qs' : 'Lift <50% area'),
+      ),
+      _MilestoneItem(
+        id: 'grinder_250',
+        icon: Icons.fitness_center_rounded,
+        title: '250-Item Grinder',
+        subtitle: 'Answer 250 LET questions',
+        howToUnlock:
+            'Complete 250 cumulative LET practice items across your degree pathway.',
+        rarity: _AchievementRarity.epic,
+        unlocked: drills >= 250,
+        progress: ratio(drills, 250),
+        progressLabel: drills >= 250 ? 'Unlocked' : '$drills / 250',
+      ),
+
+      // LEGENDARY — Long-Term & Hard-to-Achieve Feats
+      _MilestoneItem(
+        id: 'streak_30',
+        icon: Icons.military_tech_rounded,
+        title: '30-Day Iron Discipline',
+        subtitle: '30-day unbroken streak',
+        howToUnlock:
+            'Review every single day for an entire 30-day month. Reserved for the most dedicated Future LPTs.',
+        rarity: _AchievementRarity.legendary,
+        unlocked: bestStreak >= 30,
+        progress: ratio(bestStreak, 30),
+        progressLabel: bestStreak >= 30 ? 'Unlocked' : '$bestStreak / 30d',
+      ),
+      _MilestoneItem(
+        id: 'prc_scholar',
+        icon: Icons.school_rounded,
+        title: 'PRC Scholar',
+        subtitle: 'Master every PRC lesson',
+        howToUnlock:
+            'Complete 100% of all active-learning lessons available for your LET pathway.',
+        rarity: _AchievementRarity.legendary,
+        unlocked: totalModules > 0 && completedModules >= totalModules,
+        progress: ratio(completedModules, totalModules),
+        progressLabel: totalModules > 0 && completedModules >= totalModules
+            ? 'All Mastered'
+            : '$completedModules / $totalModules',
+      ),
+      _MilestoneItem(
+        id: 'board_topnotcher',
+        icon: Icons.emoji_events_rounded,
+        title: 'Board-Ready Topnotcher',
+        subtitle: '500+ Qs • 85%+ avg • Mock ≥75%',
+        howToUnlock:
+            'The ultimate Bloom LPT honor: answer 500+ questions, hold 85%+ average accuracy, pass a timed Mock Exam (≥75%), and keep zero subjects below 50%.',
+        rarity: _AchievementRarity.legendary,
+        unlocked: topnotcherReady,
+        progress: ((ratio(drills, 500) +
+                    ratio(accuracy, 85) +
+                    (hasPassedMock ? 1.0 : 0.0) +
+                    (!appState.hasSubjectBelowFifty && drills > 0 ? 1.0 : 0.0)) /
+                4.0)
+            .clamp(0.0, 1.0),
+        progressLabel: topnotcherReady ? 'LEGENDARY' : '$drills/500 • $accuracy%',
       ),
     ];
+  }
+
+  Future<void> _showAchievementInspector(
+    _MilestoneItem item,
+    List<_MilestoneItem> all,
+  ) async {
+    final cs = Theme.of(context).colorScheme;
+    final isFeatured = _resolveFeatured(all).any((m) => m.id == item.id);
+    final rarityColors = item.rarity.colors(cs);
+
+    await showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: cs.surface,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (sheetCtx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(
+            BloomSpacing.xl,
+            BloomSpacing.md,
+            BloomSpacing.xl,
+            BloomSpacing.xl,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: cs.outlineVariant,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              Center(
+                child: Container(
+                  width: 68,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: item.unlocked
+                        ? rarityColors.bg
+                        : cs.surfaceContainer,
+                    border: Border.all(
+                      color: item.unlocked
+                          ? rarityColors.border
+                          : cs.outlineVariant,
+                      width: 2,
+                    ),
+                  ),
+                  child: Icon(
+                    item.icon,
+                    size: 32,
+                    color: item.unlocked
+                        ? rarityColors.fg
+                        : cs.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: rarityColors.bg,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                      border: Border.all(color: rarityColors.border),
+                    ),
+                    child: Text(
+                      item.rarity.label.toUpperCase(),
+                      style: BloomTypography.labelSm(color: rarityColors.fg)
+                          .copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      color: item.unlocked
+                          ? BloomColors.successContainer
+                          : cs.surfaceContainerLow,
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                    child: Text(
+                      item.unlocked
+                          ? appState.tr('Unlocked', 'Na-unlock')
+                          : appState.tr('In Progress', 'Ginagawa Pa'),
+                      style: BloomTypography.labelSm(
+                        color: item.unlocked
+                            ? BloomColors.onSuccessContainer
+                            : cs.onSurfaceVariant,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.sm),
+              Text(
+                item.title,
+                textAlign: TextAlign.center,
+                style: BloomTypography.headlineMd(color: cs.secondary),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                item.howToUnlock,
+                textAlign: TextAlign.center,
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    appState.tr('Progress', 'Progreso'),
+                    style: BloomTypography.labelMd(color: cs.secondary),
+                  ),
+                  Text(
+                    '${item.progressLabel} (${(item.progress * 100).round()}%)',
+                    style: BloomTypography.metricMd(color: cs.secondary)
+                        .copyWith(fontSize: 13),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              BloomProgressBar(
+                value: item.progress,
+                fillColor: item.unlocked
+                    ? BloomColors.success
+                    : BloomColors.primary,
+              ),
+              const SizedBox(height: BloomSpacing.lg),
+              BloomPrimaryButton(
+                label: isFeatured
+                    ? appState.tr(
+                        'Pinned to Featured (Edit)',
+                        'Naka-pin sa Featured (Palitan)',
+                      )
+                    : appState.tr(
+                        'Pin to Profile Featured',
+                        'I-pin sa Featured ng Profile',
+                      ),
+                icon: isFeatured
+                    ? Icons.push_pin_rounded
+                    : Icons.push_pin_outlined,
+                onPressed: () async {
+                  Navigator.pop(sheetCtx);
+                  if (isFeatured) {
+                    _openFeaturedPicker(all);
+                  } else {
+                    final current =
+                        _resolveFeatured(all).map((m) => m.id).toList();
+                    final next = [
+                      item.id,
+                      ...current.where((id) => id != item.id),
+                    ].take(3).toList();
+                    await appState.setFeaturedMilestoneIds(next);
+                    _showSnack(
+                      appState.tr(
+                        'Pinned "${item.title}" to Featured Achievements!',
+                        'Na-pin ang "${item.title}" sa Featured!',
+                      ),
+                    );
+                  }
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 
   List<_MilestoneItem> _resolveFeatured(List<_MilestoneItem> all) {
@@ -592,8 +1062,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final unlockedCount = milestones.where((m) => m.unlocked).length;
         final savedModules =
             appState.modules.where((m) => m.isSaved).toList(growable: false);
-        final hasCover = _hasValidLocalFile(appState.coverPhotoPath);
-        final hasAvatar = _hasValidLocalFile(appState.profilePhotoPath);
+        final hasCover = _hasValidPhoto(appState.coverPhotoPath);
+        final hasAvatar = _hasValidPhoto(appState.profilePhotoPath);
         final bioText = appState.profileBio.isNotEmpty
             ? appState.profileBio
             : appState.tr(
@@ -707,9 +1177,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
 
                 // Scrollable Social Profile Content
                 Expanded(
-                  child: SingleChildScrollView(
-                    padding:
-                        const EdgeInsets.only(bottom: BloomSpacing.section),
+                  child: RefreshIndicator(
+                    color: BloomColors.secondary,
+                    backgroundColor: BloomColors.primary,
+                    onRefresh: appState.pullToRefresh,
+                    child: SingleChildScrollView(
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding:
+                          const EdgeInsets.only(bottom: BloomSpacing.section),
                     child: Center(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(maxWidth: 720),
@@ -724,9 +1199,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 fit: StackFit.expand,
                                 children: [
                                   if (hasCover)
-                                    Image.file(
-                                      File(appState.coverPhotoPath!),
-                                      fit: BoxFit.cover,
+                                    _buildStoredPhoto(
+                                      appState.coverPhotoPath!,
+                                      isCover: true,
+                                      fallback: Container(
+                                        color: isDark
+                                            ? BloomColors.darkSurfaceLow
+                                            : BloomColors.primary,
+                                      ),
                                     )
                                   else
                                     Container(
@@ -902,14 +1382,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                               clipBehavior: Clip.antiAlias,
                                               alignment: Alignment.center,
                                               child: hasAvatar
-                                                  ? Image.file(
-                                                      File(
-                                                        appState
-                                                            .profilePhotoPath!,
-                                                      ),
+                                                  ? _buildStoredPhoto(
+                                                      appState
+                                                          .profilePhotoPath!,
+                                                      isCover: false,
                                                       width: 80,
                                                       height: 80,
-                                                      fit: BoxFit.cover,
+                                                      fallback: Text(
+                                                        initials,
+                                                        style: BloomTypography
+                                                            .headlineLg(
+                                                          color: BloomColors
+                                                              .onPrimary,
+                                                        ),
+                                                      ),
                                                     )
                                                   : Text(
                                                       initials,
@@ -1149,7 +1635,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           ),
                                           child: BloomCard(
                                             onTap: () =>
-                                                _openFeaturedPicker(milestones),
+                                                _showAchievementInspector(
+                                              m,
+                                              milestones,
+                                            ),
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 8,
                                               vertical: 12,
@@ -1271,6 +1760,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     ),
                   ),
                 ),
+                ),
               ],
             ),
           ),
@@ -1282,7 +1772,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   Widget _buildActivityTab(BuildContext context, ColorScheme cs) {
     final posts = appState.profilePosts;
     final sessions = appState.recentSessions;
-    final hasAvatar = _hasValidLocalFile(appState.profilePhotoPath);
+    final hasAvatar = _hasValidPhoto(appState.profilePhotoPath);
     final initials = _initialsFor(appState.learnerName);
 
     if (posts.isEmpty && sessions.isEmpty) {
@@ -1338,11 +1828,17 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         clipBehavior: Clip.antiAlias,
                         alignment: Alignment.center,
                         child: hasAvatar
-                            ? Image.file(
-                                File(appState.profilePhotoPath!),
+                            ? _buildStoredPhoto(
+                                appState.profilePhotoPath!,
+                                isCover: false,
                                 width: 36,
                                 height: 36,
-                                fit: BoxFit.cover,
+                                fallback: Text(
+                                  initials,
+                                  style: BloomTypography.labelLg(
+                                    color: BloomColors.onPrimary,
+                                  ),
+                                ),
                               )
                             : Text(
                                 initials,
@@ -1581,75 +2077,193 @@ class _ProfileScreenState extends State<ProfileScreen> {
     List<_MilestoneItem> milestones,
     int unlockedCount,
   ) {
+    final visible = milestones.where((m) {
+      switch (_badgeFilter) {
+        case 'unlocked':
+          return m.unlocked;
+        case 'rare':
+          return m.rarity == _AchievementRarity.rare ||
+              m.rarity == _AchievementRarity.epic;
+        case 'legendary':
+          return m.rarity == _AchievementRarity.legendary;
+        default:
+          return true;
+      }
+    }).toList();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        ...milestones.map((m) {
+        // Summary + Filter Strip
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              '$unlockedCount / ${milestones.length} ${appState.tr('Unlocked', 'Na-unlock')}',
+              style: BloomTypography.titleMd(color: cs.secondary),
+            ),
+            Text(
+              appState.tr('Tap any badge to inspect', 'I-tap para suriin'),
+              style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+            ),
+          ],
+        ),
+        const SizedBox(height: BloomSpacing.sm),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final entry in const [
+                ('all', 'All (16)'),
+                ('unlocked', 'Unlocked'),
+                ('rare', 'Rare & Epic'),
+                ('legendary', 'Legendary'),
+              ])
+                Padding(
+                  padding: const EdgeInsets.only(right: BloomSpacing.xs),
+                  child: ChoiceChip(
+                    label: Text(entry.$2),
+                    selected: _badgeFilter == entry.$1,
+                    onSelected: (_) => setState(() => _badgeFilter = entry.$1),
+                    selectedColor: BloomColors.primary,
+                    labelStyle: BloomTypography.labelSm(
+                      color: _badgeFilter == entry.$1
+                          ? BloomColors.onPrimary
+                          : cs.secondary,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: BloomSpacing.md),
+        if (visible.isEmpty)
+          BloomCard(
+            child: Center(
+              child: Text(
+                appState.tr(
+                  'No achievements in this filter yet — keep studying to unlock!',
+                  'Wala pang achievement dito — magpatuloy sa pag-aaral!',
+                ),
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ),
+        ...visible.map((m) {
+          final rarityColors = m.rarity.colors(cs);
           return Padding(
             padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
             child: BloomCard(
+              onTap: () => _showAchievementInspector(m, milestones),
+              borderColor: m.unlocked ? rarityColors.border : cs.outlineVariant,
               padding: const EdgeInsets.all(BloomSpacing.md),
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Container(
-                    width: 42,
-                    height: 42,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: m.unlocked
-                          ? cs.primaryContainer
-                          : cs.surfaceContainer,
-                    ),
-                    alignment: Alignment.center,
-                    child: Icon(
-                      m.icon,
-                      size: 21,
-                      color: m.unlocked ? cs.secondary : cs.onSurfaceVariant,
-                    ),
-                  ),
-                  const SizedBox(width: BloomSpacing.md),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          m.title,
-                          style: BloomTypography.titleMd(
+                  Row(
+                    children: [
+                      Container(
+                        width: 42,
+                        height: 42,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: m.unlocked
+                              ? rarityColors.bg
+                              : cs.surfaceContainer,
+                          border: Border.all(
                             color: m.unlocked
-                                ? cs.onSurface
-                                : cs.onSurfaceVariant,
+                                ? rarityColors.border
+                                : cs.outlineVariant,
                           ),
                         ),
-                        Text(
-                          m.subtitle,
-                          style: BloomTypography.bodyMd(
-                            color: cs.onSurfaceVariant,
-                          ).copyWith(fontSize: 12.5),
+                        alignment: Alignment.center,
+                        child: Icon(
+                          m.icon,
+                          size: 21,
+                          color: m.unlocked
+                              ? rarityColors.fg
+                              : cs.onSurfaceVariant,
                         ),
-                      ],
-                    ),
+                      ),
+                      const SizedBox(width: BloomSpacing.md),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    m.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: BloomTypography.titleMd(
+                                      color: m.unlocked
+                                          ? cs.onSurface
+                                          : cs.onSurfaceVariant,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 1.5,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: rarityColors.bg,
+                                    borderRadius: BorderRadius.circular(
+                                      BloomRadius.full,
+                                    ),
+                                  ),
+                                  child: Text(
+                                    m.rarity.label,
+                                    style: BloomTypography.labelSm(
+                                      color: rarityColors.fg,
+                                    ).copyWith(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            Text(
+                              m.subtitle,
+                              style: BloomTypography.bodyMd(
+                                color: cs.onSurfaceVariant,
+                              ).copyWith(fontSize: 12.5),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: BloomSpacing.sm),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: m.unlocked
+                              ? BloomColors.successContainer
+                              : cs.surfaceContainerLow,
+                          borderRadius: BorderRadius.circular(BloomRadius.full),
+                        ),
+                        child: Text(
+                          m.progressLabel,
+                          style: BloomTypography.labelSm(
+                            color: m.unlocked
+                                ? BloomColors.onSuccessContainer
+                                : cs.onSurfaceVariant,
+                          ).copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ],
                   ),
-                  const SizedBox(width: BloomSpacing.sm),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 9,
-                      vertical: 4,
-                    ),
-                    decoration: BoxDecoration(
-                      color: m.unlocked
-                          ? BloomColors.successContainer
-                          : cs.surfaceContainerLow,
-                      borderRadius: BorderRadius.circular(BloomRadius.full),
-                    ),
-                    child: Text(
-                      m.progressLabel,
-                      style: BloomTypography.labelSm(
-                        color: m.unlocked
-                            ? BloomColors.onSuccessContainer
-                            : cs.onSurfaceVariant,
-                      ).copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
+                  if (!m.unlocked && m.progress > 0) ...[
+                    const SizedBox(height: 8),
+                    BloomProgressBar(value: m.progress),
+                  ],
                 ],
               ),
             ),
@@ -1785,13 +2399,55 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+enum _AchievementRarity {
+  common('Common'),
+  rare('Rare'),
+  epic('Epic'),
+  legendary('Legendary');
+
+  const _AchievementRarity(this.label);
+  final String label;
+
+  ({Color bg, Color fg, Color border}) colors(ColorScheme cs) {
+    switch (this) {
+      case _AchievementRarity.common:
+        return (
+          bg: cs.primaryContainer,
+          fg: cs.onPrimaryContainer,
+          border: cs.outlineVariant,
+        );
+      case _AchievementRarity.rare:
+        return (
+          bg: BloomColors.successContainer,
+          fg: BloomColors.onSuccessContainer,
+          border: BloomColors.success.withValues(alpha: 0.45),
+        );
+      case _AchievementRarity.epic:
+        return (
+          bg: const Color(0xFFFFE4A3),
+          fg: BloomColors.secondary,
+          border: BloomColors.primary,
+        );
+      case _AchievementRarity.legendary:
+        return (
+          bg: BloomColors.secondary,
+          fg: BloomColors.primary,
+          border: BloomColors.primary,
+        );
+    }
+  }
+}
+
 class _MilestoneItem {
   const _MilestoneItem({
     required this.id,
     required this.icon,
     required this.title,
     required this.subtitle,
+    required this.howToUnlock,
+    required this.rarity,
     required this.unlocked,
+    required this.progress,
     required this.progressLabel,
   });
 
@@ -1799,7 +2455,10 @@ class _MilestoneItem {
   final IconData icon;
   final String title;
   final String subtitle;
+  final String howToUnlock;
+  final _AchievementRarity rarity;
   final bool unlocked;
+  final double progress;
   final String progressLabel;
 }
 

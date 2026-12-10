@@ -10,6 +10,7 @@ import '../services/home_widget_bridge.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import 'account_settings_screen.dart';
 import 'widget_settings_screen.dart';
 
 /// Official Stitch "Settings Dashboard" — 100% live, persisted, app-wide
@@ -97,27 +98,6 @@ class _SettingsScreenState extends State<SettingsScreen>
     final days = appState.daysUntilExam;
     final dayLabel = days != null ? ' • ${days}d left' : '';
     return '${months[date.month - 1]} ${date.day}, ${date.year}$dayLabel';
-  }
-
-  Future<void> _editName() async {
-    final saved = await showDialog<String>(
-      context: context,
-      builder: (_) => _SettingsEditNameDialog(
-        initialName: appState.learnerName == 'Future Teacher' ||
-                appState.learnerName == 'Guro'
-            ? ''
-            : appState.learnerName,
-        title: appState.tr('Edit Display Name', 'Palitan ang Pangalan'),
-        cancelLabel: appState.tr('Cancel', 'Kanselahin'),
-        saveLabel: appState.tr('Save', 'I-save'),
-      ),
-    );
-    if (saved != null && saved.trim().isNotEmpty) {
-      await appState.updateProfile(learnerName: saved.trim());
-      _showSnack(
-        appState.tr('Display name updated.', 'Na-update ang iyong pangalan.'),
-      );
-    }
   }
 
   Future<void> _pickExamDate() async {
@@ -1458,17 +1438,31 @@ class _SettingsScreenState extends State<SettingsScreen>
 
                           const SizedBox(height: BloomSpacing.lg),
 
-                          // 5. Account
+                          // 5. Account Center (Facebook-style Personal Details, Email, Password & Security)
                           _SettingsSectionTitle(
                             title: appState.tr('Account', 'Account'),
                           ),
                           BloomCard(
                             padding: EdgeInsets.zero,
                             child: _SettingsNavRow(
-                              icon: Icons.person_outline_rounded,
-                              title: appState.learnerName,
-                              subtitle: emailDisplay,
-                              onTap: _editName,
+                              icon: Icons.manage_accounts_outlined,
+                              title: appState.tr(
+                                'Account Center',
+                                'Account Center',
+                              ),
+                              subtitle:
+                                  '${appState.learnerName} • $emailDisplay • ${appState.tr('Email, password & security', 'Email, password at seguridad')}',
+                              onTap: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => AccountSettingsScreen(
+                                      appState: appState,
+                                      onExitPreviewToAuth:
+                                          widget.onExitPreviewToAuth,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ),
 

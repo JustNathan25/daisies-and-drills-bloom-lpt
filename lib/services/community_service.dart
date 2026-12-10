@@ -17,6 +17,7 @@ class CommunityPost {
     required this.createdAt,
     this.quizTitle,
     this.quizScoreLabel,
+    this.authorBadges = const [],
     this.likedByMe = false,
   });
 
@@ -28,6 +29,7 @@ class CommunityPost {
   final String body;
   final String? quizTitle;
   final String? quizScoreLabel;
+  final List<String> authorBadges;
   final int likesCount;
   final int commentsCount;
   final DateTime createdAt;
@@ -47,6 +49,7 @@ class CommunityPost {
       body: body,
       quizTitle: quizTitle,
       quizScoreLabel: quizScoreLabel,
+      authorBadges: authorBadges,
       likesCount: likesCount ?? this.likesCount,
       commentsCount: commentsCount ?? this.commentsCount,
       createdAt: createdAt,
@@ -67,6 +70,10 @@ class CommunityPost {
       body: (row['body'] as String?) ?? '',
       quizTitle: row['quiz_title'] as String?,
       quizScoreLabel: row['quiz_score_label'] as String?,
+      authorBadges: ((row['author_badges'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .take(3)
+          .toList(growable: false),
       likesCount: (row['likes_count'] as num?)?.toInt() ?? 0,
       commentsCount: (row['comments_count'] as num?)?.toInt() ?? 0,
       createdAt: DateTime.tryParse((row['created_at'] as String?) ?? '') ??
@@ -159,6 +166,10 @@ class CommunityService {
 
   static String? get currentUserId => _client?.auth.currentUser?.id;
 
+  /// True only when the signed-in user has confirmed/verified their email.
+  static bool get isEmailVerified =>
+      _client?.auth.currentUser?.emailConfirmedAt != null;
+
   /// Fetches one page of posts older than [beforeCreatedAt].
   static Future<CommunityPageResult> fetchPostsPage({
     String? topicFilter,
@@ -172,7 +183,7 @@ class CommunityService {
 
     var query = client.from('community_posts').select(
           'id,user_id,author_name,author_track,topic,body,'
-          'quiz_title,quiz_score_label,likes_count,comments_count,created_at',
+          'quiz_title,quiz_score_label,author_badges,likes_count,comments_count,created_at',
         );
 
     if (topicFilter != null && topicFilter.isNotEmpty && topicFilter != 'All') {
@@ -238,11 +249,17 @@ class CommunityService {
     required String body,
     String? quizTitle,
     String? quizScoreLabel,
+    List<String> authorBadges = const [],
   }) async {
     final client = _client;
     final uid = currentUserId;
     if (client == null || uid == null) {
       throw StateError('Please sign in to post in Bloom Community.');
+    }
+    if (!isEmailVerified) {
+      throw StateError(
+        'Please verify your email address in Account Center to post in Bloom Community.',
+      );
     }
 
     final trimmedBody = body.trim();
@@ -262,6 +279,7 @@ class CommunityService {
               : authorTrack.trim(),
           'topic': topic,
           'body': trimmedBody,
+          'author_badges': authorBadges.take(3).toList(),
           if (quizTitle != null && quizTitle.trim().isNotEmpty)
             'quiz_title': quizTitle.trim(),
           if (quizScoreLabel != null && quizScoreLabel.trim().isNotEmpty)
@@ -269,7 +287,7 @@ class CommunityService {
         })
         .select(
           'id,user_id,author_name,author_track,topic,body,'
-          'quiz_title,quiz_score_label,likes_count,comments_count,created_at',
+          'quiz_title,quiz_score_label,author_badges,likes_count,comments_count,created_at',
         )
         .single();
 
@@ -290,6 +308,11 @@ class CommunityService {
     final uid = currentUserId;
     if (client == null || uid == null) {
       throw StateError('Please sign in to react to posts.');
+    }
+    if (!isEmailVerified) {
+      throw StateError(
+        'Please verify your email address to react to posts.',
+      );
     }
 
     if (currentlyLiked) {
@@ -364,6 +387,11 @@ class CommunityService {
     if (client == null || uid == null) {
       throw StateError('Please sign in to comment.');
     }
+    if (!isEmailVerified) {
+      throw StateError(
+        'Please verify your email address to comment in Bloom Community.',
+      );
+    }
 
     final trimmed = body.trim();
     if (trimmed.isEmpty) {
@@ -404,6 +432,11 @@ class CommunityService {
     final uid = currentUserId;
     if (client == null || uid == null) {
       throw StateError('Please sign in to react to comments.');
+    }
+    if (!isEmailVerified) {
+      throw StateError(
+        'Please verify your email address to react to comments.',
+      );
     }
 
     if (currentlyLiked) {
