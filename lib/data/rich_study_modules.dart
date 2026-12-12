@@ -21,6 +21,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'gavel',
+    classroomScenario:
+        'Imagine your first year at a public high school in Quezon City: your school head asks you to take 8 hours of daily teaching while a parent offers a gift basket before quarterly grading. Knowing RA 4670 and the Code of Ethics protects both your rights and your integrity.',
     keyPoints: [
       'RA 7836 (Philippine Teachers Professionalization Act of 1994) created the Board for Professional Teachers under PRC and institutionalized the LET.',
       'RA 9293 amended RA 7836: allows para-teachers (score 70–74%) a special permit in shortage areas and requires refresher courses for inactive teachers.',
@@ -98,6 +100,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 6,
     iconName: 'devices',
+    classroomScenario:
+        'Teacher Mia wants her Grade 7 class to stop memorizing science terms and actually design a water filter. Choosing Backward Design (UbD), Revised Bloom’s Taxonomy, and TPACK turns a passive lecture into purposeful learning.',
     keyPoints: [
       'Ralph Tyler’s Linear/Deductive Model begins top-down with 4 fundamental questions starting from Objectives (Purposes → Experiences → Organization → Evaluation).',
       'Hilda Taba’s Grassroots/Inductive Model empowers teachers to start bottom-up by Diagnosing Learners’ Needs first before formulating objectives.',
@@ -175,6 +179,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'child_care',
+    classroomScenario:
+        'A Grade 1 pupil insists a tall thin cup has "more juice" than a wide cup, while a Grade 9 student worries about fitting in with friends. Piaget, Vygotsky, and Erikson explain why each learner thinks and feels differently.',
     keyPoints: [
       'Piaget’s Cognitive Stages: Sensorimotor (0–2, object permanence), Preoperational (2–7, egocentrism & animism), Concrete Operational (7–11, conservation & reversibility), Formal Operational (12+, abstract/hypothetical reasoning).',
       'Vygotsky’s Sociocultural Theory centers on the Zone of Proximal Development (ZPD)—what a learner can do with Scaffolding from a More Knowledgeable Other (MKO).',
@@ -252,6 +258,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'fact_check',
+    classroomScenario:
+        'After a 3-minute exit ticket reveals half the class missed fractions, Teacher Leo adjusts tomorrow’s lesson instead of grading it. Understanding Assessment FOR, AS, and OF Learning turns tests into tools for growth.',
     keyPoints: [
       'Assessment FOR Learning (Formative) guides ongoing teaching; Assessment AS Learning develops metacognitive self-monitoring; Assessment OF Learning (Summative) certifies achievement.',
       'A Table of Specifications (TOS) guarantees Content Validity by aligning test items proportionally with learning objectives and instructional time.',
@@ -334,6 +342,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'menu_book',
+    classroomScenario:
+        'During Teaching Internship, two students start whispering at the back while you explain a formula—and a parent asks for their child’s SF9 report card after class. Kounin’s techniques and DepEd School Forms keep you calm and prepared.',
     keyPoints: [
       'CHED-DepEd JMO No. 1, s. 2021 separates Field Study 1 (systematic observation) from Field Study 2 (participation & teaching assistantship) before Teaching Internship.',
       'Jacob Kounin’s Classroom Management: "With-it-ness" (eyes in the back of your head), Overlapping (handling two events smoothly), Ripple Effect (correcting one learner influences others), and Smoothness (no abrupt flip-flops).',
@@ -412,6 +422,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'article',
+    classroomScenario:
+        'When drafting a school memorandum or teaching a Grade 8 literature class, tiny grammar traps like "along with" or "affect vs. effect" change clarity fast—and they are favorite GenEd LET distractors.',
     keyPoints: [
       'Communication Models: Shannon-Weaver (linear sender → receiver with noise), Schramm (interactive with feedback), Barnlund (transactional simultaneous exchange).',
       'Martin Joos’ 5 Speech Registers: Frozen (pledges/laws), Formal (lectures), Consultative (teacher–student), Casual (friends), Intimate (family/partners).',
@@ -489,6 +501,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'translate',
+    classroomScenario:
+        'Sa pagsulat ng anunsyo sa paaralan o pagtuturo ng Florante at Laura, madalas mapagpalit ang "nang" at "ng" o ang "rin" at "din". Ang mastery sa wastong gamit ay malaking tulong sa GenEd Filipino.',
     keyPoints: [
       'Wastong Gamit ng "nang" vs. "ng": Gamitin ang "nang" sa pang-abay na pamaraan (nag-aral nang mabuti), inuulit na pandiwa (takbo nang takbo), at kapalit ng "upang/noong"; gamitin ang "ng" bago ang pangngalan (bumili ng libro).',
       'Gamit ng "rin/raw" vs. "din/daw": Gumamit ng "rin/raw" kung ang sinusundang salita ay nagtatapos sa patinig (a, e, i, o, u) o malapatinig (w, y); "din/daw" kung katinig.',
@@ -569,6 +583,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'calculate',
+    classroomScenario:
+        'A bookstore advertises "20% off plus an extra 10% off" on LET reviewers, and your advisory class has one outlier score of 99 pulling up the average. Practical GenEd Math helps you spot the real numbers fast.',
     keyPoints: [
       'Successive Discounts NEVER add directly: a 20% off then 10% off means Final Price = Original × 0.80 × 0.90 = 0.72 (28% total discount, NOT 30%!).',
       'Mean vs. Median vs. Mode: Mean is pulled by extreme outliers; Median is the best measure for skewed salaries/scores; Mode is for categorical/most frequent data.',
@@ -640,6 +656,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'science',
+    classroomScenario:
+        'Why do December mornings feel crisp and breezy (Amihan) while July afternoons bring monsoon rains (Habagat), and why does ice float in a glass of water? Everyday Philippine phenomena unlock GenEd Science.',
     keyPoints: [
       'Cell Organelles: Mitochondria (ATP via cellular respiration), Chloroplasts (photosynthesis in plants), Ribosomes (protein synthesis), Lysosomes (waste digestion).',
       'Ecological 10% Rule: Only ~10% of energy transfers from one trophic level to the next; ~90% is lost mostly as heat.',
@@ -712,6 +730,8 @@ const List<StudyModule> richStudyModules = [
     pages: 6,
     readMinutes: 5,
     iconName: 'history_edu',
+    classroomScenario:
+        'When students share a viral historical quote online without checking the original source, teaching External vs. Internal Criticism—alongside Rizal’s works and the 1987 Constitution—builds critical Filipino citizens.',
     keyPoints: [
       'Historical Criticism: External Criticism tests physical authenticity (paper, ink, date); Internal Criticism evaluates credibility and bias of the content.',
       'RA 1425 (Rizal Law, authored by Claro M. Recto) mandates teaching Rizal’s life and unabridged Noli Me Tángere & El Filibusterismo in colleges.',

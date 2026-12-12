@@ -266,6 +266,7 @@ class StudyModule {
     required this.readMinutes,
     required this.iconName,
     required this.keyPoints,
+    this.classroomScenario,
     this.comparisons = const [],
     this.mnemonicTitle,
     this.mnemonicBody,
@@ -287,6 +288,7 @@ class StudyModule {
   final int readMinutes;
   final String iconName;
   final List<String> keyPoints;
+  final String? classroomScenario;
   final List<StudyComparisonRow> comparisons;
   final String? mnemonicTitle;
   final String? mnemonicBody;
@@ -329,6 +331,7 @@ class StudyModule {
       readMinutes: readMinutes,
       iconName: iconName,
       keyPoints: keyPoints,
+      classroomScenario: classroomScenario,
       comparisons: comparisons,
       mnemonicTitle: mnemonicTitle,
       mnemonicBody: mnemonicBody,

@@ -372,6 +372,7 @@ class BloomAppState extends ChangeNotifier {
   String _profileBio = '';
   final List<String> _featuredMilestoneIds = [];
   final List<ProfileActivityPost> _profilePosts = [];
+  final Map<String, String> _moduleNotes = {};
 
   // Home Screen Widget Preferences
   String _widgetSubjectFilter = 'adaptive'; // adaptive, genEd, profEd, specialization
@@ -558,6 +559,20 @@ class BloomAppState extends ChangeNotifier {
       List.unmodifiable(_featuredMilestoneIds);
   List<ProfileActivityPost> get profilePosts =>
       List.unmodifiable(_profilePosts);
+  Map<String, String> get moduleNotes => Map.unmodifiable(_moduleNotes);
+  int get savedNotesCount => _moduleNotes.length;
+  String noteForModule(String moduleId) => _moduleNotes[moduleId] ?? '';
+
+  Future<void> setModuleNote(String moduleId, String note) async {
+    final trimmed = note.trim();
+    if (trimmed.isEmpty) {
+      _moduleNotes.remove(moduleId);
+    } else {
+      _moduleNotes[moduleId] = trimmed;
+    }
+    notifyListeners();
+    await _saveToStorage();
+  }
   String get widgetSubjectFilter => _widgetSubjectFilter;
   bool get widgetShowStreak => _widgetShowStreak;
   bool get widgetDarkTheme => _widgetDarkTheme;
@@ -1727,6 +1742,15 @@ class BloomAppState extends ChangeNotifier {
                   ),
                 ),
           );
+        _moduleNotes.clear();
+        final rawNotes = map['moduleNotes'];
+        if (rawNotes is Map) {
+          for (final entry in rawNotes.entries) {
+            final k = entry.key.toString();
+            final v = entry.value?.toString().trim() ?? '';
+            if (v.isNotEmpty) _moduleNotes[k] = v;
+          }
+        }
         _notificationPromptShown =
             map['notificationPromptShown'] as bool? ?? false;
         _starterChecklistSkipped =
@@ -2583,6 +2607,7 @@ class BloomAppState extends ChangeNotifier {
         'profileBio': _profileBio,
         'featuredMilestoneIds': _featuredMilestoneIds,
         'profilePosts': _profilePosts.map((p) => p.toJson()).toList(),
+        'moduleNotes': _moduleNotes,
         'notificationPromptShown': _notificationPromptShown,
         'starterChecklistSkipped': _starterChecklistSkipped,
         'localDeviceSessionId': _localDeviceSessionId,
