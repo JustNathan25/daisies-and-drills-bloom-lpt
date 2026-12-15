@@ -281,26 +281,34 @@ class _BloomCommunityScreenState extends State<BloomCommunityScreen> {
       return;
     }
 
-    final inserted = await CommunityService.addComment(
-      postId: post.id,
-      parentCommentId: parentCommentId,
-      authorName: appState.learnerName,
-      body: body,
-    );
-    if (!mounted) return;
+    try {
+      final inserted = await CommunityService.addComment(
+        postId: post.id,
+        parentCommentId: parentCommentId,
+        authorName: appState.learnerName,
+        body: body,
+      );
+      if (!mounted) return;
 
-    setState(() {
-      final list = List<CommunityComment>.from(_commentsByPost[post.id] ?? []);
-      list.add(inserted);
-      _commentsByPost[post.id] = list;
+      setState(() {
+        final list =
+            List<CommunityComment>.from(_commentsByPost[post.id] ?? []);
+        list.add(inserted);
+        _commentsByPost[post.id] = list;
 
-      final idx = _posts.indexWhere((p) => p.id == post.id);
-      if (idx != -1) {
-        _posts[idx] = _posts[idx].copyWith(
-          commentsCount: _posts[idx].commentsCount + 1,
-        );
+        final idx = _posts.indexWhere((p) => p.id == post.id);
+        if (idx != -1) {
+          _posts[idx] = _posts[idx].copyWith(
+            commentsCount: _posts[idx].commentsCount + 1,
+          );
+        }
+      });
+    } catch (e) {
+      if (mounted) {
+        _showSnack(_friendlyError(e));
       }
-    });
+      rethrow;
+    }
   }
 
   Future<void> _toggleCommentLike(

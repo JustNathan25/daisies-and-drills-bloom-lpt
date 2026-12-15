@@ -84,6 +84,7 @@ class BloomAppState extends ChangeNotifier {
   final Map<String, QuestionMemoryState> _memoryStates = {};
   final Set<String> _dirtyQuestionStateIds = {};
   bool _sm2CloudMigrated = false;
+  bool _pendingCloudReset = false;
   final Map<LptSubject, String> _lastSubjectPracticeIso = {};
   final List<QuizSessionRecord> _sessions = [];
   final Map<String, QuizAttemptStats> _attemptStats = {};
@@ -1727,9 +1728,8 @@ class BloomAppState extends ChangeNotifier {
             .then((_) {
           _dirtyQuestionStateIds.remove(q.id);
           _saveToStorage();
-        }).catchError((_) {
-          _hasPendingSync = true;
-          _saveToStorage();
+        }).catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
     } else {
@@ -1805,6 +1805,7 @@ class BloomAppState extends ChangeNotifier {
         if (_lastStudyDateYmd != null) _studyDatesYmd.add(_lastStudyDateYmd!);
         _drillsCompleted = (map['drillsCompleted'] as num?)?.toInt() ?? 0;
         _hasPendingSync = map['hasPendingSync'] as bool? ?? false;
+        _pendingCloudReset = map['pendingCloudReset'] as bool? ?? false;
 
         _isDarkMode = map['isDarkMode'] as bool? ?? false;
         _textScale = (map['textScale'] as num?)?.toDouble() ?? 1.0;
@@ -2028,6 +2029,7 @@ class BloomAppState extends ChangeNotifier {
     _studyDatesYmd.clear();
     _drillsCompleted = 0;
     _hasPendingSync = false;
+    _pendingCloudReset = false;
     _moduleProgress.clear();
     _moduleScrollOffsets.clear();
     _lastOpenedModuleId = null;
@@ -2298,6 +2300,18 @@ class BloomAppState extends ChangeNotifier {
         _clearAccountLocalState();
       }
       if (uid != null) _accountUserId = uid;
+
+      // If the user ran "Reset All Progress" while offline, clear cloud
+      // progress BEFORE pulling so wiped sessions/SM-2 rows never resurrect!
+      if (_pendingCloudReset) {
+        await _sync.clearCloudProgress();
+        await _upsertCurrentProfile();
+        _pendingCloudReset = false;
+        _hasPendingSync = false;
+        _isOffline = false;
+        await _saveToStorage();
+        return;
+      }
 
       // Pull cloud state first so we never blindly overwrite newer cloud SM-2 data
       final snapshot = await _sync.pullCloudState();
@@ -2649,10 +2663,48 @@ class BloomAppState extends ChangeNotifier {
         coverPhotoUrl: _coverPhotoPath,
       );
 
+  Future<void> _migrateOfflinePhotosToStorage() async {
+    Future<String?> tryUpload(String? current, {required bool isCover}) async {
+      if (current == null || !current.startsWith('data:image/')) return current;
+      final commaIdx = current.indexOf(',');
+      if (commaIdx == -1) return current;
+      try {
+        final bytes = base64Decode(current.substring(commaIdx + 1));
+        if (bytes.isEmpty) return current;
+        final uploadedUrl = await _sync.uploadProfileMedia(
+          bytes: bytes,
+          isCover: isCover,
+        );
+        return (uploadedUrl != null && uploadedUrl.isNotEmpty)
+            ? uploadedUrl
+            : current;
+      } catch (_) {
+        return current;
+      }
+    }
+
+    final nextAvatar = await tryUpload(_profilePhotoPath, isCover: false);
+    final nextCover = await tryUpload(_coverPhotoPath, isCover: true);
+    var changed = false;
+    if (nextAvatar != _profilePhotoPath) {
+      _profilePhotoPath = nextAvatar;
+      changed = true;
+    }
+    if (nextCover != _coverPhotoPath) {
+      _coverPhotoPath = nextCover;
+      changed = true;
+    }
+    if (changed) {
+      await _saveToStorage();
+      notifyListeners();
+    }
+  }
+
   Future<void> _pushFullStateToCloud({
     Set<String>? questionStateIdsOverride,
   }) async {
     if (!_sync.isSignedIn || _isPreviewMode) return;
+    await _migrateOfflinePhotosToStorage();
     await _upsertCurrentProfile();
     for (final s in _sessions.take(25)) {
       await _sync.upsertSession(s);
@@ -2740,6 +2792,7 @@ class BloomAppState extends ChangeNotifier {
         'studyDatesYmd': _studyDatesYmd.toList()..sort(),
         'drillsCompleted': _drillsCompleted,
         'hasPendingSync': _hasPendingSync,
+        'pendingCloudReset': _pendingCloudReset,
         'isDarkMode': _isDarkMode,
         'textScale': _textScale,
         'reducedMotion': _reducedMotion,
@@ -2818,13 +2871,39 @@ class BloomAppState extends ChangeNotifier {
     _lastStudyDateYmd = todayYmd;
   }
 
+  bool _isNetworkError(Object error) {
+    final lower = error.toString().toLowerCase();
+    return lower.contains('socket') ||
+        lower.contains('host lookup') ||
+        lower.contains('network') ||
+        lower.contains('timed out') ||
+        lower.contains('timeout') ||
+        lower.contains('clientexception') ||
+        lower.contains('failed to fetch') ||
+        lower.contains('xmlhttprequest') ||
+        lower.contains('offline') ||
+        lower.contains('connection');
+  }
+
+  /// Marks a background cloud write as failed, immediately flipping offline
+  /// state & starting the 15-second auto-reconnect timer on network drops.
+  void _markSyncFailed(Object error) {
+    if (_isDisposed) return;
+    _hasPendingSync = true;
+    _lastSyncError = error.toString();
+    if (_isNetworkError(error)) {
+      _isOffline = true;
+      _syncOfflineReconnectTimer();
+    }
+    _scheduleSaveToStorage();
+    notifyListeners();
+  }
+
   void _syncProfileInBackground() {
     if (!_sync.isSignedIn || _isPreviewMode) return;
     unawaited(
-      _upsertCurrentProfile().catchError((_) {
-        _hasPendingSync = true;
-        _scheduleSaveToStorage();
-        notifyListeners();
+      _upsertCurrentProfile().catchError((Object e) {
+        _markSyncFailed(e);
       }),
     );
   }
@@ -2944,9 +3023,8 @@ class BloomAppState extends ChangeNotifier {
             .then((_) {
           _dirtyQuestionStateIds.remove(questionId);
           _saveToStorage();
-        }).catchError((_) {
-          _hasPendingSync = true;
-          notifyListeners();
+        }).catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
     } else {
@@ -2971,10 +3049,8 @@ class BloomAppState extends ChangeNotifier {
               progress: clamped,
               isSaved: _savedModuleIds.contains(moduleId),
             )
-            .catchError((_) {
-          _hasPendingSync = true;
-          _scheduleSaveToStorage();
-          notifyListeners();
+            .catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
     } else if (!_isPreviewMode) {
@@ -2999,10 +3075,8 @@ class BloomAppState extends ChangeNotifier {
               progress: _moduleProgress[moduleId] ?? 0.0,
               isSaved: _savedModuleIds.contains(moduleId),
             )
-            .catchError((_) {
-          _hasPendingSync = true;
-          _scheduleSaveToStorage();
-          notifyListeners();
+            .catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
     } else if (!_isPreviewMode) {
@@ -3063,9 +3137,8 @@ class BloomAppState extends ChangeNotifier {
         _sync.upsertQuestionStatesBatch(batchPayloads).then((_) {
           _dirtyQuestionStateIds.removeAll(syncedIds);
           _saveToStorage();
-        }).catchError((_) {
-          _hasPendingSync = true;
-          _saveToStorage();
+        }).catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
     } else if (batchPayloads.isNotEmpty) {
@@ -3103,13 +3176,13 @@ class BloomAppState extends ChangeNotifier {
     if (_sync.isSignedIn && !_isPreviewMode) {
       _syncProfileInBackground();
       unawaited(
-        _sync.upsertSession(record).catchError((_) {
-          _hasPendingSync = true;
+        _sync.upsertSession(record).catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
       unawaited(
-        _sync.upsertAttemptStats(updatedStats).catchError((_) {
-          _hasPendingSync = true;
+        _sync.upsertAttemptStats(updatedStats).catchError((Object e) {
+          _markSyncFailed(e);
         }),
       );
     }
@@ -3152,8 +3225,18 @@ class BloomAppState extends ChangeNotifier {
     await _saveToStorage();
 
     if (_sync.isSignedIn && !_isPreviewMode) {
-      unawaited(_sync.clearCloudProgress().catchError((_) {}));
-      _syncProfileInBackground();
+      _pendingCloudReset = true;
+      await _saveToStorage();
+      unawaited(
+        _sync.clearCloudProgress().then((_) async {
+          if (_isDisposed) return;
+          _pendingCloudReset = false;
+          await _saveToStorage();
+          _syncProfileInBackground();
+        }).catchError((Object e) {
+          _markSyncFailed(e);
+        }),
+      );
     }
   }
 }

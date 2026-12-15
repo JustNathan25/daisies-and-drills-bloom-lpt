@@ -251,3 +251,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
 - **Admin Portal UX Upgrades (`admin-web/index.html`, `admin-web/styles.css`, `admin-web/app.js`):**
   - Updated **Users & Learner Management** so Admin accounts display relevant staff details (`Admin` + green `Verified` badge, `Bloom LPT Admin` fallback name, `Admin Portal • Full Access`, `Staff Account`), are excluded from learner-only/unverified filters, and show a focused **Admin Account & Access** Manage drawer.
   - Added a **"Keep me logged in on this browser"** checkbox on the Admin Portal sign-in screen backed by a dynamic `adminAuthStorage` adapter (`localStorage` when checked, `sessionStorage` when unchecked, both cleared on Sign Out).
+- **Online / Offline Mode Resilience Fixes (`lib/services/connectivity_probe_web.dart`, `lib/services/connectivity_probe.dart`, `lib/state/bloom_app_state.dart`, `lib/screens/community_screen.dart`, `test/widget_test.dart`):**
+  - Added real Web offline detection (`connectivity_probe_web.dart` via `navigator.onLine` using `dart:js_interop`) instead of always returning `true`.
+  - Wired `_markSyncFailed` across all background cloud writes (`_syncProfileInBackground`, `toggleBookmark`, `updateModuleProgress`, `toggleModuleSaved`, `recordQuizResult`, `resetAllProgress`) so sudden mid-session network drops immediately activate the offline banner and 15-second auto-reconnect timer.
+  - Added persisted `_pendingCloudReset` flag so offline **Reset All Progress** clears cloud rows before pulling on reconnect (preventing wiped progress from resurrecting).
+  - Added `_migrateOfflinePhotosToStorage()` so profile/cover photos cropped while offline automatically upload to the `profile-media` Supabase Storage bucket upon reconnect.
+  - Wrapped Bloom Community `_submitComment` in `try/catch` with friendly offline snackbars while preserving unsent reply text.
+  - Added Test 15 verifying all offline resilience behaviors (**57/57 passing tests**, **0 analyzer issues**).

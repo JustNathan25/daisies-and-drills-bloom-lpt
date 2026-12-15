@@ -1,3 +1,4 @@
+import 'dart:typed_data';
 import 'package:bloom_lpt/data/lpt_content_bank.dart';
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
@@ -968,6 +969,74 @@ void main() {
 
     await state.signOut();
   });
+
+  test(
+      '15. Offline Resilience: mid-session drop detection, offline reset queue, and photo Storage migration',
+      () async {
+    final cloudDb = _FakeSupabaseSyncService();
+    cloudDb.seedExistingAccount(
+      userId: 'user_off',
+      email: 'offline@lpt.ph',
+      surveyCompleted: true,
+    );
+
+    final state = BloomAppState(syncService: cloudDb);
+    await state.loadFromStorage();
+    await state.signInWithEmail(email: 'offline@lpt.ph', password: 'pw');
+
+    // Record a drill online so cloud has history
+    final q1 = state.allQuestions.first;
+    state.recordQuizResult(
+      QuizAttemptResult(
+        quizKey: 'online_drill',
+        title: 'Online Drill',
+        subtitle: 'ProfEd',
+        mode: QuizMode.practice,
+        questions: [q1],
+        selectedAnswers: {q1.id: q1.correctIndex},
+        duration: const Duration(seconds: 10),
+      ),
+    );
+    await Future<void>.delayed(Duration.zero);
+    expect(state.drillsCompleted, 1);
+
+    // 1. Sudden network drop mid-session -> immediately flips isOffline & hasPendingSync
+    cloudDb.offline = true;
+    await state.setProfileBio('Studying on the bus with no signal');
+    await Future<void>.delayed(Duration.zero);
+    expect(state.isOffline, isTrue);
+    expect(state.hasPendingSync, isTrue);
+
+    // 2. Crop photo while offline -> stored as base64 locally, then auto-migrated to Storage on reconnect
+    await state.saveCroppedProfileMedia(
+      bytes: Uint8List.fromList([137, 80, 78, 71]),
+      isCover: false,
+    );
+    expect(state.profilePhotoPath, startsWith('data:image/png;base64,'));
+
+    cloudDb.offline = false;
+    await state.syncWithCloud();
+    expect(state.isOffline, isFalse);
+    expect(
+      state.profilePhotoPath,
+      'https://storage.fake/profile-media/user_off/avatar.png',
+    );
+
+    // 3. Reset All Progress while offline -> reconnect MUST NOT resurrect old cloud rows
+    cloudDb.offline = true;
+    await state.resetAllProgress();
+    await Future<void>.delayed(Duration.zero);
+    expect(state.drillsCompleted, 0);
+    expect(state.recentSessions, isEmpty);
+
+    cloudDb.offline = false;
+    await state.syncWithCloud();
+    expect(cloudDb.clearCloudCalls, greaterThanOrEqualTo(1));
+    expect(state.drillsCompleted, 0);
+    expect(state.recentSessions, isEmpty);
+
+    await state.signOut();
+  });
 }
 
 class _FakeSupabaseSyncService extends SupabaseSyncService {
@@ -978,6 +1047,26 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
   final Map<String, Map<String, Map<String, dynamic>>> _questionStatesByUid = {};
   final Map<String, String> _uidByEmail = {};
   List<LptQuestion> publishedCmsQuestions = const [];
+  int clearCloudCalls = 0;
+
+  @override
+  Future<void> clearCloudProgress() async {
+    if (offline) throw Exception('SocketException: Offline');
+    clearCloudCalls++;
+    if (_uid != null) {
+      _questionStatesByUid.remove(_uid);
+    }
+  }
+
+  @override
+  Future<String?> uploadProfileMedia({
+    required Uint8List bytes,
+    required bool isCover,
+  }) async {
+    if (offline || _uid == null) return null;
+    final file = isCover ? 'cover.png' : 'avatar.png';
+    return 'https://storage.fake/profile-media/$_uid/$file';
+  }
 
   Map<String, dynamic>? cloudQuestionRow(String userId, String questionId) =>
       _questionStatesByUid[userId]?[questionId];
@@ -1134,6 +1223,7 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
     String? profilePhotoUrl,
     String? coverPhotoUrl,
   }) async {
+    if (offline) throw Exception('SocketException: Offline');
     if (_uid == null) return;
     _profilesByUid[_uid!] = {
       'user_id': _uid,
