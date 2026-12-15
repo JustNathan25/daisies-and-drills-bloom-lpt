@@ -1442,25 +1442,40 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                           mainAxisAlignment:
                                               MainAxisAlignment.spaceAround,
                                           children: [
-                                            _ProfileStatColumn(
-                                              value:
-                                                  '${appState.drillsCompleted}',
-                                              label: 'Drills',
-                                              onTap: widget.onOpenProgress,
+                                            Expanded(
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: _ProfileStatColumn(
+                                                  value:
+                                                      '${appState.drillsCompleted}',
+                                                  label: 'Drills',
+                                                  onTap: widget.onOpenProgress,
+                                                ),
+                                              ),
                                             ),
-                                            _ProfileStatColumn(
-                                              value: hasAccuracy
-                                                  ? '$accuracy%'
-                                                  : '--',
-                                              label: 'Readiness',
-                                              onTap: widget.onOpenProgress,
+                                            Expanded(
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: _ProfileStatColumn(
+                                                  value: hasAccuracy
+                                                      ? '$accuracy%'
+                                                      : '--',
+                                                  label: 'Readiness',
+                                                  onTap: widget.onOpenProgress,
+                                                ),
+                                              ),
                                             ),
-                                            _ProfileStatColumn(
-                                              value: days != null
-                                                  ? '${days}d'
-                                                  : 'Set',
-                                              label: 'To Exam',
-                                              onTap: _pickExamDate,
+                                            Expanded(
+                                              child: FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                child: _ProfileStatColumn(
+                                                  value: days != null
+                                                      ? '${days}d'
+                                                      : 'Set',
+                                                  label: 'To Exam',
+                                                  onTap: _pickExamDate,
+                                                ),
+                                              ),
                                             ),
                                           ],
                                         ),

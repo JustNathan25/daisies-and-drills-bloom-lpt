@@ -178,10 +178,11 @@ void main() {
     }
   });
 
-  testWidgets('3. Main 4 tabs (Home, Learn, Practice, Progress) render cleanly across all viewports',
+  testWidgets('3. Main tabs (Home, Learn, Practice, Profile) render cleanly across all viewports',
       (tester) async {
     for (final vp in _viewports) {
       final state = await _buildPopulatedState();
+      await state.skipStarterChecklist();
       await _pumpInViewport(
         tester,
         size: vp.size,
@@ -191,7 +192,7 @@ void main() {
         child: BloomMainShell(appState: state),
       );
 
-      for (final tabLabel in ['Learn', 'Practice', 'Progress', 'Home']) {
+      for (final tabLabel in ['Learn', 'Practice', 'Profile', 'Home']) {
         final errors = <FlutterErrorDetails>[];
         final prev = FlutterError.onError;
         FlutterError.onError = (d) => errors.add(d);

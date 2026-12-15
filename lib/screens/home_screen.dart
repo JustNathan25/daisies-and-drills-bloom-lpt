@@ -442,19 +442,29 @@ class HomeDashboardScreen extends StatelessWidget {
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text(
-                            appState.tr('Today’s Focus', 'Pokus Ngayon'),
-                            style: BloomTypography.headlineMd(
-                              color: cs.secondary,
+                          Expanded(
+                            child: Text(
+                              appState.tr('Today’s Focus', 'Pokus Ngayon'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: BloomTypography.headlineMd(
+                                color: cs.secondary,
+                              ),
                             ),
                           ),
-                          Text(
-                            appState.tr(
-                              'Recommended next step',
-                              'Inirerekomendang hakbang',
-                            ),
-                            style: BloomTypography.labelSm(
-                              color: cs.onSurfaceVariant,
+                          const SizedBox(width: BloomSpacing.sm),
+                          Flexible(
+                            child: Text(
+                              appState.tr(
+                                'Recommended next step',
+                                'Inirerekomendang hakbang',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.end,
+                              style: BloomTypography.labelSm(
+                                color: cs.onSurfaceVariant,
+                              ),
                             ),
                           ),
                         ],
@@ -746,10 +756,15 @@ class _DayOneStarterSection extends StatelessWidget {
         Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
-            Text(
-              appState.tr('Start Here', 'Magsimula Dito'),
-              style: BloomTypography.headlineMd(color: cs.secondary),
+            Expanded(
+              child: Text(
+                appState.tr('Start Here', 'Magsimula Dito'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BloomTypography.headlineMd(color: cs.secondary),
+              ),
             ),
+            const SizedBox(width: BloomSpacing.xs),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(

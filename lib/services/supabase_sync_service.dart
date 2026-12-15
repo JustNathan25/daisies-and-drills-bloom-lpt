@@ -445,6 +445,17 @@ class SupabaseSyncService {
     );
   }
 
+  static String? _sanitizeCloudPhoto(String? raw) {
+    final trimmed = raw?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    if (trimmed.startsWith('data:image/') ||
+        trimmed.startsWith('https://') ||
+        trimmed.startsWith('http://')) {
+      return trimmed;
+    }
+    return null;
+  }
+
   Future<void> upsertProfile({
     required String learnerName,
     required LptLevel level,
@@ -461,6 +472,12 @@ class SupabaseSyncService {
     required int dailyQuestionGoal,
     required String studyStyle,
     required String confidenceLevel,
+    String profileBio = '',
+    List<String> featuredMilestones = const [],
+    Map<String, String> moduleNotes = const {},
+    bool starterChecklistSkipped = false,
+    String? profilePhotoUrl,
+    String? coverPhotoUrl,
   }) async {
     final client = _client;
     final user = currentUser;
@@ -488,6 +505,12 @@ class SupabaseSyncService {
       'daily_question_goal': dailyQuestionGoal,
       'study_style': studyStyle,
       'confidence_level': confidenceLevel,
+      'profile_bio': profileBio.trim(),
+      'featured_milestones': featuredMilestones.take(3).toList(),
+      'module_notes': moduleNotes,
+      'starter_checklist_skipped': starterChecklistSkipped,
+      'profile_photo_url': _sanitizeCloudPhoto(profilePhotoUrl),
+      'cover_photo_url': _sanitizeCloudPhoto(coverPhotoUrl),
       'updated_at': DateTime.now().toUtc().toIso8601String(),
     });
   }

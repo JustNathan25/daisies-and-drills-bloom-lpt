@@ -244,6 +244,10 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
     final hasStartedReading = continueModule.progress > 0;
     final savedCount = allModules.where((m) => m.isSaved).length;
     final completedTotal = allModules.where((m) => m.isCompleted).length;
+    final totalFlashcards = allModules.fold<int>(
+      0,
+      (sum, m) => sum + m.flashcards.length,
+    );
 
     final filtered = allModules.where((m) {
       final matchesSaved = !_savedOnly || m.isSaved;
@@ -292,10 +296,15 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        widget.appState.tr('Learn', 'Mag-aral'),
-                        style: BloomTypography.headlineLg(color: headerFg),
+                      Expanded(
+                        child: Text(
+                          widget.appState.tr('Learn', 'Mag-aral'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BloomTypography.headlineLg(color: headerFg),
+                        ),
                       ),
+                      const SizedBox(width: BloomSpacing.xs),
                       Container(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 10,
@@ -334,27 +343,28 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      TextField(
-                        controller: _searchController,
-                        onChanged: (value) =>
-                            setState(() => _searchQuery = value),
-                        decoration: const InputDecoration(
-                          hintText: 'Search lessons, theories, or laws...',
-                          prefixIcon: Icon(Icons.search),
+                      // Visual 2x2 "Choose How You Want to Study" Card Picker
+                      Text(
+                        widget.appState.tr(
+                          'Choose How to Study',
+                          'Pumili ng Paraan ng Pag-aaral',
                         ),
+                        style: BloomTypography.titleLg(color: cs.secondary),
                       ),
-                      const SizedBox(height: BloomSpacing.md),
-
-                      // Phase 2 Quick Study Tools Strip (Non-Quiz Active Learning)
+                      const SizedBox(height: BloomSpacing.sm),
                       IntrinsicHeight(
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Expanded(
-                              child: _StudyToolTile(
-                                icon: Icons.style_outlined,
-                                label: 'Flashcards',
-                                sub: '2-min shuffle',
+                              child: _StudyModeCard(
+                                icon: Icons.style_rounded,
+                                title: 'Flashcards',
+                                subtitle: 'Flip, shuffle & self-rate',
+                                badgeText: '$totalFlashcards cards',
+                                accentBg: BloomColors.primary,
+                                accentFg: BloomColors.onPrimary,
+                                highlightCard: true,
                                 onTap: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute<void>(
@@ -366,12 +376,34 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                                 },
                               ),
                             ),
-                            const SizedBox(width: BloomSpacing.xs),
+                            const SizedBox(width: BloomSpacing.sm),
                             Expanded(
-                              child: _StudyToolTile(
-                                icon: Icons.gavel_outlined,
-                                label: 'Laws & Index',
-                                sub: 'Pocket guide',
+                              child: _StudyModeCard(
+                                icon: Icons.auto_stories_rounded,
+                                title: 'Guided Lessons',
+                                subtitle: '4-step active deep dive',
+                                badgeText: '${allModules.length} lessons',
+                                accentBg: cs.secondary,
+                                accentFg: cs.onSecondary,
+                                onTap: () => _openModuleReader(continueModule),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.sm),
+                      IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _StudyModeCard(
+                                icon: Icons.gavel_rounded,
+                                title: 'Laws & Theorists',
+                                subtitle: 'Instant pocket reference',
+                                badgeText: '24 refs',
+                                accentBg: BloomColors.successContainer,
+                                accentFg: BloomColors.onSuccessContainer,
                                 onTap: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute<void>(
@@ -382,13 +414,16 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                                 },
                               ),
                             ),
-                            const SizedBox(width: BloomSpacing.xs),
+                            const SizedBox(width: BloomSpacing.sm),
                             Expanded(
-                              child: _StudyToolTile(
+                              child: _StudyModeCard(
                                 icon: Icons.edit_note_rounded,
-                                label: 'My Notes',
-                                sub:
+                                title: 'My Study Notes',
+                                subtitle: 'Your own mnemonics',
+                                badgeText:
                                     '${widget.appState.savedNotesCount} saved',
+                                accentBg: cs.primaryContainer,
+                                accentFg: cs.onPrimaryContainer,
                                 onTap: () {
                                   Navigator.of(context).push(
                                     MaterialPageRoute<void>(
@@ -402,6 +437,17 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      const SizedBox(height: BloomSpacing.lg),
+
+                      TextField(
+                        controller: _searchController,
+                        onChanged: (value) =>
+                            setState(() => _searchQuery = value),
+                        decoration: const InputDecoration(
+                          hintText: 'Search lessons, theories, or laws...',
+                          prefixIcon: Icon(Icons.search),
                         ),
                       ),
                       const SizedBox(height: BloomSpacing.md),
@@ -692,43 +738,99 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
   }
 }
 
-class _StudyToolTile extends StatelessWidget {
-  const _StudyToolTile({
+class _StudyModeCard extends StatelessWidget {
+  const _StudyModeCard({
     required this.icon,
-    required this.label,
-    required this.sub,
+    required this.title,
+    required this.subtitle,
+    required this.badgeText,
+    required this.accentBg,
+    required this.accentFg,
     required this.onTap,
+    this.highlightCard = false,
   });
 
   final IconData icon;
-  final String label;
-  final String sub;
+  final String title;
+  final String subtitle;
+  final String badgeText;
+  final Color accentBg;
+  final Color accentFg;
   final VoidCallback onTap;
+  final bool highlightCard;
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return BloomCard(
       onTap: onTap,
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+      radius: BloomRadius.xl,
+      backgroundColor: highlightCard
+          ? cs.primaryContainer.withValues(alpha: 0.72)
+          : cs.surfaceContainerLowest,
+      borderColor: highlightCard ? BloomColors.primary : cs.outlineVariant,
+      padding: const EdgeInsets.all(BloomSpacing.md),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Icon(icon, size: 19, color: cs.secondary),
-          const SizedBox(height: 5),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: BloomTypography.labelMd(color: cs.secondary),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: accentBg,
+                  borderRadius: BorderRadius.circular(BloomRadius.md),
+                ),
+                child: Icon(icon, size: 19, color: accentFg),
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 7, vertical: 2.5),
+                  decoration: BoxDecoration(
+                    color: cs.surfaceContainerLowest.withValues(alpha: 0.85),
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                    border: Border.all(
+                      color: cs.outlineVariant.withValues(alpha: 0.7),
+                    ),
+                  ),
+                  child: Text(
+                    badgeText,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        BloomTypography.labelSm(color: cs.secondary).copyWith(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-          Text(
-            sub,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: BloomTypography.labelSm(color: cs.onSurfaceVariant)
-                .copyWith(fontSize: 10.5),
+          const SizedBox(height: BloomSpacing.md),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BloomTypography.titleMd(color: cs.secondary),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: BloomTypography.bodyMd(color: cs.onSurfaceVariant)
+                    .copyWith(fontSize: 12),
+              ),
+            ],
           ),
         ],
       ),

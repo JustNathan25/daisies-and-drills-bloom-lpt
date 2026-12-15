@@ -31,6 +31,7 @@ void main() {
 
       final state = BloomAppState();
       await state.loadFromStorage();
+      await state.skipStarterChecklist();
 
       await tester.pumpWidget(
         MaterialApp(

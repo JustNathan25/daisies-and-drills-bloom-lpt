@@ -776,12 +776,16 @@ class _AuthScreenState extends State<AuthScreen> {
                         color: cs.secondary,
                       ),
                       const SizedBox(width: 6),
-                      Text(
-                        _liveLearnerCount != null
-                            ? '${_formatCount(_liveLearnerCount!)} ${_liveLearnerCount == 1 ? 'teacher' : 'teachers'} drilling'
-                            : 'Bloom LPT • PRC LET Reviewer',
-                        style: BloomTypography.labelMd(
-                          color: cs.onPrimaryContainer,
+                      Flexible(
+                        child: Text(
+                          _liveLearnerCount != null
+                              ? '${_formatCount(_liveLearnerCount!)} ${_liveLearnerCount == 1 ? 'teacher' : 'teachers'} drilling'
+                              : 'Bloom LPT • PRC LET Reviewer',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: BloomTypography.labelMd(
+                            color: cs.onPrimaryContainer,
+                          ),
                         ),
                       ),
                     ],

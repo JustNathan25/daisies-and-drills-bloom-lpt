@@ -4,6 +4,7 @@ import 'package:bloom_lpt/screens/home_screen.dart';
 import 'package:bloom_lpt/screens/materials_screen.dart';
 import 'package:bloom_lpt/screens/profile_screen.dart';
 import 'package:bloom_lpt/screens/widget_settings_screen.dart';
+import 'package:bloom_lpt/services/let_pathway_resolver.dart';
 import 'package:bloom_lpt/services/lpt_study_algorithm.dart';
 import 'package:bloom_lpt/services/supabase_sync_service.dart';
 import 'package:bloom_lpt/state/bloom_app_state.dart';
@@ -26,7 +27,7 @@ void main() {
   testWidgets(
       '1. AuthScreen matches Stitch Sign In & Sign Up UI (no Sample Preview)',
       (WidgetTester tester) async {
-    await tester.pumpWidget(const BloomLptApp(showSplash: true));
+    await tester.pumpWidget(const BloomLptApp(showSplash: false));
     expect(find.text('Enter Study Hub'), findsNothing);
     expect(find.text('Replay'), findsNothing);
 
@@ -56,65 +57,59 @@ void main() {
   });
 
   testWidgets(
-      '2. New Account Survey (5 Stitch steps) -> Study Plan Ready -> tailored Home',
+      '2. New Account Onboarding (PRC 2053(A) Degree + 5-Item Diagnostic) -> tailored Home',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const BloomLptApp(showSplash: false, bypassAuthForTest: true),
     );
+    await tester.pump(const Duration(seconds: 2));
     await tester.pumpAndSettle();
 
-    // Step 1 of 5: Course
-    expect(find.text('Step 1 of 5'), findsOneWidget);
-    expect(
-      find.text('Which Philippine Education course did you complete?'),
-      findsOneWidget,
-    );
-    await tester.tap(find.text('BEED'));
+    // Stage 1: Welcome + Nickname
+    expect(find.text('How should we call our future LPT?'), findsOneWidget);
+    await tester.enterText(find.byType(TextField), 'Teacher Ana');
     await tester.pumpAndSettle();
     await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
-    // Step 2 of 5: Priority LPT Exam Area
-    expect(find.text('Step 2 of 5'), findsOneWidget);
-    await tester.tap(find.text('Professional Education (ProfEd)'));
+    // Stage 2: Select Degree -> BEEd -> Curriculum -> Summary -> Confirm
+    expect(find.text('Select your education degree'), findsOneWidget);
+    await tester.tap(find.text('BEEd'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
+    expect(find.text('Which curriculum did you graduate under?'), findsOneWidget);
+    await tester.tap(find.text(LetCurriculum.current.label));
     await tester.pumpAndSettle();
-
-    // Step 3 of 5: Daily Pace
-    expect(find.text('Step 3 of 5'), findsOneWidget);
-    await tester.tap(find.text('30 questions / day'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
+    expect(find.text('Assigned Examination Pathway'), findsOneWidget);
+    await tester.tap(find.text('Confirm'));
     await tester.pumpAndSettle();
 
-    // Step 4 of 5: Study Style
-    expect(find.text('Step 4 of 5'), findsOneWidget);
-    await tester.tap(find.text('Timed Exam Simulation'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Continue'));
+    // Stage 3: Diagnostic Assessment Intro
+    expect(find.text("Let's discover what you already know!"), findsOneWidget);
+    await tester.tap(find.text('Start Assessment'));
     await tester.pumpAndSettle();
 
-    // Step 5 of 5: Confidence Level
-    expect(find.text('Step 5 of 5'), findsOneWidget);
-    await tester.tap(find.text('Ready for Board-Level Drills'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Finish Setup'));
+    // Stage 4: Complete all 5 diagnostic items
+    for (var i = 0; i < 5; i++) {
+      await tester.ensureVisible(find.text('A'));
+      await tester.tap(find.text('A'));
+      await tester.pumpAndSettle();
+      final nextLabel = i == 4 ? 'View My Results' : 'Next Question';
+      await tester.ensureVisible(find.text(nextLabel));
+      await tester.tap(find.text(nextLabel));
+      await tester.pumpAndSettle();
+    }
+
+    // Stage 5: Diagnostic Results -> Enter Home Dashboard
+    await tester.ensureVisible(find.text('Go to My Study Dashboard'));
+    await tester.tap(find.text('Go to My Study Dashboard'));
     await tester.pumpAndSettle();
 
-    // Study Plan Ready summary card
-    expect(find.text('Study Plan Ready'), findsOneWidget);
-    expect(find.text('BEED'), findsOneWidget);
-    expect(find.text('30 questions / day'), findsOneWidget);
-    await tester.tap(find.text('Go to Dashboard'));
-    await tester.pumpAndSettle();
-
-    // Algorithm applied to Home Dashboard recommendation!
-    expect(find.text('What should I study today?'), findsOneWidget);
-    expect(find.text('ProfEd 15-Item Starter Drill'), findsOneWidget);
+    // Home Dashboard renders with Day-1 Starter Checklist & Learner Greeting
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Skip checklist & unlock everything'), findsOneWidget);
   });
 
-  testWidgets('3. Simplified 4-tab nav + Profile & Settings (Dark Mode, Language)',
+  testWidgets('3. 4-tab nav + Day-1 Skip + Profile & Settings (Filipino toggle)',
       (WidgetTester tester) async {
     await tester.pumpWidget(
       const BloomLptApp(
@@ -125,33 +120,39 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 4 bottom tabs
+    // 4 bottom tabs + center Bloom community button
     expect(find.text('Home'), findsOneWidget);
     expect(find.text('Learn'), findsOneWidget);
     expect(find.text('Practice'), findsOneWidget);
-    expect(find.text('Progress'), findsOneWidget);
+    expect(find.text('Profile'), findsOneWidget);
+    expect(find.text('Bloom'), findsOneWidget);
 
-    // Open Profile Dashboard via top-right icon
-    await tester.tap(find.byTooltip('Profile & Settings').first);
+    // Skip Day-1 Starter Checklist to unlock all tabs
+    final skipBtn = find.text('Skip checklist & unlock everything');
+    if (skipBtn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(skipBtn);
+      await tester.tap(skipBtn);
+      await tester.pumpAndSettle();
+    }
+
+    // Open Profile tab -> Settings screen
+    await tester.tap(find.text('Profile'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.settings_outlined).first);
     await tester.pumpAndSettle();
 
-    expect(find.text('Study Preferences'), findsOneWidget);
-    expect(find.text('Days left'), findsOneWidget);
     expect(find.text('Dark Mode'), findsOneWidget);
-
-    // Open Display & Accessibility sheet and switch to Filipino
-    await tester.tap(find.text('Display & Accessibility'));
-    await tester.pumpAndSettle();
     expect(find.text('Text Size'), findsOneWidget);
-    await tester.tap(find.text('Filipino'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Tapos na'));
+
+    // Switch Language inline to Filipino (FIL)
+    await tester.ensureVisible(find.text('FIL'));
+    await tester.tap(find.text('FIL'));
     await tester.pumpAndSettle();
 
-    // Return to Home and verify Filipino nav labels
-    await tester.pageBack();
+    // Return to main shell and verify Filipino nav labels
+    Navigator.of(tester.element(find.text('FIL'))).pop();
     await tester.pumpAndSettle();
-    expect(find.text('Tahanan'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
     expect(find.text('Mag-aral'), findsOneWidget);
   });
 
@@ -165,6 +166,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    // Unlock tabs via Day-1 Starter Checklist skip
+    final skipBtn = find.text('Skip checklist & unlock everything');
+    if (skipBtn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(skipBtn);
+      await tester.tap(skipBtn);
+      await tester.pumpAndSettle();
+    }
 
     await tester.tap(find.text('Practice'));
     await tester.pumpAndSettle();
@@ -223,6 +232,14 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
+
+    // Unlock tabs via Day-1 Starter Checklist skip
+    final skipBtn = find.text('Skip checklist & unlock everything');
+    if (skipBtn.evaluate().isNotEmpty) {
+      await tester.ensureVisible(skipBtn);
+      await tester.tap(skipBtn);
+      await tester.pumpAndSettle();
+    }
 
     await tester.tap(find.text('Practice'));
     await tester.pumpAndSettle();
@@ -318,43 +335,25 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // Initials & stats render accurately
+    // Initials, name, stats, and featured achievements render accurately
     expect(find.text('AR'), findsOneWidget);
     expect(find.text('Ana Reyes'), findsOneWidget);
-    expect(find.text('Saved Questions (1)'), findsOneWidget);
+    expect(find.text('Drills'), findsOneWidget);
+    expect(find.text('Readiness'), findsOneWidget);
+    expect(find.text('To Exam'), findsOneWidget);
+    expect(find.text('Featured Achievements'), findsOneWidget);
 
-    // 1. Edit display name
-    await tester.tap(find.text('Ana Reyes'));
+    // 1. Edit display name via Edit Profile sheet
+    await tester.tap(find.text('Edit Profile'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField), 'Maria Clara');
-    await tester.tap(find.text('Save'));
+    await tester.enterText(find.byType(TextField).first, 'Maria Clara');
+    await tester.ensureVisible(find.text('Save Profile'));
+    await tester.tap(find.text('Save Profile'));
     await tester.pumpAndSettle();
     expect(find.text('MC'), findsOneWidget);
     expect(find.text('Maria Clara'), findsOneWidget);
 
-    // 2. Tap Streak Pill -> opens Daily Study Streak sheet
-    await tester.tap(find.text('0-day streak'));
-    await tester.pumpAndSettle();
-    expect(find.text('Daily Study Streak'), findsOneWidget);
-    await tester.tap(find.text('Got it'));
-    await tester.pumpAndSettle();
-
-    // 3. Toggle Daily Study Reminder & Dark Mode
-    await tester.tap(find.byType(Switch).first);
-    await tester.pumpAndSettle();
-    expect(state.studyRemindersEnabled, isTrue);
-
-    // 4. Switch Specialization via Target Pill
-    await tester.tap(find.text('Target: Set Exam Date'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Elementary (BEEd)'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Save Changes'));
-    await tester.pumpAndSettle();
-    expect(state.level, LptLevel.elementary);
-    expect(find.text('Future LPT • Elementary (BEEd)'), findsOneWidget);
-
-    // 5. Tap Drills tile -> triggers onOpenProgress
+    // 2. Tap Drills tile -> triggers onOpenProgress
     await tester.tap(find.text('Drills'));
     await tester.pumpAndSettle();
     expect(openedProgress, isTrue);
@@ -572,6 +571,8 @@ void main() {
     state.updateModuleProgress('mod_child_dev', 0.4);
     expect(state.unfinishedModule?.id, 'mod_child_dev');
 
+    await state.skipStarterChecklist();
+
     StudyModule? openedModule;
     await tester.pumpWidget(
       MaterialApp(
@@ -607,41 +608,23 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    // 1. Tap Unfinished Module Recommendation button ("Continue Reviewing") -> opens exact reader
+    // 1. Tap Unfinished Module Recommendation button ("Continue Reviewing") -> opens 4-Step GuidedLessonScreen
     await tester.tap(find.text('Continue Reviewing').first);
     await tester.pumpAndSettle();
     expect(openedModule?.id, 'mod_child_dev');
-    expect(find.text('Key Concepts & Definitions'), findsOneWidget);
+    expect(find.text('Step 1 of 4 • Understand'), findsOneWidget);
 
-    // Dismiss sheet & test the Continue Reviewing card directly
-    Navigator.of(tester.element(find.text('Key Concepts & Definitions'))).pop();
-    await tester.pumpAndSettle();
-    openedModule = null;
-
-    await tester.dragUntilVisible(
-      find.text('Continue Reviewing').last,
-      find.byType(SingleChildScrollView),
-      const Offset(0, -150),
-    );
-    await tester.tap(find.text('Continue Reviewing').last);
-    await tester.pumpAndSettle();
-
-    expect(openedModule?.id, 'mod_child_dev');
-    expect(find.text('Key Concepts & Definitions'), findsOneWidget);
-
-    // Bookmark inside reader stays open and updates state live
+    // Bookmark inside GuidedLessonScreen stays open and updates state live
     await tester.tap(find.byTooltip('Save for later'));
     await tester.pumpAndSettle();
     expect(find.byTooltip('Remove from saved'), findsOneWidget);
-    expect(find.text('Key Concepts & Definitions'), findsOneWidget);
+    expect(find.text('Step 1 of 4 • Understand'), findsOneWidget);
 
-    // Close reader via Mark Lesson Completed
-    await tester.dragUntilVisible(
-      find.text('Mark Lesson Completed'),
-      find.byType(ListView),
-      const Offset(0, -250),
-    );
-    await tester.tap(find.text('Mark Lesson Completed'));
+    // Step through to Step 4 (Apply) and tap Complete Lesson
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+    expect(find.text('Step 4 of 4 • Apply'), findsOneWidget);
+    await tester.tap(find.text('Complete Lesson'));
     await tester.pumpAndSettle();
     expect(state.moduleById('mod_child_dev')?.isCompleted, isTrue);
 
@@ -832,6 +815,52 @@ void main() {
     expect(resolved.merged.lapses, 2); // max(lapses) preserved, not lost!
     expect(resolved.shouldUploadMerged, isTrue);
   });
+
+  test(
+      '13. Profile Customization, Study Notes, Featured Badges & Checklist Skip sync across devices',
+      () async {
+    final cloudDb = _FakeSupabaseSyncService();
+    cloudDb.seedExistingAccount(
+      userId: 'user_sync',
+      email: 'sync@lpt.ph',
+      surveyCompleted: true,
+    );
+
+    final deviceA = BloomAppState(syncService: cloudDb);
+    await deviceA.loadFromStorage();
+    await deviceA.signInWithEmail(email: 'sync@lpt.ph', password: 'pw');
+
+    await deviceA.setProfileBio('Future LPT 2027!');
+    await deviceA.setFeaturedMilestoneIds(['first_bloom', 'week_warrior']);
+    await deviceA.setModuleNote('mod_child_dev', 'Piaget: SPCF mnemonic');
+    await deviceA.setProfilePhotoPath('data:image/png;base64,AAAA');
+    await deviceA.setCoverPhotoPath('data:image/png;base64,BBBB');
+    await deviceA.skipStarterChecklist();
+    await Future<void>.delayed(Duration.zero);
+
+    // Sign out clears local profile customization so accounts stay isolated
+    await deviceA.signOut();
+    expect(deviceA.profileBio, isEmpty);
+    expect(deviceA.featuredMilestoneIds, isEmpty);
+    expect(deviceA.moduleNotes, isEmpty);
+    expect(deviceA.profilePhotoPath, isNull);
+    expect(deviceA.coverPhotoPath, isNull);
+
+    // Fresh Device B signs in -> restores all 6 fields from Supabase
+    SharedPreferences.setMockInitialValues({});
+    final deviceB = BloomAppState(syncService: cloudDb);
+    await deviceB.loadFromStorage();
+    await deviceB.signInWithEmail(email: 'sync@lpt.ph', password: 'pw');
+
+    expect(deviceB.profileBio, 'Future LPT 2027!');
+    expect(deviceB.featuredMilestoneIds, ['first_bloom', 'week_warrior']);
+    expect(deviceB.noteForModule('mod_child_dev'), 'Piaget: SPCF mnemonic');
+    expect(deviceB.profilePhotoPath, 'data:image/png;base64,AAAA');
+    expect(deviceB.coverPhotoPath, 'data:image/png;base64,BBBB');
+    expect(deviceB.showStarterChecklist, isFalse);
+
+    await deviceB.signOut();
+  });
 }
 
 class _FakeSupabaseSyncService extends SupabaseSyncService {
@@ -988,6 +1017,12 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
     required int dailyQuestionGoal,
     required String studyStyle,
     required String confidenceLevel,
+    String profileBio = '',
+    List<String> featuredMilestones = const [],
+    Map<String, String> moduleNotes = const {},
+    bool starterChecklistSkipped = false,
+    String? profilePhotoUrl,
+    String? coverPhotoUrl,
   }) async {
     if (_uid == null) return;
     _profilesByUid[_uid!] = {
@@ -1001,6 +1036,12 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
       'daily_question_goal': dailyQuestionGoal,
       'study_style': studyStyle,
       'confidence_level': confidenceLevel,
+      'profile_bio': profileBio,
+      'featured_milestones': List<String>.from(featuredMilestones),
+      'module_notes': Map<String, String>.from(moduleNotes),
+      'starter_checklist_skipped': starterChecklistSkipped,
+      'profile_photo_url': profilePhotoUrl,
+      'cover_photo_url': coverPhotoUrl,
     };
   }
 }

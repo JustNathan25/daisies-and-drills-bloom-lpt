@@ -399,6 +399,7 @@ class BloomAppState extends ChangeNotifier {
     _starterChecklistSkipped = true;
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   /// Messenger-style pull-to-refresh helper used across Home, Learn, Practice,
@@ -572,6 +573,7 @@ class BloomAppState extends ChangeNotifier {
     }
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
   String get widgetSubjectFilter => _widgetSubjectFilter;
   bool get widgetShowStreak => _widgetShowStreak;
@@ -1305,18 +1307,21 @@ class BloomAppState extends ChangeNotifier {
     _profilePhotoPath = (path != null && path.trim().isNotEmpty) ? path : null;
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   Future<void> setCoverPhotoPath(String? path) async {
     _coverPhotoPath = (path != null && path.trim().isNotEmpty) ? path : null;
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   Future<void> setProfileBio(String bio) async {
     _profileBio = bio.trim();
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   Future<void> setFeaturedMilestoneIds(List<String> ids) async {
@@ -1325,6 +1330,7 @@ class BloomAppState extends ChangeNotifier {
       ..addAll(ids.toSet().take(3));
     notifyListeners();
     await _saveToStorage();
+    _syncProfileInBackground();
   }
 
   Future<void> shareQuizResultToProfile(
@@ -1950,6 +1956,13 @@ class BloomAppState extends ChangeNotifier {
     _subjectCorrect.clear();
     _subjectAttempted.clear();
     _inProgressDraft = null;
+    _profilePhotoPath = null;
+    _coverPhotoPath = null;
+    _profileBio = '';
+    _featuredMilestoneIds.clear();
+    _profilePosts.clear();
+    _moduleNotes.clear();
+    _starterChecklistSkipped = false;
   }
 
   Future<bool> _hasCompletedSurveyLocally({String? uid, String? email}) async {
@@ -2289,6 +2302,45 @@ class BloomAppState extends ChangeNotifier {
             } else {
               _onboardingCompleted = true;
             }
+            final cloudBio = (profile['profile_bio'] as String?)?.trim();
+            if (cloudBio != null &&
+                (cloudBio.isNotEmpty || _profileBio.isEmpty)) {
+              _profileBio = cloudBio;
+            }
+            final cloudFeatured =
+                (profile['featured_milestones'] as List?)?.cast<String>() ??
+                    const [];
+            if (cloudFeatured.isNotEmpty) {
+              _featuredMilestoneIds
+                ..clear()
+                ..addAll(cloudFeatured.toSet().take(3));
+            }
+            final cloudNotes = profile['module_notes'];
+            if (cloudNotes is Map) {
+              for (final entry in cloudNotes.entries) {
+                final key = entry.key.toString();
+                final val = entry.value?.toString().trim() ?? '';
+                if (val.isNotEmpty && !_moduleNotes.containsKey(key)) {
+                  _moduleNotes[key] = val;
+                }
+              }
+            }
+            if (profile['starter_checklist_skipped'] == true) {
+              _starterChecklistSkipped = true;
+            }
+            final cloudPhoto =
+                (profile['profile_photo_url'] as String?)?.trim();
+            if (cloudPhoto != null &&
+                cloudPhoto.isNotEmpty &&
+                (_profilePhotoPath == null || _profilePhotoPath!.isEmpty)) {
+              _profilePhotoPath = cloudPhoto;
+            }
+            final cloudCover = (profile['cover_photo_url'] as String?)?.trim();
+            if (cloudCover != null &&
+                cloudCover.isNotEmpty &&
+                (_coverPhotoPath == null || _coverPhotoPath!.isEmpty)) {
+              _coverPhotoPath = cloudCover;
+            }
             reconcileStreakForToday();
           } else {
             _onboardingCompleted = true;
@@ -2501,6 +2553,12 @@ class BloomAppState extends ChangeNotifier {
         dailyQuestionGoal: _dailyQuestionGoal,
         studyStyle: _studyStyle,
         confidenceLevel: _confidenceLevel,
+        profileBio: _profileBio,
+        featuredMilestones: _featuredMilestoneIds,
+        moduleNotes: _moduleNotes,
+        starterChecklistSkipped: _starterChecklistSkipped,
+        profilePhotoUrl: _profilePhotoPath,
+        coverPhotoUrl: _coverPhotoPath,
       );
 
   Future<void> _pushFullStateToCloud({
