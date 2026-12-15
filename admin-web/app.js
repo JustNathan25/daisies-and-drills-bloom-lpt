@@ -1,8 +1,64 @@
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './config.js';
 
+const KEEP_LOGGED_IN_KEY = 'bloom_admin_keep_logged_in';
+
+function isKeepLoggedInEnabled() {
+  try {
+    const saved = window.localStorage.getItem(KEEP_LOGGED_IN_KEY);
+    return saved === null ? true : saved === 'true';
+  } catch {
+    return true;
+  }
+}
+
+function setKeepLoggedInEnabled(enabled) {
+  try {
+    window.localStorage.setItem(KEEP_LOGGED_IN_KEY, enabled ? 'true' : 'false');
+  } catch {
+    // Ignore storage quota / privacy mode errors
+  }
+}
+
+// Routes Supabase Auth session storage to localStorage when "Keep me logged in"
+// is checked, or sessionStorage (auto-clears on browser close) when unchecked.
+const adminAuthStorage = {
+  getItem(key) {
+    try {
+      if (isKeepLoggedInEnabled()) {
+        return window.localStorage.getItem(key) ?? window.sessionStorage.getItem(key);
+      }
+      return window.sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  setItem(key, value) {
+    try {
+      if (isKeepLoggedInEnabled()) {
+        window.localStorage.setItem(key, value);
+        window.sessionStorage.removeItem(key);
+      } else {
+        window.sessionStorage.setItem(key, value);
+        window.localStorage.removeItem(key);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  },
+  removeItem(key) {
+    try {
+      window.localStorage.removeItem(key);
+      window.sessionStorage.removeItem(key);
+    } catch {
+      // Ignore storage errors
+    }
+  },
+};
+
 const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
   auth: {
+    storage: adminAuthStorage,
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: false,
@@ -54,6 +110,7 @@ const el = {
   loginForm: document.getElementById('login-form'),
   loginEmail: document.getElementById('login-email'),
   loginPassword: document.getElementById('login-password'),
+  loginRemember: document.getElementById('login-remember'),
   loginSubmit: document.getElementById('login-submit'),
   adminEmailLabel: document.getElementById('admin-email-label'),
   logoutBtn: document.getElementById('logout-btn'),
@@ -456,11 +513,11 @@ function getFilteredLearners() {
 
   return state.learners.filter((l) => {
     const rest = getRestrictionStatus(l);
-    if (trackFilter !== 'all' && l.lpt_level !== trackFilter) return false;
+    if (trackFilter !== 'all' && (l.is_admin || l.lpt_level !== trackFilter)) return false;
     if (roleFilter === 'admin' && !l.is_admin) return false;
     if (roleFilter === 'learner' && l.is_admin) return false;
     if (roleFilter === 'restricted' && rest.kind === 'active') return false;
-    if (roleFilter === 'unverified' && l.email_confirmed) return false;
+    if (roleFilter === 'unverified' && (l.is_admin || l.email_confirmed)) return false;
     if (!q) return true;
     return (
       (l.learner_name || '').toLowerCase().includes(q) ||
@@ -627,12 +684,18 @@ function renderLearners() {
     noticeRow +
     filtered
       .map((l) => {
-        const track =
-          l.lpt_level === 'elementary'
-            ? 'Elementary (BEEd)'
+        const isAdmin = Boolean(l.is_admin);
+        const displayName =
+          l.learner_name || (isAdmin ? 'Bloom LPT Admin' : 'Future Teacher');
+        const track = isAdmin
+          ? 'Admin Portal • Full Access'
+          : l.lpt_level === 'elementary'
+            ? l.major && l.major !== 'Generalist'
+              ? `Elementary • ${l.major}`
+              : 'Elementary (BEEd)'
             : `Secondary • ${l.major || 'General'}`;
         const rest = getRestrictionStatus(l);
-        const roleBadge = l.is_admin
+        const roleBadge = isAdmin
           ? '<span class="badge badge-info">Admin</span>'
           : '<span class="badge badge-neutral">Learner</span>';
         const statusFlag =
@@ -640,18 +703,23 @@ function renderLearners() {
             ? ' <span class="badge badge-danger">Banned</span>'
             : rest.kind === 'suspended'
               ? ` <span class="badge badge-warn" title="Until ${escapeHtml(formatDateTime(l.banned_until))}">Suspended</span>`
-              : l.email && !l.email_confirmed
-                ? ' <span class="badge badge-warn">Unverified</span>'
-                : '';
+              : isAdmin || l.email_confirmed
+                ? ' <span class="badge badge-success">Verified</span>'
+                : l.email
+                  ? ' <span class="badge badge-warn">Unverified</span>'
+                  : '';
+        const progressCell = isAdmin
+          ? '<span class="cell-sub" style="margin:0;">Staff Account</span>'
+          : `${l.streak_days ?? 0}d • ${l.drills_completed ?? 0} drills`;
         return `
         <tr>
           <td>
-            <div class="cell-title">${escapeHtml(l.learner_name || 'Future Teacher')}</div>
+            <div class="cell-title">${escapeHtml(displayName)}</div>
             <div class="cell-sub">${escapeHtml(l.email || l.user_id)}</div>
           </td>
           <td>${roleBadge}${statusFlag}</td>
           <td>${escapeHtml(track)}</td>
-          <td class="mono">${l.streak_days ?? 0}d • ${l.drills_completed ?? 0} drills</td>
+          <td class="${isAdmin ? '' : 'mono'}">${progressCell}</td>
           <td>${formatRelative(l.last_sign_in_at || l.updated_at)}</td>
           <td>
             <button type="button" class="btn btn-sm" data-learner-id="${escapeHtml(l.user_id)}">Manage</button>
@@ -1420,8 +1488,12 @@ async function openLearnerDrawer(userId) {
     state.user?.email &&
     learner.email.toLowerCase() === state.user.email.toLowerCase();
 
-  el.drawerLearnerName.textContent = learner.learner_name || 'Future Teacher';
-  el.drawerLearnerMeta.textContent = `${learner.email || learner.user_id} • Joined ${formatDate(learner.created_at)}`;
+  const isAdmin = Boolean(learner.is_admin);
+  el.drawerLearnerName.textContent =
+    learner.learner_name || (isAdmin ? 'Bloom LPT Admin' : 'Future Teacher');
+  el.drawerLearnerMeta.textContent = isAdmin
+    ? `Admin • Verified • ${learner.email || learner.user_id} • Joined ${formatDate(learner.created_at)}`
+    : `${learner.email || learner.user_id} • Joined ${formatDate(learner.created_at)}`;
   el.drawerBackdrop.classList.remove('hidden');
 
   const majorOptions = SECONDARY_MAJORS.map(
@@ -1431,11 +1503,33 @@ async function openLearnerDrawer(userId) {
 
   el.drawerBody.innerHTML = `
     <div class="drawer-section">
-      <h4>Manage Account &amp; Profile</h4>
+      <h4>${isAdmin ? 'Admin Account &amp; Access' : 'Manage Account &amp; Profile'}</h4>
       ${
         !state.usersRpcAvailable
           ? '<div class="alert alert-info">Run <code>20261206_admin_user_management.sql</code> to enable editing &amp; role management.</div>'
-          : `
+          : isAdmin
+            ? `
+        <div class="actions-cell" style="margin-bottom:12px;">
+          <span class="badge badge-info">Admin</span>
+          <span class="badge badge-success">Verified</span>
+          <span class="badge badge-neutral">Full Portal &amp; CMS Access</span>
+        </div>
+        <form id="drawer-edit-user-form">
+          <div class="field">
+            <label for="edit-u-name">Admin Display Name</label>
+            <input id="edit-u-name" type="text" maxlength="36" value="${escapeHtml(learner.learner_name || 'Bloom LPT Admin')}" required />
+          </div>
+          <div class="actions-cell">
+            <button id="drawer-save-user-btn" type="submit" class="btn btn-primary btn-sm">Save Name</button>
+            ${
+              learner.email && !isSelf
+                ? '<button id="drawer-role-btn" type="button" class="btn btn-sm btn-danger">Revoke Admin</button>'
+                : ''
+            }
+          </div>
+        </form>
+      `
+            : `
         <form id="drawer-edit-user-form">
           <div class="field">
             <label for="edit-u-name">Learner Name</label>
@@ -1545,10 +1639,15 @@ async function openLearnerDrawer(userId) {
       }
     </div>
 
+    ${
+      isAdmin
+        ? ''
+        : `
     <div class="drawer-section">
       <h4>Recent Quiz Sessions</h4>
       <div id="drawer-sessions-container" class="empty-state">Loading recent quiz sessions...</div>
-    </div>
+    </div>`
+    }
   `;
 
   // Bind Edit User Save
@@ -1560,14 +1659,19 @@ async function openLearnerDrawer(userId) {
       saveBtn.disabled = true;
       saveBtn.textContent = 'Saving...';
       try {
+        const levelEl = document.getElementById('edit-u-level');
+        const majorEl = document.getElementById('edit-u-major');
+        const goalEl = document.getElementById('edit-u-goal');
+        const onboardingEl = document.getElementById('edit-u-onboarding');
         const { error } = await supabase.rpc('admin_update_learner', {
           target_user_id: learner.user_id,
           new_learner_name: document.getElementById('edit-u-name').value.trim(),
-          new_lpt_level: document.getElementById('edit-u-level').value,
-          new_major: document.getElementById('edit-u-major').value,
-          new_daily_goal: Number(document.getElementById('edit-u-goal').value) || 15,
-          new_survey_completed:
-            document.getElementById('edit-u-onboarding').value === 'true',
+          new_lpt_level: levelEl ? levelEl.value : (learner.lpt_level || 'secondary'),
+          new_major: majorEl ? majorEl.value : (learner.major || 'Generalist'),
+          new_daily_goal: goalEl ? Number(goalEl.value) || 15 : (learner.daily_question_goal ?? 15),
+          new_survey_completed: onboardingEl
+            ? onboardingEl.value === 'true'
+            : Boolean(learner.survey_completed ?? true),
         });
         if (error) throw error;
         showToast('User profile updated.');
@@ -1831,6 +1935,7 @@ function switchSection(section) {
 el.loginForm.addEventListener('submit', async (e) => {
   e.preventDefault();
   clearAuthError();
+  setKeepLoggedInEnabled(Boolean(el.loginRemember?.checked ?? true));
   el.loginSubmit.disabled = true;
   el.loginSubmit.textContent = 'Signing in...';
 
@@ -2256,6 +2361,13 @@ document.addEventListener('click', async (e) => {
 });
 
 // ==================== Bootstrap Session ====================
+if (el.loginRemember) {
+  el.loginRemember.checked = isKeepLoggedInEnabled();
+  el.loginRemember.addEventListener('change', () => {
+    setKeepLoggedInEnabled(el.loginRemember.checked);
+  });
+}
+
 (async function init() {
   const { data } = await supabase.auth.getSession();
   const user = data?.session?.user;

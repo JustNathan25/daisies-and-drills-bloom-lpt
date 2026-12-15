@@ -116,6 +116,26 @@ body {
   font-size: 13px;
 }
 
+.auth-remember-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 16px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.auth-remember-row input[type='checkbox'] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  accent-color: var(--primary);
+  cursor: pointer;
+}
+
 .alert {
   padding: 10px 12px;
   border-radius: var(--radius-sm);
