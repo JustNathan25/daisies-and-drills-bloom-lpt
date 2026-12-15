@@ -465,6 +465,37 @@ class SupabaseSyncService {
     return null;
   }
 
+  /// Uploads a cropped profile or cover PNG to the `profile-media` Supabase
+  /// Storage bucket under `<user_id>/<avatar|cover>.png` and returns its
+  /// cache-busted public URL, or `null` when offline / not signed in.
+  Future<String?> uploadProfileMedia({
+    required Uint8List bytes,
+    required bool isCover,
+  }) async {
+    final client = _client;
+    final user = currentUser;
+    if (client == null || user == null || bytes.isEmpty) return null;
+    try {
+      final fileName = isCover ? 'cover.png' : 'avatar.png';
+      final objectPath = '${user.id}/$fileName';
+      await client.storage.from('profile-media').uploadBinary(
+            objectPath,
+            bytes,
+            fileOptions: const FileOptions(
+              contentType: 'image/png',
+              cacheControl: '3600',
+              upsert: true,
+            ),
+          );
+      final publicUrl =
+          client.storage.from('profile-media').getPublicUrl(objectPath);
+      final bust = DateTime.now().millisecondsSinceEpoch;
+      return '$publicUrl?v=$bust';
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> upsertProfile({
     required String learnerName,
     required LptLevel level,

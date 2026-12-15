@@ -217,14 +217,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (isCover) {
         _cachedCoverKey = dataUri;
         _cachedCoverBytes = croppedBytes;
-        await appState.setCoverPhotoPath(dataUri);
+        await appState.saveCroppedProfileMedia(
+          bytes: croppedBytes,
+          isCover: true,
+        );
         _showSnack(
           appState.tr('Cover photo updated!', 'Na-update ang cover photo!'),
         );
       } else {
         _cachedPhotoKey = dataUri;
         _cachedPhotoBytes = croppedBytes;
-        await appState.setProfilePhotoPath(dataUri);
+        await appState.saveCroppedProfileMedia(
+          bytes: croppedBytes,
+          isCover: false,
+        );
         _showSnack(
           appState.tr('Profile photo updated!', 'Na-update ang profile photo!'),
         );

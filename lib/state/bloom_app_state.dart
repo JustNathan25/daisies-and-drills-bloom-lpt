@@ -1370,6 +1370,41 @@ class BloomAppState extends ChangeNotifier {
     _syncProfileInBackground();
   }
 
+  /// Saves a cropped profile or cover PNG: renders immediately via local data
+  /// URI, uploads to Supabase Storage (`profile-media`) when signed in & online,
+  /// and persists the lightweight public Storage URL to `user_profiles`.
+  Future<void> saveCroppedProfileMedia({
+    required Uint8List bytes,
+    required bool isCover,
+  }) async {
+    if (bytes.isEmpty) return;
+    final fallbackDataUri = 'data:image/png;base64,${base64Encode(bytes)}';
+    if (isCover) {
+      _coverPhotoPath = fallbackDataUri;
+    } else {
+      _profilePhotoPath = fallbackDataUri;
+    }
+    notifyListeners();
+    await _saveToStorage();
+
+    if (_sync.isSignedIn && !_isPreviewMode) {
+      final uploadedUrl = await _sync.uploadProfileMedia(
+        bytes: bytes,
+        isCover: isCover,
+      );
+      if (uploadedUrl != null && uploadedUrl.isNotEmpty) {
+        if (isCover) {
+          _coverPhotoPath = uploadedUrl;
+        } else {
+          _profilePhotoPath = uploadedUrl;
+        }
+        notifyListeners();
+        await _saveToStorage();
+      }
+      _syncProfileInBackground();
+    }
+  }
+
   Future<void> setProfileBio(String bio) async {
     _profileBio = bio.trim();
     notifyListeners();

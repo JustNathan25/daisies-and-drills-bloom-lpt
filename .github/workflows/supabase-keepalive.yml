@@ -1,0 +1,23 @@
+name: Supabase Keep-Alive
+
+on:
+  schedule:
+    # Runs every 3 days at 02:00 UTC (10:00 AM PHT) to prevent free-tier 7-day auto-pause
+    - cron: '0 2 */3 * *'
+  workflow_dispatch:
+
+jobs:
+  ping-supabase:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping Bloom-LPT Supabase RPC
+        run: |
+          STATUS=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" \
+            -X POST "https://zeropjxksxjpdgfddxiq.supabase.co/rest/v1/rpc/get_total_learner_count" \
+            -H "apikey: sb_publishable_2zCHVXmljxklGmTFagtsGw_Svui2Q2T" \
+            -H "Content-Type: application/json" \
+            -d '{}')
+          echo "HTTP $STATUS — response: $(cat /tmp/resp.txt)"
+          if [ "$STATUS" -ne 200 ]; then
+            exit 1
+          fi
