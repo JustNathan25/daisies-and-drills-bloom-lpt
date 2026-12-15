@@ -127,8 +127,11 @@ class _SettingsScreenState extends State<SettingsScreen>
     final cs = Theme.of(context).colorScheme;
     var selectedLevel = appState.level;
     var selectedMajor = appState.major;
-    if (!LptContentBank.secondaryMajors.contains(selectedMajor)) {
-      selectedMajor = LptContentBank.secondaryMajors.first;
+    List<String> optionsForLevel(LptLevel lvl) => lvl == LptLevel.elementary
+        ? LptContentBank.elementarySpecializations
+        : LptContentBank.allSecondarySpecializations;
+    if (!optionsForLevel(selectedLevel).contains(selectedMajor)) {
+      selectedMajor = optionsForLevel(selectedLevel).first;
     }
 
     await showModalBottomSheet<void>(
@@ -178,7 +181,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                         padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
                         child: InkWell(
                           borderRadius: BorderRadius.circular(BloomRadius.md),
-                          onTap: () => setSheetState(() => selectedLevel = lvl),
+                          onTap: () => setSheetState(() {
+                            selectedLevel = lvl;
+                            final opts = optionsForLevel(lvl);
+                            if (!opts.contains(selectedMajor)) {
+                              selectedMajor = opts.first;
+                            }
+                          }),
                           child: Container(
                             padding: const EdgeInsets.all(BloomSpacing.md),
                             decoration: BoxDecoration(
@@ -229,35 +238,47 @@ class _SettingsScreenState extends State<SettingsScreen>
                         ),
                       );
                     }),
-                    if (selectedLevel == LptLevel.secondary) ...[
-                      const SizedBox(height: BloomSpacing.sm),
-                      Text(
-                        'Area of Specialization (Major)',
-                        style: BloomTypography.labelMd(color: cs.secondary),
-                      ),
-                      const SizedBox(height: BloomSpacing.xs),
-                      DropdownButtonFormField<String>(
-                        initialValue: selectedMajor,
-                        decoration: InputDecoration(
-                          filled: true,
-                          fillColor: cs.surfaceContainerLowest,
-                          border: OutlineInputBorder(
-                            borderRadius: BorderRadius.circular(BloomRadius.md),
-                            borderSide: BorderSide(color: cs.outlineVariant),
-                          ),
+                    const SizedBox(height: BloomSpacing.sm),
+                    Text(
+                      selectedLevel == LptLevel.elementary
+                          ? 'Elementary Pathway / Specialization'
+                          : 'Area of Specialization (Major)',
+                      style: BloomTypography.labelMd(color: cs.secondary),
+                    ),
+                    const SizedBox(height: BloomSpacing.xs),
+                    DropdownButtonFormField<String>(
+                      key: ValueKey('track_major_${selectedLevel.name}'),
+                      initialValue: optionsForLevel(selectedLevel)
+                              .contains(selectedMajor)
+                          ? selectedMajor
+                          : optionsForLevel(selectedLevel).first,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        filled: true,
+                        fillColor: cs.surfaceContainerLowest,
+                        border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(BloomRadius.md),
+                          borderSide: BorderSide(color: cs.outlineVariant),
                         ),
-                        items: LptContentBank.secondaryMajors
-                            .map(
-                              (m) => DropdownMenuItem(value: m, child: Text(m)),
-                            )
-                            .toList(),
-                        onChanged: (val) {
-                          if (val != null) {
-                            setSheetState(() => selectedMajor = val);
-                          }
-                        },
                       ),
-                    ],
+                      items: optionsForLevel(selectedLevel)
+                          .map(
+                            (m) => DropdownMenuItem(
+                              value: m,
+                              child: Text(
+                                m,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (val) {
+                        if (val != null) {
+                          setSheetState(() => selectedMajor = val);
+                        }
+                      },
+                    ),
                     const SizedBox(height: BloomSpacing.lg),
                     BloomPrimaryButton(
                       label: appState.tr('Save Changes', 'I-save'),

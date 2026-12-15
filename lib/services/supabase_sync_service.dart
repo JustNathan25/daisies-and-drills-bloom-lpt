@@ -346,14 +346,23 @@ class SupabaseSyncService {
             .from('lpt_questions')
             .select()
             .eq('review_status', 'published');
-        // Avoid downloading unrelated Secondary specializations
-        if (level == LptLevel.elementary) {
+        // Download universal core (major_tag IS NULL) plus ONLY the learner's
+        // exact specialization across all 17 PRC pathways (including BECEd & BSNEd).
+        final normalizedMajor = major?.trim() ?? '';
+        final hasDedicatedMajor = normalizedMajor.isNotEmpty &&
+            normalizedMajor != 'Generalist' &&
+            normalizedMajor != 'Pending Clarification' &&
+            normalizedMajor != 'No Specialization / Other';
+        if (!hasDedicatedMajor) {
           query = query.isFilter('major_tag', null);
-        } else if (major != null && major.isNotEmpty) {
+        } else {
           // Strip characters that could alter PostgREST .or() filter syntax
-          final sanitized = major.replaceAll(_safeMajorTagRegex, '').trim();
+          final sanitized =
+              normalizedMajor.replaceAll(_safeMajorTagRegex, '').trim();
           if (sanitized.isNotEmpty) {
             query = query.or('major_tag.is.null,major_tag.eq."$sanitized"');
+          } else {
+            query = query.isFilter('major_tag', null);
           }
         }
         final rows = await query.range(from, from + pageSize - 1);

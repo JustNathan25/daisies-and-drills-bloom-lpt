@@ -1,3 +1,4 @@
+import 'package:bloom_lpt/data/lpt_content_bank.dart';
 import 'package:bloom_lpt/main.dart';
 import 'package:bloom_lpt/models/bloom_models.dart';
 import 'package:bloom_lpt/screens/home_screen.dart';
@@ -861,6 +862,112 @@ void main() {
 
     await deviceB.signOut();
   });
+
+  test(
+      '14. Full 17-Pathway Specialization Isolation: BECEd, BSNEd, BPEd, BTLEd CMS filtering',
+      () async {
+    expect(LptContentBank.all17Specializations.length, 17);
+
+    final cloudDb = _FakeSupabaseSyncService();
+    cloudDb.seedExistingAccount(
+      userId: 'user_17',
+      email: 'pathway@lpt.ph',
+      surveyCompleted: true,
+    );
+    cloudDb.publishedCmsQuestions = const [
+      LptQuestion(
+        id: 'cms_ece_1',
+        subject: LptSubject.specialization,
+        subCategory: 'Early Childhood Education',
+        majorTag: 'Early Childhood Education',
+        topic: 'Play-Based Learning',
+        bloomLevel: BloomLevel.apply,
+        prompt: 'Which classroom setup best supports ECE play-based learning?',
+        choices: ['Learning centers', 'Silent lecture rows', 'Timed tests', 'Copywork'],
+        correctIndex: 0,
+        rationale: 'Play-based learning centers support developmental domains.',
+        reviewStatus: QuestionReviewStatus.published,
+      ),
+      LptQuestion(
+        id: 'cms_pe_1',
+        subject: LptSubject.specialization,
+        subCategory: 'Physical Education',
+        majorTag: 'Physical Education',
+        topic: 'Biomechanics',
+        bloomLevel: BloomLevel.understand,
+        prompt: 'Which principle explains Newton’s third law in sprinting?',
+        choices: ['Action-reaction', 'Inertia only', 'Torque zero', 'Buoyancy'],
+        correctIndex: 0,
+        rationale: 'Pushing backward against the track propels the sprinter forward.',
+        reviewStatus: QuestionReviewStatus.published,
+      ),
+      LptQuestion(
+        id: 'cms_he_1',
+        subject: LptSubject.specialization,
+        subCategory: 'Home Economics',
+        majorTag: 'Home Economics',
+        topic: 'Food Safety',
+        bloomLevel: BloomLevel.remember,
+        prompt: 'What is the temperature danger zone for perishable food?',
+        choices: ['5°C to 60°C', '0°C to 4°C', '70°C to 100°C', '-18°C to 0°C'],
+        correctIndex: 0,
+        rationale: 'Bacteria multiply rapidly between 5°C and 60°C.',
+        reviewStatus: QuestionReviewStatus.published,
+      ),
+    ];
+
+    final state = BloomAppState(syncService: cloudDb);
+    await state.loadFromStorage();
+    await state.signInWithEmail(email: 'pathway@lpt.ph', password: 'pw');
+
+    // 1. BECEd (Elementary + Early Childhood Education) loads ECE module & CMS item
+    await state.updateProfile(
+      level: LptLevel.elementary,
+      major: 'Early Childhood Education',
+    );
+    expect(state.educationCourse, 'BECED');
+    expect(state.cmsMajorTag, 'Early Childhood Education');
+    expect(state.activeSubjects, contains(LptSubject.specialization));
+    expect(
+      state.questionsForSubject(LptSubject.specialization).map((q) => q.id),
+      ['cms_ece_1'],
+    );
+    expect(
+      state.modules.any((m) => m.majorTag == 'Early Childhood Education'),
+      isTrue,
+    );
+
+    // 2. BPEd (Secondary + Physical Education) isolates published PE items from bundled MAPEH
+    await state.updateProfile(
+      level: LptLevel.secondary,
+      major: 'Physical Education',
+    );
+    expect(state.educationCourse, 'BPED');
+    expect(state.cmsMajorTag, 'Physical Education');
+    final peSpec = state.questionsForSubject(LptSubject.specialization);
+    expect(peSpec.map((q) => q.id), ['cms_pe_1']);
+    expect(peSpec.any((q) => q.majorTag == 'MAPEH'), isFalse);
+
+    // 3. BTLEd Home Economics isolates published HE items from bundled TLE / TVTEd
+    await state.updateProfile(
+      level: LptLevel.secondary,
+      major: 'Home Economics',
+    );
+    expect(state.educationCourse, 'BTLED');
+    expect(state.cmsMajorTag, 'Home Economics');
+    final heSpec = state.questionsForSubject(LptSubject.specialization);
+    expect(heSpec.map((q) => q.id), ['cms_he_1']);
+    expect(heSpec.any((q) => q.majorTag == 'TLE / TVTEd'), isFalse);
+
+    // 4. BEEd Generalist has NO specialization subject or items
+    await state.updateProfile(level: LptLevel.elementary, major: 'Generalist');
+    expect(state.educationCourse, 'BEED');
+    expect(state.cmsMajorTag, isNull);
+    expect(state.activeSubjects, const [LptSubject.genEd, LptSubject.profEd]);
+    expect(state.questionsForSubject(LptSubject.specialization), isEmpty);
+
+    await state.signOut();
+  });
 }
 
 class _FakeSupabaseSyncService extends SupabaseSyncService {
@@ -870,6 +977,7 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
   final Map<String, Map<String, dynamic>> _profilesByUid = {};
   final Map<String, Map<String, Map<String, dynamic>>> _questionStatesByUid = {};
   final Map<String, String> _uidByEmail = {};
+  List<LptQuestion> publishedCmsQuestions = const [];
 
   Map<String, dynamic>? cloudQuestionRow(String userId, String questionId) =>
       _questionStatesByUid[userId]?[questionId];
@@ -985,6 +1093,8 @@ class _FakeSupabaseSyncService extends SupabaseSyncService {
     return CloudUserSnapshot(
       profile: _profilesByUid[_uid],
       questionStates: qRows,
+      cmsQuestions: publishedCmsQuestions,
+      cmsQuestionsLoaded: publishedCmsQuestions.isNotEmpty,
     );
   }
 

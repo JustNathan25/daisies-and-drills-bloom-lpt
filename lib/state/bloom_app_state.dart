@@ -738,12 +738,40 @@ class BloomAppState extends ChangeNotifier {
   String get curriculumCode => _curriculumCode;
   bool get pathwayNeedsClarification => _pathwayNeedsClarification;
 
-  /// Effective `LptContentBank` majorTag for filtering specialization questions & reviewers.
+  /// Canonical PRC 2026–2027 specialization tag across all 17 isolated
+  /// Supabase `lpt_questions.major_tag` pathways (including BECEd, BSNEd,
+  /// BPEd, BCAEd, BTLEd strands, BTVTEd, and BSEd majors).
+  /// Returns `null` for BEEd Generalist or pathways awaiting clarification.
+  String? get cmsMajorTag {
+    if (_pathwayNeedsClarification) return null;
+    final trimmed = _major.trim();
+    if (trimmed.isEmpty ||
+        trimmed == 'Generalist' ||
+        trimmed == 'Pending Clarification' ||
+        trimmed == 'No Specialization / Other') {
+      return null;
+    }
+    if (_level == LptLevel.elementary) {
+      return (trimmed == 'Early Childhood Education' ||
+              trimmed == 'Special Needs Education')
+          ? trimmed
+          : null;
+    }
+    if (LptContentBank.allSecondarySpecializations.contains(trimmed)) {
+      return trimmed;
+    }
+    return null;
+  }
+
+  /// Effective `LptContentBank` majorTag for bundled offline specialization
+  /// fallback when dedicated CMS items for [cmsMajorTag] are not yet published.
   /// Returns `null` when no specialization bank applies (e.g., Elementary Generalist
   /// or pathways awaiting clarification — never falls back to `English`).
   String? get contentMajorTag {
-    if (_pathwayNeedsClarification || _level == LptLevel.elementary) {
-      return null;
+    if (_pathwayNeedsClarification) return null;
+    if (_level == LptLevel.elementary) {
+      // Allow BECEd / BSNEd / BEEd Old ECE-SNE dedicated lessons & CMS items
+      return cmsMajorTag;
     }
     if (_contentMajorTag != null && _contentMajorTag!.isNotEmpty) {
       return _contentMajorTag;
@@ -751,7 +779,7 @@ class BloomAppState extends ChangeNotifier {
     if (LptContentBank.secondaryMajors.contains(_major)) {
       return _major;
     }
-    return null;
+    return cmsMajorTag;
   }
   String get priorityFocus => _priorityFocus;
   String get studyStyle => _studyStyle;
@@ -822,19 +850,30 @@ class BloomAppState extends ChangeNotifier {
     });
   }
 
-  List<LptSubject> get activeSubjects => _level.activeSubjects;
+  List<LptSubject> get activeSubjects {
+    if (_level == LptLevel.elementary && cmsMajorTag != null) {
+      return const [
+        LptSubject.genEd,
+        LptSubject.profEd,
+        LptSubject.specialization,
+      ];
+    }
+    return _level.activeSubjects;
+  }
 
   List<StudyModule> get modules {
     final cached = _cachedModules;
     if (cached != null) return cached;
     final active = activeSubjects.toSet();
-    final effectiveMajorTag = contentMajorTag;
+    final exactMajorTag = cmsMajorTag;
+    final fallbackMajorTag = contentMajorTag;
     final filtered = LptContentBank.modules
         .where(
           (m) =>
               active.contains(m.subject) &&
               (m.majorTag == null ||
-                  (effectiveMajorTag != null && m.majorTag == effectiveMajorTag)),
+                  (exactMajorTag != null && m.majorTag == exactMajorTag) ||
+                  (fallbackMajorTag != null && m.majorTag == fallbackMajorTag)),
         )
         .map(
           (m) => m.copyWith(
@@ -849,34 +888,48 @@ class BloomAppState extends ChangeNotifier {
   }
 
   List<LptQuestion> get allQuestions {
-    final effectiveMajorTag = contentMajorTag;
+    final exactMajorTag = cmsMajorTag;
+    final fallbackMajorTag = contentMajorTag;
+    final cacheKeyMajor = '${exactMajorTag ?? ''}|${fallbackMajorTag ?? ''}';
     final cached = _cachedAllQuestions;
     if (cached != null &&
         _qCacheLevel == _level &&
-        _qCacheMajor == (effectiveMajorTag ?? '') &&
+        _qCacheMajor == cacheKeyMajor &&
         _qCachePreview == _isPreviewMode &&
         _qCacheRemoteVersion == _remoteCmsVersion) {
       return cached;
     }
     final active = activeSubjects.toSet();
+    final publishedCms = _remoteCmsQuestions
+        .where((q) => q.reviewStatus == QuestionReviewStatus.published)
+        .toList(growable: false);
+    final hasDedicatedPublishedSpec = exactMajorTag != null &&
+        publishedCms.any(
+          (q) =>
+              q.subject == LptSubject.specialization &&
+              q.majorTag == exactMajorTag,
+        );
     // Merge bundled offline bank with any published remote CMS questions (deduped by id)
     final merged = <String, LptQuestion>{
       for (final q in LptContentBank.questions) q.id: q,
-      for (final q in _remoteCmsQuestions)
-        if (q.reviewStatus == QuestionReviewStatus.published) q.id: q,
+      for (final q in publishedCms) q.id: q,
     };
-    final filtered = merged.values
-        .where(
-          (q) =>
-              active.contains(q.subject) &&
-              (q.majorTag == null ||
-                  (effectiveMajorTag != null && q.majorTag == effectiveMajorTag)),
-        )
-        .toList(growable: false);
+    final filtered = merged.values.where((q) {
+      if (!active.contains(q.subject)) return false;
+      if (q.majorTag == null) return true;
+      // When dedicated published CMS items exist for this exact 17-pathway
+      // specialization, enforce strict pathway isolation (never mix bundled
+      // generic MAPEH/TLE fallback items with BPEd/BCAEd/BTLEd/BTVTEd).
+      if (hasDedicatedPublishedSpec) {
+        return q.majorTag == exactMajorTag;
+      }
+      return (exactMajorTag != null && q.majorTag == exactMajorTag) ||
+          (fallbackMajorTag != null && q.majorTag == fallbackMajorTag);
+    }).toList(growable: false);
     final result =
         _isPreviewMode ? filtered.take(5).toList(growable: false) : filtered;
     _qCacheLevel = _level;
-    _qCacheMajor = effectiveMajorTag ?? '';
+    _qCacheMajor = cacheKeyMajor;
     _qCachePreview = _isPreviewMode;
     _qCacheRemoteVersion = _remoteCmsVersion;
     _cachedAllQuestions = result;
@@ -2790,12 +2843,33 @@ class BloomAppState extends ChangeNotifier {
         (level != null && level != _level) || (major != null && major != _major);
     if (learnerName != null) _learnerName = learnerName.trim();
     if (level != null) _level = level;
-    if (major != null) _major = major;
+    if (major != null) {
+      _major = major;
+    } else if (level == LptLevel.elementary &&
+        _major != 'Early Childhood Education' &&
+        _major != 'Special Needs Education') {
+      _major = 'Generalist';
+    }
     if (trackChanged) {
       _inProgressDraft = null;
       _pathwayNeedsClarification = false;
       _contentMajorTag = null;
-      _educationCourse = _level == LptLevel.elementary ? 'BEED' : 'BSED';
+      _cachedModules = null;
+      _cachedAllQuestions = null;
+      _cachedQuestionsById = null;
+      _educationCourse = switch (_major) {
+        'Early Childhood Education' => 'BECED',
+        'Special Needs Education' => 'BSNED',
+        'Physical Education' => 'BPED',
+        'Culture and Arts Education' => 'BCAED',
+        'TVTEd' => 'BTVTED',
+        'Agriculture and Fishery Arts' ||
+        'Home Economics' ||
+        'Information and Communication Technology' ||
+        'Industrial Arts' =>
+          'BTLED',
+        _ => _level == LptLevel.elementary ? 'BEED' : 'BSED',
+      };
       _curriculumCode = '';
     }
     if (clearExamDate) {
