@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -6,6 +7,7 @@ import '../config/supabase_config.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
+import 'legal_documents_screen.dart';
 
 /// Official Google Stitch "Sign In & Sign Up" and "Confirm Verification Code"
 /// screens for Daisies & Drills: Bloom LPT.
@@ -1062,6 +1064,43 @@ class _AuthScreenState extends State<AuthScreen> {
             ),
           ),
         ),
+        const SizedBox(height: BloomSpacing.sm),
+        Text.rich(
+          TextSpan(
+            style: BloomTypography.labelSm(color: cs.onSurfaceVariant)
+                .copyWith(height: 1.4),
+            children: [
+              const TextSpan(text: 'By signing in, you agree to our '),
+              TextSpan(
+                text: 'Terms & User Agreement',
+                style: BloomTypography.labelSm(color: cs.secondary).copyWith(
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+                recognizer: TapGestureRecognizer()
+                  ..onTap = () => openLegalDocument(
+                        context,
+                        type: LegalDocType.terms,
+                      ),
+              ),
+              const TextSpan(text: ' and '),
+              TextSpan(
+                text: 'Privacy Policy',
+                style: BloomTypography.labelSm(color: cs.secondary).copyWith(
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+                recognizer: TapGestureRecognizer()
+                  ..onTap = () => openLegalDocument(
+                        context,
+                        type: LegalDocType.privacy,
+                      ),
+              ),
+              const TextSpan(text: '.'),
+            ],
+          ),
+          textAlign: TextAlign.center,
+        ),
       ],
     );
   }
@@ -1176,6 +1215,43 @@ class _AuthScreenState extends State<AuthScreen> {
               ],
             ),
           ),
+        ),
+        const SizedBox(height: BloomSpacing.sm),
+        Text.rich(
+          TextSpan(
+            style: BloomTypography.labelSm(color: cs.onSurfaceVariant)
+                .copyWith(height: 1.4),
+            children: [
+              const TextSpan(text: 'By creating an account, you agree to our '),
+              TextSpan(
+                text: 'Terms & User Agreement',
+                style: BloomTypography.labelSm(color: cs.secondary).copyWith(
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+                recognizer: TapGestureRecognizer()
+                  ..onTap = () => openLegalDocument(
+                        context,
+                        type: LegalDocType.terms,
+                      ),
+              ),
+              const TextSpan(text: ' and '),
+              TextSpan(
+                text: 'Privacy Policy',
+                style: BloomTypography.labelSm(color: cs.secondary).copyWith(
+                  fontWeight: FontWeight.w700,
+                  decoration: TextDecoration.underline,
+                ),
+                recognizer: TapGestureRecognizer()
+                  ..onTap = () => openLegalDocument(
+                        context,
+                        type: LegalDocType.privacy,
+                      ),
+              ),
+              const TextSpan(text: '.'),
+            ],
+          ),
+          textAlign: TextAlign.center,
         ),
       ],
     );

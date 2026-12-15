@@ -11,6 +11,7 @@ import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
 import '../widgets/bloom_components.dart';
 import 'account_settings_screen.dart';
+import 'legal_documents_screen.dart';
 import 'widget_settings_screen.dart';
 
 /// Official Stitch "Settings Dashboard" — 100% live, persisted, app-wide
@@ -1484,6 +1485,54 @@ class _SettingsScreenState extends State<SettingsScreen>
                                   ),
                                 );
                               },
+                            ),
+                          ),
+
+                          const SizedBox(height: BloomSpacing.lg),
+
+                          // 6. Legal & Policies (Offline-Ready Terms & Privacy Policy)
+                          _SettingsSectionTitle(
+                            title: appState.tr(
+                              'Legal & Policies',
+                              'Legal at Patakaran',
+                            ),
+                          ),
+                          BloomCard(
+                            padding: EdgeInsets.zero,
+                            child: Column(
+                              children: [
+                                _SettingsNavRow(
+                                  icon: Icons.gavel_outlined,
+                                  title: appState.tr(
+                                    'Terms & User Agreement',
+                                    'Mga Tuntunin at Kasunduan',
+                                  ),
+                                  subtitle: appState.tr(
+                                    'PRC non-affiliation, community rules & fair use',
+                                    'Patakaran sa paggamit at komunidad',
+                                  ),
+                                  onTap: () => openLegalDocument(
+                                    context,
+                                    type: LegalDocType.terms,
+                                  ),
+                                ),
+                                const Divider(height: 1),
+                                _SettingsNavRow(
+                                  icon: Icons.privacy_tip_outlined,
+                                  title: appState.tr(
+                                    'Privacy Policy',
+                                    'Patakaran sa Privacy',
+                                  ),
+                                  subtitle: appState.tr(
+                                    'RA 10173 data privacy, cloud sync & deletion rights',
+                                    'Proteksyon ng iyong datos (RA 10173)',
+                                  ),
+                                  onTap: () => openLegalDocument(
+                                    context,
+                                    type: LegalDocType.privacy,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
 

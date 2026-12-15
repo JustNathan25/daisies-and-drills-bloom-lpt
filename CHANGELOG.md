@@ -258,3 +258,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Added `_migrateOfflinePhotosToStorage()` so profile/cover photos cropped while offline automatically upload to the `profile-media` Supabase Storage bucket upon reconnect.
   - Wrapped Bloom Community `_submitComment` in `try/catch` with friendly offline snackbars while preserving unsent reply text.
   - Added Test 15 verifying all offline resilience behaviors (**57/57 passing tests**, **0 analyzer issues**).
+- **Terms & User Agreement + Privacy Policy (RA 10173) (`lib/screens/legal_documents_screen.dart`, `lib/screens/auth_screen.dart`, `lib/screens/settings_screen.dart`, `website/terms.html`, `website/privacy.html`, `website/index.html`):**
+  - Added offline-ready in-app `LegalDocumentsScreen` covering **Terms & User Agreement** (PRC/DepEd/CHED non-affiliation, no passing guarantee, Single Active Device policy, personal study license, Bloom Community code of conduct, Philippine governing law) and **Privacy Policy** (aligned with the Philippine Data Privacy Act, RA 10173).
+  - Added a clickwrap agreement notice beneath **Create Account** on Sign Up (*"By creating an account, you agree to our Terms & User Agreement and Privacy Policy."*) with tappable links, plus a **Legal & Policies** section in Settings.
+  - Published matching public web pages at `website/terms.html` and `website/privacy.html` linked from the official website footer (`https://daisiesanddrills.vercel.app/`).
