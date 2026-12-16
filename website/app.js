@@ -1190,6 +1190,10 @@
       a: 'Our Single Active Device session guard protects your account and prevents conflicting offline quiz drafts or streak overwrites across multiple phones. Logging in on a new device safely signs out the previous one.'
     },
     {
+      q: 'Is Daisies & Drills: Bloom LPT safe and free of viruses? Why does Android show an "Unknown App" notice on beta APKs?',
+      a: 'Yes — Bloom LPT is 100% clean, with zero ad trackers, zero spyware, and only minimal permissions (internet for syncing and optional 7 PM study reminders; never contacts, SMS, location, or microphone). Your password is never stored in plain text, all traffic is HTTPS-encrypted, and your data is protected by Postgres Row-Level Security in line with the Philippine Data Privacy Act (RA 10173). Android shows an "Unknown App" prompt for any APK installed outside Google Play during beta testing; once published on Google Play, that prompt disappears.'
+    },
+    {
       q: 'How can I install Daisies & Drills: Bloom LPT right now?',
       a: 'We are currently in Android APK & iOS IPA Beta while our 1,500-item question bank completes LPT expert review. Tap "Download App" in the header for the latest Android APK and iOS IPA Sideloadly guide, or leave your email for Play Store & App Store launch alerts.'
     }
