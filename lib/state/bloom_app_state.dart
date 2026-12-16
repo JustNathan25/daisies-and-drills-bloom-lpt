@@ -27,6 +27,7 @@ class BloomAppState extends ChangeNotifier {
   static const String _storageKey = 'bloom_lpt_user_state_v2';
   static const String _cmsCacheKey = 'bloom_lpt_cms_cache_v1';
   static const String _completedSurveysKey = 'bloom_lpt_completed_surveys_v1';
+  static const String _skippedChecklistsKey = 'bloom_lpt_skipped_checklists_v1';
 
   final SupabaseSyncService _sync;
   final DateTime Function() _now;
@@ -400,7 +401,17 @@ class BloomAppState extends ChangeNotifier {
     _starterChecklistSkipped = true;
     notifyListeners();
     await _saveToStorage();
-    _syncProfileInBackground();
+    await _markChecklistSkippedLocally(
+      uid: _sync.userId ?? _accountUserId,
+      email: _sync.userEmail ?? _pendingVerificationEmail,
+    );
+    if (_sync.isSignedIn && !_isPreviewMode) {
+      try {
+        await _upsertCurrentProfile();
+      } catch (e) {
+        _markSyncFailed(e);
+      }
+    }
   }
 
   /// Messenger-style pull-to-refresh helper used across Home, Learn, Practice,
@@ -2085,6 +2096,37 @@ class BloomAppState extends ChangeNotifier {
     } catch (_) {}
   }
 
+  Future<bool> _hasSkippedChecklistLocally({String? uid, String? email}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final list = prefs.getStringList(_skippedChecklistsKey) ?? const [];
+      if (uid != null && uid.isNotEmpty && list.contains('uid:$uid')) {
+        return true;
+      }
+      final normEmail = email?.trim().toLowerCase();
+      if (normEmail != null &&
+          normEmail.isNotEmpty &&
+          list.contains('email:$normEmail')) {
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  Future<void> _markChecklistSkippedLocally({String? uid, String? email}) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final set =
+          (prefs.getStringList(_skippedChecklistsKey) ?? const []).toSet();
+      if (uid != null && uid.isNotEmpty) set.add('uid:$uid');
+      final normEmail = email?.trim().toLowerCase();
+      if (normEmail != null && normEmail.isNotEmpty) {
+        set.add('email:$normEmail');
+      }
+      await prefs.setStringList(_skippedChecklistsKey, set.toList());
+    } catch (_) {}
+  }
+
   Future<bool> signUpWithEmail({
     required String email,
     required String password,
@@ -2180,6 +2222,10 @@ class BloomAppState extends ChangeNotifier {
         uid: uid,
         email: email,
       );
+      _starterChecklistSkipped = await _hasSkippedChecklistLocally(
+        uid: uid,
+        email: email,
+      );
       if (_learnerName.trim().isEmpty && _sync.userFullName != null) {
         _learnerName = _sync.userFullName!;
       }
@@ -2188,6 +2234,9 @@ class BloomAppState extends ChangeNotifier {
       await syncWithCloud();
       if (_onboardingCompleted) {
         await _markSurveyCompletedLocally(uid: uid, email: email);
+      }
+      if (_starterChecklistSkipped) {
+        await _markChecklistSkippedLocally(uid: uid, email: email);
       }
       notifyListeners();
     } finally {
@@ -2204,6 +2253,7 @@ class BloomAppState extends ChangeNotifier {
     _pendingVerificationEmail = email.trim();
     _clearAccountLocalState();
     _onboardingCompleted = await _hasCompletedSurveyLocally(email: email);
+    _starterChecklistSkipped = await _hasSkippedChecklistLocally(email: email);
     final trimmedName = fullName?.trim();
     if (trimmedName != null && trimmedName.isNotEmpty) {
       _learnerName = trimmedName;
@@ -2214,6 +2264,15 @@ class BloomAppState extends ChangeNotifier {
 
   Future<void> signOut({bool displaced = false}) async {
     _teardownActiveSessionListener();
+    // Best-effort flush of pending profile changes (e.g. skipped checklist, bio,
+    // notes) before revoking the auth token so quick logouts never drop writes.
+    if (!displaced && _sync.isSignedIn && !_isPreviewMode && _hasPendingSync) {
+      try {
+        await _upsertCurrentProfile().timeout(const Duration(seconds: 2));
+      } catch (_) {
+        // Proceed with clean logout even when offline
+      }
+    }
     try {
       await _sync.signOut(localOnly: true);
     } catch (_) {
@@ -2429,6 +2488,15 @@ class BloomAppState extends ChangeNotifier {
             }
             if (profile['starter_checklist_skipped'] == true) {
               _starterChecklistSkipped = true;
+              unawaited(
+                _markChecklistSkippedLocally(
+                  uid: uid,
+                  email: _sync.userEmail,
+                ),
+              );
+            } else if (_starterChecklistSkipped) {
+              // Local device knows this user skipped the checklist; repair cloud
+              _hasPendingSync = true;
             }
             final cloudPhoto =
                 (profile['profile_photo_url'] as String?)?.trim();
@@ -2586,6 +2654,10 @@ class BloomAppState extends ChangeNotifier {
           // Push any pending offline/migrated/merged changes after pulling & resolving
           if (_hasPendingSync && _onboardingCompleted) {
             await _pushFullStateToCloud(questionStateIdsOverride: idsToUpload);
+          } else if (_hasPendingSync) {
+            await _migrateOfflinePhotosToStorage();
+            await _upsertCurrentProfile();
+            await _uploadQuestionStates(idsToUpload);
           } else {
             await _uploadQuestionStates(idsToUpload);
           }

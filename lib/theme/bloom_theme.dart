@@ -265,6 +265,21 @@ ThemeData buildBloomTheme() {
         borderSide: const BorderSide(color: BloomColors.secondary, width: 1.5),
       ),
     ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: BloomColors.secondary,
+      contentTextStyle: BloomTypography.bodyMd(color: BloomColors.surface),
+      actionTextColor: BloomColors.primary,
+      closeIconColor: BloomColors.primary,
+      elevation: 6,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.lg),
+        side: BorderSide(
+          color: BloomColors.primary.withValues(alpha: 0.45),
+        ),
+      ),
+    ),
   );
 }
 
@@ -328,6 +343,21 @@ ThemeData buildBloomDarkTheme() {
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(BloomRadius.md),
         borderSide: const BorderSide(color: BloomColors.primary, width: 1.5),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: const Color(0xFF2E261E),
+      contentTextStyle: BloomTypography.bodyMd(color: BloomColors.darkOnSurface),
+      actionTextColor: BloomColors.primary,
+      closeIconColor: BloomColors.primary,
+      elevation: 6,
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(BloomRadius.lg),
+        side: BorderSide(
+          color: BloomColors.primary.withValues(alpha: 0.5),
+        ),
       ),
     ),
   );

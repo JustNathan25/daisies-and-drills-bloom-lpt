@@ -743,30 +743,69 @@ class _BloomMainShellState extends State<BloomMainShell> {
   void _selectTab(int index, {bool recordHistory = true}) {
     if (index == _tabIndex) return;
     // Soft-lock Bloom (2), Practice (3), and Progress (4) during Day 1 Checklist,
-    // while giving users an instant 1-tap "Unlock All" right in the snackbar.
+    // while giving users an instant 1-tap "Unlock All" right in the banner.
     if (widget.appState.showStarterChecklist && index >= 2) {
-      ScaffoldMessenger.of(context)
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
         ..hideCurrentSnackBar()
         ..showSnackBar(
           SnackBar(
             behavior: SnackBarBehavior.floating,
-            content: Text(
-              widget.appState.tr(
-                'Finish your 2-step Day 1 Checklist on Home first—or unlock all tabs anytime.',
-                'Tapusin muna ang 2-step Day 1 Checklist sa Home—o i-unlock lahat anumang oras.',
-              ),
-            ),
-            action: SnackBarAction(
-              label: widget.appState.tr('Unlock All', 'I-unlock Lahat'),
-              onPressed: () {
-                widget.appState.skipStarterChecklist();
-                _selectTab(index, recordHistory: recordHistory);
-              },
+            duration: const Duration(seconds: 3),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            content: Row(
+              children: [
+                const Icon(
+                  Icons.local_florist_rounded,
+                  size: 18,
+                  color: BloomColors.primary,
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    widget.appState.tr(
+                      'Finish your 2-step Day 1 Checklist on Home—or unlock all tabs now.',
+                      'Tapusin ang 2-step Day 1 Checklist sa Home—o i-unlock lahat ngayon.',
+                    ),
+                    style: BloomTypography.bodyMd(
+                      color: BloomColors.surface,
+                    ).copyWith(fontSize: 13),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                TextButton(
+                  onPressed: () {
+                    messenger.hideCurrentSnackBar();
+                    widget.appState.skipStarterChecklist();
+                    _selectTab(index, recordHistory: recordHistory);
+                  },
+                  style: TextButton.styleFrom(
+                    backgroundColor: BloomColors.primary,
+                    foregroundColor: BloomColors.onPrimary,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    minimumSize: Size.zero,
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                    ),
+                  ),
+                  child: Text(
+                    widget.appState.tr('Unlock All', 'I-unlock'),
+                    style: BloomTypography.labelMd(
+                      color: BloomColors.onPrimary,
+                    ).copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ],
             ),
           ),
         );
       return;
     }
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
     setState(() {
       if (recordHistory) {
         if (_tabHistory.isEmpty || _tabHistory.last != _tabIndex) {

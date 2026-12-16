@@ -1035,6 +1035,17 @@ void main() {
     expect(state.drillsCompleted, 0);
     expect(state.recentSessions, isEmpty);
 
+    // 4. Day-1 Starter Checklist skip persists across immediate logout -> re-login
+    //    even if skipped while offline!
+    cloudDb.offline = true;
+    await state.skipStarterChecklist();
+    expect(state.showStarterChecklist, isFalse);
+    await state.signOut();
+
+    cloudDb.offline = false;
+    await state.signInWithEmail(email: 'offline@lpt.ph', password: 'pw');
+    expect(state.showStarterChecklist, isFalse);
+
     await state.signOut();
   });
 }

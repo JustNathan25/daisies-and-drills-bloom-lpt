@@ -435,7 +435,10 @@ class HomeDashboardScreen extends StatelessWidget {
                             mode: QuizMode.practice,
                           );
                         },
-                        onSkipChecklist: () => appState.skipStarterChecklist(),
+                        onSkipChecklist: () {
+                          ScaffoldMessenger.of(context).hideCurrentSnackBar();
+                          appState.skipStarterChecklist();
+                        },
                       ),
                     ] else ...[
                       // 2. Up Next: Today's Single Focused Study Action
