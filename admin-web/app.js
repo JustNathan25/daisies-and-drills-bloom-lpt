@@ -2126,7 +2126,11 @@ el.exportUsersBtn.addEventListener('click', () => {
         l.survey_completed ? 'completed' : 'pending',
         l.last_sign_in_at || l.updated_at || '',
       ]
-        .map((v) => `"${String(v).replaceAll('"', '""')}"`)
+        .map((v) => {
+          const raw = String(v);
+          const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+          return `"${safe.replaceAll('"', '""')}"`;
+        })
         .join(',')
     ),
   ].join('\n');

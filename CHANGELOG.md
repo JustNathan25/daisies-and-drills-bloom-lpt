@@ -268,3 +268,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/).
   - Applied Supabase migration `harden_anti_abuse_rls_and_rate_limits`: locked `community_posts` and `community_comments` SELECT to `authenticated` only (blocking unauthenticated scraping), added `BEFORE INSERT` anti-spam rate-limit triggers (`5 posts / 10 min`, `15 comments / 5 min`, `10 reports / hour`) with composite indexes, and enforced `user_profiles` payload size limits (`profile_bio`, `featured_milestones`, `module_notes`, photo URLs).
   - Added HSTS, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, and `Permissions-Policy` security headers in `vercel.json`, plus an obfuscated Android release build script (`scripts/build_release_android.ps1`).
   - Added a Security, RA 10173 Privacy & Beta APK Safety FAQ entry to `website/app.js` on the official website (`https://daisiesanddrills.vercel.app/#faq`).
+- **Repository Privacy & Export Hardening (`.gitignore`, `.github/workflows/supabase-keepalive.yml`, `website/index.html`, `admin-web/app.js`):**
+  - Untracked `docs/batches/` (1,500 LET 2026–2027 CSVs) from Git and added `docs/batches/` to `.gitignore` (files remain safely on local disk and inside Supabase `public.lpt_questions`).
+  - Migrated `.github/workflows/supabase-keepalive.yml` to read `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` from GitHub Actions Secrets instead of hardcoded values.
+  - Replaced public GitHub repository links in `website/index.html` with **Privacy & Safety** and **Early Access** actions so the website stays 100% functional once the GitHub repo is switched to Private.
+  - Added CSV formula-injection neutralization (`=`, `+`, `-`, `@`) to the Admin Portal `bloom-lpt-users.csv` export.

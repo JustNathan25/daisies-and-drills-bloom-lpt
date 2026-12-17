@@ -11,10 +11,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Ping Bloom-LPT Supabase RPC
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ secrets.SUPABASE_PUBLISHABLE_KEY }}
         run: |
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_PUBLISHABLE_KEY" ]; then
+            echo "Missing SUPABASE_URL or SUPABASE_PUBLISHABLE_KEY repository secrets."
+            exit 1
+          fi
           STATUS=$(curl -sS -o /tmp/resp.txt -w "%{http_code}" \
-            -X POST "https://zeropjxksxjpdgfddxiq.supabase.co/rest/v1/rpc/get_total_learner_count" \
-            -H "apikey: sb_publishable_2zCHVXmljxklGmTFagtsGw_Svui2Q2T" \
+            -X POST "${SUPABASE_URL}/rest/v1/rpc/get_total_learner_count" \
+            -H "apikey: ${SUPABASE_PUBLISHABLE_KEY}" \
             -H "Content-Type: application/json" \
             -d '{}')
           echo "HTTP $STATUS — response: $(cat /tmp/resp.txt)"
