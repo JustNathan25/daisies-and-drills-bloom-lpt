@@ -622,9 +622,11 @@ void main() {
     expect(find.byTooltip('Remove from saved'), findsOneWidget);
     expect(find.text('Step 1 of 4 • Understand'), findsOneWidget);
 
-    // Step through to Step 4 (Apply) and tap Complete Lesson
-    await tester.tap(find.text('Apply'));
-    await tester.pumpAndSettle();
+    // Step through to Step 4 (Apply) via Next Step and tap Complete Lesson
+    for (var s = 0; s < 3; s++) {
+      await tester.tap(find.text('Next Step'));
+      await tester.pumpAndSettle();
+    }
     expect(find.text('Step 4 of 4 • Apply'), findsOneWidget);
     await tester.tap(find.text('Complete Lesson'));
     await tester.pumpAndSettle();

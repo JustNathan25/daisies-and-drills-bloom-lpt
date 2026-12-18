@@ -533,7 +533,13 @@ class BloomAppState extends ChangeNotifier {
     );
     notifyListeners();
     await _saveToStorage();
-    _syncProfileInBackground();
+    if (_sync.isSignedIn && !_isPreviewMode) {
+      try {
+        await _upsertCurrentProfile();
+      } catch (e) {
+        _markSyncFailed(e);
+      }
+    }
   }
   bool get isPreviewMode => _isPreviewMode;
   bool get isVerifyLaterSession => _isVerifyLaterSession;
@@ -1786,7 +1792,9 @@ class BloomAppState extends ChangeNotifier {
           _initialDiagnosticResult = null;
         }
         _accountUserId = map['accountUserId'] as String?;
-        _isVerifyLaterSession = map['isVerifyLaterSession'] as bool? ?? false;
+        final savedVerifyLater = map['isVerifyLaterSession'] as bool? ?? false;
+        // Never trap a user in an unfinished unverified onboarding session on restart.
+        _isVerifyLaterSession = savedVerifyLater && _onboardingCompleted;
         _pendingVerificationEmail = map['pendingVerificationEmail'] as String?;
         _learnerName = map['learnerName'] as String? ?? '';
         final levelName = map['level'] as String?;
@@ -2458,9 +2466,32 @@ class BloomAppState extends ChangeNotifier {
             _confidenceLevel =
                 profile['confidence_level'] as String? ?? _confidenceLevel;
             final cloudSurveyDone = profile['survey_completed'] as bool?;
-            if (cloudSurveyDone != null) {
-              _onboardingCompleted = cloudSurveyDone || _onboardingCompleted;
-            } else {
+            final hasExistingCloudActivity =
+                cloudDrills > 0 ||
+                profile['starter_checklist_skipped'] == true ||
+                snapshot.sessions.isNotEmpty ||
+                snapshot.moduleProgress.isNotEmpty ||
+                snapshot.questionStates.isNotEmpty;
+            if (cloudSurveyDone == true) {
+              _onboardingCompleted = true;
+              unawaited(
+                _markSurveyCompletedLocally(
+                  uid: uid,
+                  email: _sync.userEmail,
+                ),
+              );
+            } else if (hasExistingCloudActivity || _onboardingCompleted) {
+              // Existing account with cloud activity or local completion —
+              // never re-trigger new-account onboarding, and repair cloud flag!
+              _onboardingCompleted = true;
+              _hasPendingSync = true;
+              unawaited(
+                _markSurveyCompletedLocally(
+                  uid: uid,
+                  email: _sync.userEmail,
+                ),
+              );
+            } else if (cloudSurveyDone == null) {
               _onboardingCompleted = true;
             }
             final cloudBio = (profile['profile_bio'] as String?)?.trim();
@@ -3015,7 +3046,13 @@ class BloomAppState extends ChangeNotifier {
     );
     notifyListeners();
     await _saveToStorage();
-    _syncProfileInBackground();
+    if (_sync.isSignedIn && !_isPreviewMode) {
+      try {
+        await _upsertCurrentProfile();
+      } catch (e) {
+        _markSyncFailed(e);
+      }
+    }
   }
 
   Future<void> updateProfile({

@@ -118,7 +118,7 @@ Future<void> showEditLessonNoteSheet(
 }
 
 // =============================================================================
-// 1. COMMUTER FLASHCARD DECK MODE (All Pathway Flashcards + Shuffle + Self-Rate)
+// 1. FLASHCARDS DASHBOARD (Stitch Minimalist Stacked Card + Hint + Quick Tip)
 // =============================================================================
 class FlashcardDeckScreen extends StatefulWidget {
   const FlashcardDeckScreen({super.key, required this.appState});
@@ -129,29 +129,74 @@ class FlashcardDeckScreen extends StatefulWidget {
   State<FlashcardDeckScreen> createState() => _FlashcardDeckScreenState();
 }
 
+enum _FlashcardFilter { all, laws, theorists, genEd, profEd }
+
 class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
-  LptSubject? _filterSubject;
-  late List<_DeckCard> _queue;
+  _FlashcardFilter _activeFilter = _FlashcardFilter.all;
+  late List<_DeckCard> _allCards;
+  late List<_DeckCard> _cards;
   final Set<String> _masteredKeys = <String>{};
+  int _index = 0;
   bool _flipped = false;
+  bool _showHint = false;
 
   @override
   void initState() {
     super.initState();
-    _rebuildQueue(shuffle: true);
+    _allCards = _buildAllCards();
+    _cards = List<_DeckCard>.from(_allCards);
   }
 
-  List<_DeckCard> _allCardsForFilter() {
+  List<_DeckCard> _buildAllCards() {
     final out = <_DeckCard>[];
     for (final mod in widget.appState.modules) {
-      if (_filterSubject != null && mod.subject != _filterSubject) continue;
       for (var i = 0; i < mod.flashcards.length; i++) {
+        final fc = mod.flashcards[i];
+        final hay = '${mod.title} ${mod.subCategory} ${fc.front} ${fc.back}'
+            .toLowerCase();
+        final isLaw = hay.contains('r.a.') ||
+            hay.contains('ra ') ||
+            hay.contains('republic act') ||
+            hay.contains('magna carta') ||
+            hay.contains('code of ethics') ||
+            hay.contains('constitution') ||
+            hay.contains('law') ||
+            hay.contains('ppst');
+        final isTheorist = hay.contains('piaget') ||
+            hay.contains('vygotsky') ||
+            hay.contains('erikson') ||
+            hay.contains('kohlberg') ||
+            hay.contains('bloom') ||
+            hay.contains('skinner') ||
+            hay.contains('bandura') ||
+            hay.contains('bruner') ||
+            hay.contains('pavlov') ||
+            hay.contains('gardner') ||
+            hay.contains('maslow') ||
+            hay.contains('thorndike') ||
+            hay.contains('theor');
+
+        final hint =
+            'Topic: ${mod.subCategory} (${mod.subject.shortLabel}) — recall the key principle from "${mod.title}".';
+        final tip = (mod.examTrap != null && mod.examTrap!.trim().isNotEmpty)
+            ? mod.examTrap!.trim()
+            : (mod.mnemonicBody != null && mod.mnemonicBody!.trim().isNotEmpty)
+                ? mod.mnemonicBody!.trim()
+                : (mod.keyPoints.isNotEmpty
+                    ? mod.keyPoints[i % mod.keyPoints.length]
+                    : mod.summary);
+
         out.add(
           _DeckCard(
             key: '${mod.id}_$i',
-            badge: mod.moduleLabel,
-            front: mod.flashcards[i].front,
-            back: mod.flashcards[i].back,
+            badge: mod.subCategory,
+            subject: mod.subject,
+            isLaw: isLaw,
+            isTheorist: isTheorist,
+            front: fc.front,
+            back: fc.back,
+            hint: hint,
+            tip: tip,
           ),
         );
       }
@@ -159,337 +204,791 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
     return out;
   }
 
-  void _rebuildQueue({required bool shuffle}) {
-    final cards = _allCardsForFilter();
-    if (shuffle) cards.shuffle(Random());
+  List<_DeckCard> _filteredCards(_FlashcardFilter filter) {
+    switch (filter) {
+      case _FlashcardFilter.all:
+        return List<_DeckCard>.from(_allCards);
+      case _FlashcardFilter.laws:
+        return _allCards.where((c) => c.isLaw).toList();
+      case _FlashcardFilter.theorists:
+        return _allCards.where((c) => c.isTheorist).toList();
+      case _FlashcardFilter.genEd:
+        return _allCards.where((c) => c.subject == LptSubject.genEd).toList();
+      case _FlashcardFilter.profEd:
+        return _allCards.where((c) => c.subject == LptSubject.profEd).toList();
+    }
+  }
+
+  String _filterLabel(_FlashcardFilter filter) {
+    switch (filter) {
+      case _FlashcardFilter.all:
+        return 'All';
+      case _FlashcardFilter.laws:
+        return 'Laws';
+      case _FlashcardFilter.theorists:
+        return 'Theorists';
+      case _FlashcardFilter.genEd:
+        return 'GenEd';
+      case _FlashcardFilter.profEd:
+        return 'ProfEd';
+    }
+  }
+
+  void _selectFilter(_FlashcardFilter filter) {
     setState(() {
-      _masteredKeys.clear();
-      _queue = cards;
+      _activeFilter = filter;
+      _cards = _filteredCards(filter);
+      _index = 0;
       _flipped = false;
+      _showHint = false;
     });
   }
 
-  void _rate({required bool gotIt}) {
-    if (_queue.isEmpty) return;
-    final current = _queue.first;
+  void _shuffleDeck() {
+    if (_cards.isEmpty) return;
     setState(() {
-      _queue.removeAt(0);
-      if (gotIt) {
-        _masteredKeys.add(current.key);
-      } else {
-        _queue.add(current);
-      }
+      _cards.shuffle(Random());
+      _index = 0;
       _flipped = false;
+      _showHint = false;
+    });
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          content: Text('Flashcard deck shuffled!'),
+        ),
+      );
+  }
+
+  void _stepCard(int delta) {
+    if (_cards.isEmpty) return;
+    setState(() {
+      _index = (_index + delta + _cards.length) % _cards.length;
+      _flipped = false;
+      _showHint = false;
+    });
+  }
+
+  void _toggleFlip() {
+    setState(() {
+      _flipped = !_flipped;
+      if (_flipped) _showHint = false;
+    });
+  }
+
+  void _markGotIt() {
+    if (_cards.isEmpty) return;
+    setState(() {
+      _masteredKeys.add(_cards[_index].key);
+      _index = (_index + 1) % _cards.length;
+      _flipped = false;
+      _showHint = false;
+    });
+  }
+
+  void _reviewAgain() {
+    if (_cards.isEmpty) return;
+    setState(() {
+      _masteredKeys.remove(_cards[_index].key);
+      _index = (_index + 1) % _cards.length;
+      _flipped = false;
+      _showHint = false;
     });
   }
 
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final headerFg = BloomLivelyHeader.foregroundColor(context);
-    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
-    final total = _allCardsForFilter().length;
-    final allDone = _queue.isEmpty && total > 0;
+    final availableFilters = _FlashcardFilter.values.where((f) {
+      if (f == _FlashcardFilter.all) return true;
+      return _filteredCards(f).isNotEmpty;
+    }).toList(growable: false);
+
+    final total = _cards.length;
+    final currentCard = total > 0 ? _cards[_index % total] : null;
+    final masteredInView =
+        _cards.where((c) => _masteredKeys.contains(c.key)).length;
+    final progressValue = total == 0 ? 0.0 : ((_index % total) + 1) / total;
 
     return Scaffold(
       backgroundColor: cs.surface,
-      body: Column(
-        children: [
-          BloomLivelyHeader(
-            topPadding: BloomSpacing.sm,
-            bottomPadding: BloomSpacing.md,
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 640),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    IconButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      icon: Icon(Icons.arrow_back, color: headerFg),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                    const SizedBox(width: 4),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
+                // 1. Minimalist Top Bar + Progress + Topic Pills
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    BloomSpacing.pageMargin,
+                    BloomSpacing.md,
+                    BloomSpacing.pageMargin,
+                    BloomSpacing.xs,
+                  ),
+                  child: Column(
+                    children: [
+                      Row(
                         children: [
-                          Text(
-                            'Flashcard Deck',
-                            style: BloomTypography.headlineMd(color: headerFg),
+                          InkWell(
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                            onTap: () => Navigator.of(context).pop(),
+                            child: Container(
+                              width: 36,
+                              height: 36,
+                              decoration: BoxDecoration(
+                                color: cs.surfaceContainerLowest,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: cs.outlineVariant),
+                              ),
+                              child: Icon(
+                                Icons.arrow_back_rounded,
+                                size: 19,
+                                color: cs.secondary,
+                              ),
+                            ),
                           ),
-                          Text(
-                            '2-minute active recall • ${_masteredKeys.length} / $total mastered',
-                            style: BloomTypography.labelSm(color: headerSubFg),
+                          const SizedBox(width: BloomSpacing.sm),
+                          Expanded(
+                            child: Column(
+                              children: [
+                                Text(
+                                  'Flashcards',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BloomTypography.titleMd(
+                                    color: cs.secondary,
+                                  ),
+                                ),
+                                const SizedBox(height: 1),
+                                Text(
+                                  total == 0
+                                      ? '0 cards'
+                                      : 'Card ${(_index % total) + 1} of $total • $masteredInView mastered',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: BloomTypography.labelSm(
+                                    color: cs.onSurfaceVariant,
+                                  ).copyWith(
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: BloomSpacing.sm),
+                          Tooltip(
+                            message: 'Shuffle cards',
+                            child: InkWell(
+                              borderRadius:
+                                  BorderRadius.circular(BloomRadius.full),
+                              onTap: _shuffleDeck,
+                              child: Container(
+                                width: 36,
+                                height: 36,
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainerLowest,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: cs.outlineVariant),
+                                ),
+                                child: Icon(
+                                  Icons.shuffle_rounded,
+                                  size: 19,
+                                  color: cs.secondary,
+                                ),
+                              ),
+                            ),
                           ),
                         ],
                       ),
-                    ),
-                    IconButton(
-                      tooltip: 'Shuffle deck',
-                      onPressed: () => _rebuildQueue(shuffle: true),
-                      icon: Icon(Icons.shuffle_rounded, color: headerFg),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-
-          // Subject Filter Strip
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              BloomSpacing.pageMargin,
-              BloomSpacing.md,
-              BloomSpacing.pageMargin,
-              0,
-            ),
-            child: SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  ChoiceChip(
-                    label: const Text('All'),
-                    selected: _filterSubject == null,
-                    onSelected: (_) {
-                      _filterSubject = null;
-                      _rebuildQueue(shuffle: true);
-                    },
-                    selectedColor: BloomColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  ...widget.appState.activeSubjects.map(
-                    (subj) => Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: ChoiceChip(
-                        label: Text(subj.shortLabel),
-                        selected: _filterSubject == subj,
-                        onSelected: (_) {
-                          _filterSubject = subj;
-                          _rebuildQueue(shuffle: true);
-                        },
-                        selectedColor: BloomColors.primary,
+                      const SizedBox(height: BloomSpacing.md),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(BloomRadius.full),
+                        child: SizedBox(
+                          height: 6,
+                          child: LinearProgressIndicator(
+                            value: progressValue,
+                            backgroundColor: cs.surfaceContainer,
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              BloomColors.primary,
+                            ),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-
-          Expanded(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: Padding(
-                  padding: const EdgeInsets.all(BloomSpacing.pageMargin),
-                  child: allDone
-                      ? BloomCard(
-                          radius: BloomRadius.xl,
-                          backgroundColor: BloomColors.successContainer,
-                          borderColor:
-                              BloomColors.success.withValues(alpha: 0.45),
-                          padding: const EdgeInsets.all(BloomSpacing.xl),
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              const Icon(
-                                Icons.verified_rounded,
-                                size: 46,
-                                color: BloomColors.success,
-                              ),
-                              const SizedBox(height: BloomSpacing.sm),
-                              Text(
-                                'Deck Complete! ($total / $total)',
-                                style: BloomTypography.headlineMd(
-                                  color: BloomColors.onSuccessContainer,
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              Text(
-                                'You mastered every card in this deck. Shuffle to reinforce again anytime!',
-                                textAlign: TextAlign.center,
-                                style: BloomTypography.bodyMd(
-                                  color: BloomColors.onSuccessContainer,
-                                ),
-                              ),
-                              const SizedBox(height: BloomSpacing.lg),
-                              BloomPrimaryButton(
-                                label: 'Shuffle & Replay Deck',
-                                icon: Icons.shuffle_rounded,
-                                onPressed: () => _rebuildQueue(shuffle: true),
+                      const SizedBox(height: BloomSpacing.sm),
+                      SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            for (int i = 0; i < availableFilters.length; i++) ...[
+                              if (i > 0) const SizedBox(width: 6),
+                              _FlashcardTopicPill(
+                                label: _filterLabel(availableFilters[i]),
+                                selected: _activeFilter == availableFilters[i],
+                                onTap: () =>
+                                    _selectFilter(availableFilters[i]),
                               ),
                             ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 2. Centered Stacked Index Card Stage
+                Expanded(
+                  child: currentCard == null
+                      ? Center(
+                          child: Text(
+                            'No flashcards in this topic yet.',
+                            style: BloomTypography.bodyMd(
+                              color: cs.onSurfaceVariant,
+                            ),
                           ),
                         )
-                      : Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            BloomProgressBar(
-                              value: total == 0
-                                  ? 0
-                                  : _masteredKeys.length / total,
-                            ),
-                            const SizedBox(height: BloomSpacing.lg),
-                            BloomCard(
-                              radius: BloomRadius.xl,
-                              onTap: () =>
-                                  setState(() => _flipped = !_flipped),
-                              backgroundColor: _flipped
-                                  ? BloomColors.successContainer
-                                  : cs.surfaceContainerLowest,
-                              borderColor: _flipped
-                                  ? BloomColors.success.withValues(alpha: 0.5)
-                                  : BloomColors.primary,
-                              padding: const EdgeInsets.all(BloomSpacing.xl),
-                              child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(minHeight: 220),
-                                child: Column(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      mainAxisAlignment:
-                                          MainAxisAlignment.spaceBetween,
-                                      children: [
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 10,
-                                            vertical: 3,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: _flipped
-                                                ? BloomColors.success
-                                                : cs.primaryContainer,
-                                            borderRadius: BorderRadius.circular(
-                                              BloomRadius.full,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            _flipped
-                                                ? 'ANSWER • ${_queue.first.badge}'
-                                                : '${_queue.first.badge} • ${_queue.length} left',
-                                            style: BloomTypography.labelSm(
-                                              color: _flipped
-                                                  ? Colors.white
-                                                  : cs.onPrimaryContainer,
-                                            ).copyWith(
-                                              fontWeight: FontWeight.w700,
-                                            ),
-                                          ),
-                                        ),
-                                        Icon(
-                                          Icons.flip_rounded,
-                                          size: 20,
-                                          color: _flipped
-                                              ? BloomColors.onSuccessContainer
-                                              : cs.secondary,
+                      : SingleChildScrollView(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: BloomSpacing.pageMargin,
+                            vertical: BloomSpacing.md,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              // Subtle Stacked Card Layer Behind
+                              Container(
+                                margin:
+                                    const EdgeInsets.symmetric(horizontal: 16),
+                                height: 12,
+                                decoration: BoxDecoration(
+                                  color: cs.surfaceContainerLow,
+                                  borderRadius: const BorderRadius.vertical(
+                                    top: Radius.circular(BloomRadius.xl),
+                                  ),
+                                  border: Border(
+                                    top: BorderSide(color: cs.outlineVariant),
+                                    left: BorderSide(color: cs.outlineVariant),
+                                    right: BorderSide(color: cs.outlineVariant),
+                                  ),
+                                ),
+                              ),
+                              // Active Flashcard
+                              Material(
+                                color: _flipped
+                                    ? cs.primaryContainer
+                                    : cs.surfaceContainerLowest,
+                                borderRadius:
+                                    BorderRadius.circular(BloomRadius.xl),
+                                child: InkWell(
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.xl),
+                                  onTap: _toggleFlip,
+                                  child: Container(
+                                    width: double.infinity,
+                                    constraints:
+                                        const BoxConstraints(minHeight: 330),
+                                    padding: const EdgeInsets.all(
+                                      BloomSpacing.xl,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(
+                                        BloomRadius.xl,
+                                      ),
+                                      border: Border.all(
+                                        color: cs.secondary,
+                                        width: 1.8,
+                                      ),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: BloomColors.secondary
+                                              .withValues(alpha: 0.08),
+                                          blurRadius: 24,
+                                          offset: const Offset(0, 10),
                                         ),
                                       ],
                                     ),
-                                    Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        vertical: BloomSpacing.lg,
-                                      ),
-                                      child: Text(
-                                        _flipped
-                                            ? _queue.first.back
-                                            : _queue.first.front,
-                                        style: _flipped
-                                            ? BloomTypography.bodyLg(
-                                                color: BloomColors
-                                                    .onSuccessContainer,
-                                              )
-                                            : BloomTypography.headlineMd(
+                                    child: Column(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        // Top Row: Topic Pill + Hint Toggle
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            Flexible(
+                                              child: Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 10,
+                                                  vertical: 4,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: _flipped
+                                                      ? cs.surfaceContainerLowest
+                                                      : cs.primaryContainer,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    BloomRadius.full,
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  currentCard.badge,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style:
+                                                      BloomTypography.labelSm(
+                                                    color: _flipped
+                                                        ? cs.secondary
+                                                        : cs.onPrimaryContainer,
+                                                  ).copyWith(
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            if (!_flipped) ...[
+                                              const SizedBox(width: 8),
+                                              Material(
+                                                color: _showHint
+                                                    ? cs.primaryContainer
+                                                    : cs.surfaceContainerLow,
+                                                borderRadius:
+                                                    BorderRadius.circular(
+                                                  BloomRadius.full,
+                                                ),
+                                                child: InkWell(
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    BloomRadius.full,
+                                                  ),
+                                                  onTap: () => setState(
+                                                    () =>
+                                                        _showHint = !_showHint,
+                                                  ),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets
+                                                        .symmetric(
+                                                      horizontal: 10,
+                                                      vertical: 5,
+                                                    ),
+                                                    child: Row(
+                                                      mainAxisSize:
+                                                          MainAxisSize.min,
+                                                      children: [
+                                                        Icon(
+                                                          Icons
+                                                              .lightbulb_outline_rounded,
+                                                          size: 15,
+                                                          color: cs.secondary,
+                                                        ),
+                                                        const SizedBox(
+                                                          width: 4,
+                                                        ),
+                                                        Text(
+                                                          'Hint',
+                                                          style: BloomTypography
+                                                              .labelSm(
+                                                            color: cs.secondary,
+                                                          ).copyWith(
+                                                            fontWeight:
+                                                                FontWeight.w600,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ] else if (_masteredKeys
+                                                .contains(currentCard.key)) ...[
+                                              const SizedBox(width: 8),
+                                              Container(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                  horizontal: 9,
+                                                  vertical: 3,
+                                                ),
+                                                decoration: BoxDecoration(
+                                                  color: BloomColors
+                                                      .successContainer,
+                                                  borderRadius:
+                                                      BorderRadius.circular(
+                                                    BloomRadius.full,
+                                                  ),
+                                                ),
+                                                child: Text(
+                                                  'Mastered',
+                                                  style:
+                                                      BloomTypography.labelSm(
+                                                    color: BloomColors
+                                                        .onSuccessContainer,
+                                                  ).copyWith(
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+
+                                        // Center: Front (Term + Optional Hint) OR Back (Meaning + Quick Tip)
+                                        Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            vertical: BloomSpacing.lg,
+                                          ),
+                                          child: !_flipped
+                                              ? Column(
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      currentCard.front,
+                                                      textAlign:
+                                                          TextAlign.center,
+                                                      style: BloomTypography
+                                                          .headlineLg(
+                                                        color: cs.secondary,
+                                                      ),
+                                                    ),
+                                                    if (_showHint) ...[
+                                                      const SizedBox(
+                                                        height: BloomSpacing.md,
+                                                      ),
+                                                      Container(
+                                                        width: double.infinity,
+                                                        padding:
+                                                            const EdgeInsets
+                                                                .symmetric(
+                                                          horizontal: 14,
+                                                          vertical: 10,
+                                                        ),
+                                                        decoration:
+                                                            BoxDecoration(
+                                                          color: cs
+                                                              .primaryContainer
+                                                              .withValues(
+                                                            alpha: 0.7,
+                                                          ),
+                                                          borderRadius:
+                                                              BorderRadius
+                                                                  .circular(
+                                                            BloomRadius.md,
+                                                          ),
+                                                        ),
+                                                        child: Text(
+                                                          'Hint: ${currentCard.hint}',
+                                                          textAlign:
+                                                              TextAlign.center,
+                                                          style: BloomTypography
+                                                              .bodyMd(
+                                                            color: cs.secondary,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ],
+                                                )
+                                              : Column(
+                                                  crossAxisAlignment:
+                                                      CrossAxisAlignment.start,
+                                                  mainAxisSize:
+                                                      MainAxisSize.min,
+                                                  children: [
+                                                    Text(
+                                                      'Meaning',
+                                                      style: BloomTypography
+                                                          .labelSm(
+                                                        color:
+                                                            cs.onSurfaceVariant,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(height: 4),
+                                                    Text(
+                                                      currentCard.back,
+                                                      style: BloomTypography
+                                                          .headlineMd(
+                                                        color: cs.secondary,
+                                                      ),
+                                                    ),
+                                                    const SizedBox(
+                                                      height: BloomSpacing.md,
+                                                    ),
+                                                    Container(
+                                                      width: double.infinity,
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                        12,
+                                                      ),
+                                                      decoration: BoxDecoration(
+                                                        color: cs
+                                                            .surfaceContainerLowest
+                                                            .withValues(
+                                                          alpha: 0.92,
+                                                        ),
+                                                        borderRadius:
+                                                            BorderRadius
+                                                                .circular(
+                                                          BloomRadius.md,
+                                                        ),
+                                                        border: Border.all(
+                                                          color:
+                                                              cs.outlineVariant,
+                                                        ),
+                                                      ),
+                                                      child: Column(
+                                                        crossAxisAlignment:
+                                                            CrossAxisAlignment
+                                                                .start,
+                                                        children: [
+                                                          Text(
+                                                            'Quick Tip',
+                                                            style:
+                                                                BloomTypography
+                                                                    .labelSm(
+                                                              color:
+                                                                  cs.secondary,
+                                                            ).copyWith(
+                                                              fontWeight:
+                                                                  FontWeight
+                                                                      .w700,
+                                                            ),
+                                                          ),
+                                                          const SizedBox(
+                                                            height: 3,
+                                                          ),
+                                                          Text(
+                                                            currentCard.tip,
+                                                            style:
+                                                                BloomTypography
+                                                                    .bodyMd(
+                                                              color:
+                                                                  cs.onSurface,
+                                                            ).copyWith(
+                                                              fontSize: 13.5,
+                                                            ),
+                                                          ),
+                                                        ],
+                                                      ),
+                                                    ),
+                                                  ],
+                                                ),
+                                        ),
+
+                                        // Card Bottom Cue
+                                        Container(
+                                          padding: const EdgeInsets.only(
+                                            top: BloomSpacing.sm,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            border: Border(
+                                              top: BorderSide(
+                                                color: cs.outlineVariant,
+                                              ),
+                                            ),
+                                          ),
+                                          child: Row(
+                                            mainAxisAlignment:
+                                                MainAxisAlignment.spaceBetween,
+                                            children: [
+                                              Text(
+                                                _flipped
+                                                    ? 'Tap card to see term'
+                                                    : 'Tap card to reveal answer',
+                                                style: BloomTypography.labelSm(
+                                                  color: cs.onSurfaceVariant,
+                                                ),
+                                              ),
+                                              Icon(
+                                                Icons.flip_rounded,
+                                                size: 18,
                                                 color: cs.secondary,
                                               ),
-                                      ),
+                                            ],
+                                          ),
+                                        ),
+                                      ],
                                     ),
-                                    Text(
-                                      _flipped
-                                          ? 'Did you recall it accurately?'
-                                          : 'Tap card to reveal answer',
-                                      style: BloomTypography.labelSm(
-                                        color: _flipped
-                                            ? BloomColors.onSuccessContainer
-                                                .withValues(alpha: 0.8)
-                                            : cs.onSurfaceVariant,
-                                      ),
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: BloomSpacing.lg),
-                            if (_flipped)
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: OutlinedButton.icon(
-                                      onPressed: () => _rate(gotIt: false),
-                                      icon: const Icon(
-                                        Icons.replay_rounded,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Practice Again'),
-                                      style: OutlinedButton.styleFrom(
-                                        foregroundColor: cs.secondary,
-                                        side: BorderSide(
-                                          color: cs.outlineVariant,
-                                        ),
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 14,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            BloomRadius.full,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                  const SizedBox(width: BloomSpacing.sm),
-                                  Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () => _rate(gotIt: true),
-                                      icon: const Icon(
-                                        Icons.check_rounded,
-                                        size: 18,
-                                      ),
-                                      label: const Text('Got It!'),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: BloomColors.success,
-                                        foregroundColor: Colors.white,
-                                        elevation: 0,
-                                        padding: const EdgeInsets.symmetric(
-                                          vertical: 14,
-                                        ),
-                                        shape: RoundedRectangleBorder(
-                                          borderRadius: BorderRadius.circular(
-                                            BloomRadius.full,
-                                          ),
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              )
-                            else
-                              BloomPrimaryButton(
-                                label: 'Flip Card',
-                                icon: Icons.flip_rounded,
-                                onPressed: () =>
-                                    setState(() => _flipped = true),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
                 ),
-              ),
+
+                // 3. Bottom Study Controls
+                if (currentCard != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      BloomSpacing.pageMargin,
+                      BloomSpacing.xs,
+                      BloomSpacing.pageMargin,
+                      BloomSpacing.md,
+                    ),
+                    child: !_flipped
+                        ? Row(
+                            children: [
+                              _CircleNavButton(
+                                icon: Icons.chevron_left_rounded,
+                                tooltip: 'Previous card',
+                                onTap: () => _stepCard(-1),
+                              ),
+                              const SizedBox(width: BloomSpacing.sm),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: BloomPrimaryButton(
+                                    label: 'Show Answer',
+                                    icon: Icons.flip_rounded,
+                                    onPressed: _toggleFlip,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: BloomSpacing.sm),
+                              _CircleNavButton(
+                                icon: Icons.chevron_right_rounded,
+                                tooltip: 'Next card',
+                                onTap: () => _stepCard(1),
+                              ),
+                            ],
+                          )
+                        : Row(
+                            children: [
+                              Expanded(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton.icon(
+                                    onPressed: _reviewAgain,
+                                    icon: const Icon(
+                                      Icons.refresh_rounded,
+                                      size: 18,
+                                    ),
+                                    label: const Text(
+                                      'Review Again',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                    style: OutlinedButton.styleFrom(
+                                      backgroundColor:
+                                          cs.surfaceContainerLowest,
+                                      foregroundColor: cs.secondary,
+                                      side: BorderSide(
+                                        color: cs.outlineVariant,
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          BloomRadius.full,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: BloomSpacing.sm),
+                              Expanded(
+                                child: SizedBox(
+                                  height: 48,
+                                  child: BloomPrimaryButton(
+                                    label: 'Got It',
+                                    icon: Icons.check_circle_rounded,
+                                    onPressed: _markGotIt,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                  ),
+              ],
             ),
           ),
-        ],
+        ),
+      ),
+    );
+  }
+}
+
+class _FlashcardTopicPill extends StatelessWidget {
+  const _FlashcardTopicPill({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Material(
+      color: selected ? cs.secondary : cs.surfaceContainerLowest,
+      borderRadius: BorderRadius.circular(BloomRadius.full),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BloomRadius.full),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BloomRadius.full),
+            border: Border.all(
+              color: selected ? cs.secondary : cs.outlineVariant,
+            ),
+          ),
+          child: Text(
+            label,
+            style: BloomTypography.labelSm(
+              color: selected ? cs.onSecondary : cs.onSurfaceVariant,
+            ).copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleNavButton extends StatelessWidget {
+  const _CircleNavButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: cs.surfaceContainerLowest,
+        shape: const CircleBorder(),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: cs.outlineVariant),
+            ),
+            child: Icon(icon, size: 22, color: cs.secondary),
+          ),
+        ),
       ),
     );
   }
@@ -499,14 +998,24 @@ class _DeckCard {
   const _DeckCard({
     required this.key,
     required this.badge,
+    required this.subject,
+    required this.isLaw,
+    required this.isTheorist,
     required this.front,
     required this.back,
+    required this.hint,
+    required this.tip,
   });
 
   final String key;
   final String badge;
+  final LptSubject subject;
+  final bool isLaw;
+  final bool isTheorist;
   final String front;
   final String back;
+  final String hint;
+  final String tip;
 }
 
 // =============================================================================

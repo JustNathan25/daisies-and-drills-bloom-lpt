@@ -254,12 +254,15 @@ class SupabaseSyncService {
     }
     try {
       final nowIso = DateTime.now().toUtc().toIso8601String();
-      await client.from('user_profiles').upsert({
-        'user_id': user.id,
-        'active_session_id': sessionId,
-        'active_session_updated_at': nowIso,
-        'updated_at': nowIso,
-      });
+      await client.from('user_profiles').upsert(
+        {
+          'user_id': user.id,
+          'active_session_id': sessionId,
+          'active_session_updated_at': nowIso,
+          'updated_at': nowIso,
+        },
+        onConflict: 'user_id',
+      );
     } catch (_) {
       // Will retry on next online sync.
     }
@@ -528,31 +531,34 @@ class SupabaseSyncService {
     final examDateStr =
         '${fallbackDate.year}-${fallbackDate.month.toString().padLeft(2, '0')}-${fallbackDate.day.toString().padLeft(2, '0')}';
 
-    await client.from('user_profiles').upsert({
-      'user_id': user.id,
-      'learner_name': learnerName,
-      'lpt_level': level.name,
-      'major': major,
-      'target_exam_date': examDateStr,
-      'streak_days': streakDays,
-      'best_streak_days': bestStreakDays,
-      'last_study_date': lastStudyDateYmd,
-      'study_dates': studyDates,
-      'drills_completed': drillsCompleted,
-      'survey_completed': surveyCompleted,
-      'education_course': educationCourse,
-      'priority_focus': priorityFocus,
-      'daily_question_goal': dailyQuestionGoal,
-      'study_style': studyStyle,
-      'confidence_level': confidenceLevel,
-      'profile_bio': profileBio.trim(),
-      'featured_milestones': featuredMilestones.take(3).toList(),
-      'module_notes': moduleNotes,
-      'starter_checklist_skipped': starterChecklistSkipped,
-      'profile_photo_url': _sanitizeCloudPhoto(profilePhotoUrl),
-      'cover_photo_url': _sanitizeCloudPhoto(coverPhotoUrl),
-      'updated_at': DateTime.now().toUtc().toIso8601String(),
-    });
+    await client.from('user_profiles').upsert(
+      {
+        'user_id': user.id,
+        'learner_name': learnerName,
+        'lpt_level': level.name,
+        'major': major,
+        'target_exam_date': examDateStr,
+        'streak_days': streakDays,
+        'best_streak_days': bestStreakDays,
+        'last_study_date': lastStudyDateYmd,
+        'study_dates': studyDates,
+        'drills_completed': drillsCompleted,
+        'survey_completed': surveyCompleted,
+        'education_course': educationCourse,
+        'priority_focus': priorityFocus,
+        'daily_question_goal': dailyQuestionGoal,
+        'study_style': studyStyle,
+        'confidence_level': confidenceLevel,
+        'profile_bio': profileBio.trim(),
+        'featured_milestones': featuredMilestones.take(3).toList(),
+        'module_notes': moduleNotes,
+        'starter_checklist_skipped': starterChecklistSkipped,
+        'profile_photo_url': _sanitizeCloudPhoto(profilePhotoUrl),
+        'cover_photo_url': _sanitizeCloudPhoto(coverPhotoUrl),
+        'updated_at': DateTime.now().toUtc().toIso8601String(),
+      },
+      onConflict: 'user_id',
+    );
   }
 
   Future<void> upsertSession(QuizSessionRecord session) async {

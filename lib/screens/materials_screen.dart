@@ -1,12 +1,15 @@
-import 'package:flutter/services.dart';
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 import '../models/bloom_models.dart';
 import '../services/bloom_ai_quiz_service.dart';
 import '../state/bloom_app_state.dart';
 import '../theme/bloom_theme.dart';
-import '../widgets/bloom_components.dart';
+import 'bloom_ai_chat_screen.dart';
 import 'guided_lesson_screen.dart';
 import 'learn_study_tools_screens.dart';
+import 'match_rush_screen.dart';
+import 'study_match_screen.dart';
 
 /// Guard to prevent stacking duplicate guided lessons on rapid taps.
 bool _isModuleReaderOpen = false;
@@ -49,8 +52,10 @@ Future<void> showStudyModuleReader({
   }
 }
 
-/// Learn Tab (Study Path Library) — Grouped Mastery Chapters + 4-Step Guided
-/// Active-Learning Lessons (Understand -> Distinguish -> Recall -> Apply).
+/// Minimalist Learn Tab â€” matches the Stitch "Learn Tab (Minimalist)" design:
+/// Clean header, pill search & subject filters, Up Next focal card,
+/// 3-tile Study Tools strip (Bloom AI, Flashcards, Match Rush),
+/// "Learn with other Learners" Study Match banner, and clean divided lesson list.
 class StudyMaterialsScreen extends StatefulWidget {
   const StudyMaterialsScreen({
     super.key,
@@ -75,14 +80,10 @@ class StudyMaterialsScreen extends StatefulWidget {
 }
 
 class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
-  final TextEditingController _aiPromptController = TextEditingController();
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
   LptSubject? _selectedSubject;
   bool _savedOnly = false;
-  int _aiCount = 5;
-  String _aiDifficulty = 'adaptive';
-  bool _isGeneratingAi = false;
   int _remainingAiToday = BloomAiQuizService.dailyFreeAiLimit;
 
   @override
@@ -97,111 +98,45 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
 
   @override
   void dispose() {
-    _aiPromptController.dispose();
     _searchController.dispose();
     super.dispose();
   }
 
-  List<String> get _starterAiPrompts {
-    final major = widget.appState.cmsMajorTag;
-    return [
-      'Piaget vs. Vygotsky',
-      'RA 7836 & Magna Carta',
-      'Assessment of Learning',
-      'GenEd Math Word Problems',
-      if (major != null && major.isNotEmpty) '$major LET Scenarios',
-    ];
-  }
-
-  Future<void> _generateAiDrill([String? presetPrompt]) async {
-    if (_isGeneratingAi) return;
-    final prompt = (presetPrompt ?? _aiPromptController.text).trim();
-    if (prompt.isEmpty) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          SnackBar(
-            duration: const Duration(seconds: 2),
-            content: Text(
-              widget.appState.tr(
-                'Type a LET topic first — or tap any quick prompt chip.',
-                'Mag-type muna ng LET topic — o pumili sa quick prompts.',
-              ),
-            ),
-          ),
-        );
-      return;
-    }
-    if (presetPrompt != null) {
-      _aiPromptController.text = presetPrompt;
-    }
-    FocusScope.of(context).unfocus();
-    setState(() => _isGeneratingAi = true);
-
-    try {
-      final result = await BloomAiQuizService.generateDrill(
-        appState: widget.appState,
-        rawPrompt: prompt,
-        count: _aiCount,
-        difficultyPref: _aiDifficulty,
-      );
-      if (!mounted) return;
-      if (result.remainingAiToday != null) {
-        setState(() => _remainingAiToday = result.remainingAiToday!);
-      }
-      if (result.questions.isEmpty || widget.onStartQuiz == null) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(
-              duration: Duration(seconds: 3),
-              content: Text('No matching questions found. Try another LET topic.'),
-            ),
-          );
-        return;
-      }
-      if (result.statusNote != null && result.statusNote!.isNotEmpty) {
-        ScaffoldMessenger.of(context)
-          ..hideCurrentSnackBar()
-          ..showSnackBar(
-            SnackBar(
-              duration: const Duration(seconds: 3),
-              content: Text(result.statusNote!),
-            ),
-          );
-      }
-      widget.onStartQuiz!(
-        quizKey: 'ai_${prompt.toLowerCase().hashCode}',
-        title: result.title,
-        subtitle: result.subtitle,
-        questions: result.questions,
-        mode: QuizMode.practice,
-      );
-    } finally {
-      if (mounted) setState(() => _isGeneratingAi = false);
-    }
+  void _openBloomAiChat() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => BloomAiChatScreen(
+          appState: widget.appState,
+          initialRemainingDrills: _remainingAiToday,
+          onRemainingChanged: (rem) {
+            if (mounted) setState(() => _remainingAiToday = rem);
+          },
+          onStartQuiz: widget.onStartQuiz,
+        ),
+      ),
+    );
   }
 
   IconData _iconFor(String name) {
     switch (name) {
       case 'child_care':
-        return Icons.child_care_outlined;
+        return Icons.psychology_outlined;
       case 'fact_check':
         return Icons.fact_check_outlined;
       case 'devices':
         return Icons.devices_outlined;
       case 'article':
-        return Icons.article_outlined;
+        return Icons.menu_book_outlined;
       case 'translate':
-        return Icons.translate;
+        return Icons.translate_rounded;
       case 'science':
         return Icons.science_outlined;
       case 'history_edu':
-        return Icons.history_edu;
+        return Icons.account_balance_outlined;
       case 'gavel':
         return Icons.gavel_outlined;
       case 'school':
-        return Icons.school_outlined;
+        return Icons.school_rounded;
       case 'calculate':
         return Icons.calculate_outlined;
       case 'favorite_outline':
@@ -218,11 +153,11 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
   String _chapterTitleFor(LptSubject subject) {
     switch (subject) {
       case LptSubject.profEd:
-        return 'Professional Education (ProfEd)';
+        return 'Professional Education';
       case LptSubject.genEd:
-        return 'General Education (GenEd)';
+        return 'General Education';
       case LptSubject.specialization:
-        return 'Specialization (${widget.appState.major})';
+        return 'Major â€¢ ${widget.appState.major}';
     }
   }
 
@@ -235,96 +170,432 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
     );
   }
 
-  Widget _buildLessonCard(BuildContext context, ColorScheme cs, StudyModule module) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: BloomSpacing.sm),
-      child: BloomCard(
-        onTap: () => _openModuleReader(module),
-        padding: const EdgeInsets.all(BloomSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _buildMinimalistHeader(
+    BuildContext context,
+    ColorScheme cs,
+    int totalLessons,
+    int masteredCount,
+  ) {
+    return SafeArea(
+      bottom: false,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(
+          BloomSpacing.pageMargin,
+          BloomSpacing.md,
+          BloomSpacing.pageMargin,
+          BloomSpacing.sm,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            Row(
-              children: [
-                Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(
-                    color: module.isCompleted
-                        ? BloomColors.successContainer
-                        : cs.primaryContainer,
-                    borderRadius: BorderRadius.circular(BloomRadius.md),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    widget.appState.tr('Learn', 'Mag-aral'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.headlineLg(color: cs.secondary)
+                        .copyWith(fontSize: 28, height: 1.15),
                   ),
-                  child: Icon(
-                    module.isCompleted
-                        ? Icons.check_circle_rounded
-                        : _iconFor(module.iconName),
-                    size: 20,
-                    color: module.isCompleted
-                        ? BloomColors.onSuccessContainer
-                        : cs.onPrimaryContainer,
+                  const SizedBox(height: 2),
+                  Text(
+                    '$totalLessons lessons â€¢ $masteredCount mastered',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.bodyMd(color: cs.onSurfaceVariant),
                   ),
-                ),
-                const SizedBox(width: BloomSpacing.md),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        module.title,
-                        style: BloomTypography.titleMd(color: cs.onSurface),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        '${module.moduleLabel} • ${module.lessonMetaLabel}',
-                        style: BloomTypography.bodyMd(
-                          color: cs.onSurfaceVariant,
-                        ).copyWith(fontSize: 12.5),
-                      ),
-                    ],
-                  ),
-                ),
-                Icon(Icons.chevron_right_rounded, color: cs.onSurfaceVariant),
-              ],
+                ],
+              ),
             ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 6,
-              runSpacing: 4,
-              children: [
-                _MiniTag(
-                  label: module.isCompleted
-                      ? 'Mastered ✓'
-                      : (module.progress > 0
-                          ? '${(module.progress * 100).round()}% done'
-                          : '4-Step Lesson'),
-                  bg: module.isCompleted
-                      ? BloomColors.successContainer
-                      : cs.surfaceContainerLow,
-                  fg: module.isCompleted
-                      ? BloomColors.onSuccessContainer
-                      : cs.secondary,
-                ),
-                if (module.flashcards.isNotEmpty)
-                  _MiniTag(
-                    label: '${module.flashcards.length} Flashcards',
-                    bg: cs.primaryContainer.withValues(alpha: 0.7),
-                    fg: cs.onPrimaryContainer,
+            const SizedBox(width: BloomSpacing.sm),
+            // Streak pill
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+              decoration: BoxDecoration(
+                color: cs.primaryContainer,
+                borderRadius: BorderRadius.circular(BloomRadius.full),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.local_florist_rounded,
+                    size: 16,
+                    color: cs.secondary,
                   ),
-                if (module.quickChecks.isNotEmpty)
-                  _MiniTag(
-                    label: '${module.quickChecks.length} Checks',
-                    bg: cs.surfaceContainerLow,
-                    fg: cs.onSurfaceVariant,
+                  const SizedBox(width: 4),
+                  Text(
+                    '${widget.appState.streakDays}d',
+                    style: BloomTypography.labelMd(
+                      color: cs.onPrimaryContainer,
+                    ).copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
                   ),
-              ],
+                ],
+              ),
             ),
-            if (module.progress > 0 && !module.isCompleted) ...[
-              const SizedBox(height: 8),
-              BloomProgressBar(value: module.progress),
-            ],
+            const SizedBox(width: BloomSpacing.xs),
+            // Circular profile button
+            InkWell(
+              borderRadius: BorderRadius.circular(BloomRadius.full),
+              onTap: widget.onOpenProfile,
+              child: Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: cs.surfaceContainerLowest,
+                  shape: BoxShape.circle,
+                  border: Border.all(color: cs.outlineVariant),
+                ),
+                child: Icon(
+                  Icons.person_outline_rounded,
+                  size: 19,
+                  color: cs.secondary,
+                ),
+              ),
+            ),
           ],
         ),
+      ),
+    );
+  }
+
+  Widget _buildUpNextCard(
+    BuildContext context,
+    ColorScheme cs,
+    StudyModule module,
+  ) {
+    final hasStarted = module.progress > 0;
+    final visibleProgress = module.isCompleted
+        ? 1.0
+        : math.max(0.08, module.progress.clamp(0.0, 1.0));
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Up Next',
+              style: BloomTypography.titleLg(color: cs.secondary),
+            ),
+            Flexible(
+              child: Text(
+                '${module.subject.shortLabel} â€¢ ${module.moduleLabel}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: BloomTypography.labelSm(color: cs.onSurfaceVariant),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: BloomSpacing.xs),
+        Container(
+          padding: const EdgeInsets.all(BloomSpacing.md),
+          decoration: BoxDecoration(
+            color: cs.surfaceContainerLowest,
+            borderRadius: BorderRadius.circular(BloomRadius.xl),
+            border: Border.all(color: cs.outlineVariant),
+            boxShadow: [
+              BoxShadow(
+                color: BloomColors.secondary.withValues(alpha: 0.04),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          module.title,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: BloomTypography.titleLg(color: cs.secondary),
+                        ),
+                        const SizedBox(height: 4),
+                        Text(
+                          '${module.lessonMetaLabel} â€¢ ${module.subCategory}',
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: BloomTypography.bodyMd(
+                            color: cs.onSurfaceVariant,
+                          ).copyWith(fontSize: 13),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.sm),
+                  Container(
+                    width: 40,
+                    height: 40,
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(BloomRadius.md),
+                    ),
+                    child: Icon(
+                      _iconFor(module.iconName),
+                      size: 20,
+                      color: cs.secondary,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.md),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                      child: SizedBox(
+                        height: 6,
+                        child: LinearProgressIndicator(
+                          value: visibleProgress,
+                          backgroundColor: cs.surfaceContainer,
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            BloomColors.primary,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: BloomSpacing.md),
+                  Material(
+                    color: BloomColors.primary,
+                    borderRadius: BorderRadius.circular(BloomRadius.full),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(BloomRadius.full),
+                      onTap: () => _openModuleReader(module),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 9,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(
+                              Icons.play_arrow_rounded,
+                              size: 18,
+                              color: BloomColors.onPrimary,
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              hasStarted ? 'Continue' : 'Start Lesson',
+                              style: BloomTypography.labelMd(
+                                color: BloomColors.onPrimary,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStudyToolsStrip(
+    BuildContext context,
+    ColorScheme cs,
+    int totalFlashcards,
+  ) {
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(
+            child: _StudyToolTile(
+              icon: Icons.auto_awesome_rounded,
+              title: 'Bloom AI',
+              subtitle: '$_remainingAiToday left',
+              highlighted: true,
+              onTap: _openBloomAiChat,
+            ),
+          ),
+          const SizedBox(width: BloomSpacing.xs),
+          Expanded(
+            child: _StudyToolTile(
+              icon: Icons.style_outlined,
+              title: 'Flashcards',
+              subtitle: '$totalFlashcards cards',
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FlashcardDeckScreen(
+                      appState: widget.appState,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          const SizedBox(width: BloomSpacing.xs),
+          Expanded(
+            child: _StudyToolTile(
+              icon: Icons.extension_outlined,
+              title: 'Match Rush',
+              subtitle: '60s game',
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const MatchRushScreen(),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLearnWithOthersCard(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF2B1B12) : BloomColors.secondary;
+    final borderColor =
+        isDark ? BloomColors.primary.withValues(alpha: 0.35) : Colors.transparent;
+
+    return Material(
+      color: cardBg,
+      borderRadius: BorderRadius.circular(BloomRadius.xl),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BloomRadius.xl),
+        onTap: () {
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => StudyMatchScreen(appState: widget.appState),
+            ),
+          );
+        },
+        child: Container(
+          padding: const EdgeInsets.all(BloomSpacing.md),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BloomRadius.xl),
+            border: Border.all(color: borderColor),
+            boxShadow: [
+              BoxShadow(
+                color: BloomColors.secondary.withValues(alpha: 0.10),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  SizedBox(
+                    width: 68,
+                    height: 28,
+                    child: Stack(
+                      children: [
+                        _MiniAvatarCircle(
+                          initials: 'MC',
+                          bg: BloomColors.primary,
+                          fg: BloomColors.onPrimary,
+                          ringColor: cardBg,
+                          left: 0,
+                        ),
+                        _MiniAvatarCircle(
+                          initials: 'JR',
+                          bg: BloomColors.primaryContainer,
+                          fg: BloomColors.secondary,
+                          ringColor: cardBg,
+                          left: 19,
+                        ),
+                        _MiniAvatarCircle(
+                          initials: 'AL',
+                          bg: Colors.white,
+                          fg: BloomColors.secondary,
+                          ringColor: cardBg,
+                          left: 38,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Study Match â€¢ Live Quiz',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: BloomTypography.labelSm(
+                        color: BloomColors.primary,
+                      ).copyWith(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                  const Icon(
+                    Icons.arrow_forward_rounded,
+                    size: 19,
+                    color: BloomColors.primary,
+                  ),
+                ],
+              ),
+              const SizedBox(height: BloomSpacing.sm),
+              Text(
+                'Learn with other Learners',
+                style: BloomTypography.titleLg(color: Colors.white),
+              ),
+              const SizedBox(height: 3),
+              Text(
+                'Join live 5-player LET quiz matches, test your speed, and cheer each other on.',
+                style: BloomTypography.bodyMd(
+                  color: Colors.white.withValues(alpha: 0.82),
+                ).copyWith(fontSize: 13),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLessonListCard(
+    BuildContext context,
+    ColorScheme cs,
+    List<StudyModule> modules,
+  ) {
+    return Container(
+      decoration: BoxDecoration(
+        color: cs.surfaceContainerLowest,
+        borderRadius: BorderRadius.circular(BloomRadius.xl),
+        border: Border.all(color: cs.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (int i = 0; i < modules.length; i++) ...[
+            if (i > 0)
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: cs.outlineVariant,
+              ),
+            _LessonRow(
+              module: modules[i],
+              icon: _iconFor(modules[i].iconName),
+              onTap: () => _openModuleReader(modules[i]),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -334,12 +605,12 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
     final cs = Theme.of(context).colorScheme;
     final allModules = widget.appState.modules;
     final activeSubjects = widget.appState.activeSubjects;
-    if (_selectedSubject != null && !activeSubjects.contains(_selectedSubject)) {
+    if (_selectedSubject != null &&
+        !activeSubjects.contains(_selectedSubject)) {
       _selectedSubject = null;
     }
 
     final continueModule = widget.appState.continueReadingModule;
-    final hasStartedReading = continueModule.progress > 0;
     final savedCount = allModules.where((m) => m.isSaved).length;
     final completedTotal = allModules.where((m) => m.isCompleted).length;
     final totalFlashcards = allModules.fold<int>(
@@ -362,9 +633,6 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
     final showGroupedChapters =
         _selectedSubject == null && !_savedOnly && _searchQuery.trim().isEmpty;
 
-    final headerFg = BloomLivelyHeader.foregroundColor(context);
-    final headerSubFg = BloomLivelyHeader.subtitleColor(context);
-
     return RefreshIndicator(
       color: BloomColors.secondary,
       backgroundColor: BloomColors.primary,
@@ -372,645 +640,299 @@ class _StudyMaterialsScreenState extends State<StudyMaterialsScreen> {
       child: SingleChildScrollView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.only(bottom: BloomSpacing.section),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            BloomLivelyHeader(
-              topPadding: BloomSpacing.md,
-              bottomPadding: BloomSpacing.lg,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  BloomTopHeader(
-                    streakDays: widget.appState.streakDays,
-                    bestStreakDays: widget.appState.bestStreakDays,
-                    studiedToday: widget.appState.studiedToday,
-                    last7Days: widget.appState.last7DaysActivity,
-                    hasPendingSync: widget.appState.hasPendingSync,
-                    isPreviewMode: widget.appState.isPreviewMode,
-                    onOpenProfile: widget.onOpenProfile,
-                  ),
-                  const SizedBox(height: BloomSpacing.lg),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Text(
-                          widget.appState.tr('Learn', 'Mag-aral'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: BloomTypography.headlineLg(color: headerFg),
-                        ),
-                      ),
-                      const SizedBox(width: BloomSpacing.xs),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 10,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: cs.surfaceContainerLowest.withValues(alpha: 0.9),
-                          borderRadius: BorderRadius.circular(BloomRadius.full),
-                        ),
-                        child: Text(
-                          '$completedTotal / ${allModules.length} Mastered',
-                          style: BloomTypography.labelSm(color: cs.secondary)
-                              .copyWith(fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: BloomSpacing.xs),
-                  Text(
-                    widget.appState.tr(
-                      'Prompt Bloom AI for custom LET drills, or study manually below.',
-                      'Mag-prompt kay Bloom AI para sa custom drill, o mag-aral nang manual sa ibaba.',
-                    ),
-                    style: BloomTypography.bodyMd(color: headerSubFg),
-                  ),
-                ],
-              ),
-            ),
-            Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 720),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    BloomSpacing.pageMargin,
-                    BloomSpacing.md,
-                    BloomSpacing.pageMargin,
-                    0,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 720),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                // 1. Minimalist Top Header
+                _buildMinimalistHeader(
+                  context,
+                  cs,
+                  allModules.length,
+                  completedTotal,
+                ),
+
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: BloomSpacing.pageMargin,
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // 1. Minimalist AI-First Study Studio (Hybrid Verified Bank + Bloom AI)
-                      BloomCard(
-                        radius: BloomRadius.xl,
-                        borderColor: BloomColors.primary.withValues(alpha: 0.7),
-                        padding: const EdgeInsets.all(BloomSpacing.lg),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              children: [
-                                Container(
-                                  width: 34,
-                                  height: 34,
-                                  decoration: BoxDecoration(
-                                    color: BloomColors.primary,
-                                    borderRadius:
-                                        BorderRadius.circular(BloomRadius.md),
-                                  ),
-                                  child: const Icon(
-                                    Icons.auto_awesome_rounded,
-                                    size: 18,
-                                    color: BloomColors.onPrimary,
-                                  ),
-                                ),
-                                const SizedBox(width: BloomSpacing.sm),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        widget.appState.tr(
-                                          'Bloom AI Study Studio',
-                                          'Bloom AI Study Studio',
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: BloomTypography.titleMd(
-                                          color: cs.secondary,
-                                        ),
-                                      ),
-                                      Text(
-                                        'Hybrid • Verified PRC Bank + AI',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: BloomTypography.labelSm(
-                                          color: cs.onSurfaceVariant,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                const SizedBox(width: BloomSpacing.xs),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 3,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: cs.primaryContainer,
-                                    borderRadius:
-                                        BorderRadius.circular(BloomRadius.full),
-                                  ),
-                                  child: Text(
-                                    '$_remainingAiToday/${BloomAiQuizService.dailyFreeAiLimit} AI left',
-                                    style: BloomTypography.labelSm(
-                                      color: cs.onPrimaryContainer,
-                                    ).copyWith(
-                                      fontSize: 10.5,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: BloomSpacing.md),
-                            TextField(
-                              controller: _aiPromptController,
-                              enabled: !_isGeneratingAi,
-                              maxLines: 2,
-                              minLines: 1,
-                              textInputAction: TextInputAction.send,
-                              inputFormatters: [
-                                LengthLimitingTextInputFormatter(180),
-                              ],
-                              onSubmitted: (_) => _generateAiDrill(),
-                              decoration: InputDecoration(
-                                hintText: widget.appState.tr(
-                                  'What do you want to master? e.g. Piaget vs. Vygotsky, RA 7836...',
-                                  'Ano ang gusto mong pag-aralan? hal. Piaget vs. Vygotsky, RA 7836...',
-                                ),
-                                prefixIcon: Icon(
-                                  Icons.psychology_alt_outlined,
-                                  color: cs.secondary,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: BloomSpacing.sm),
-                            SingleChildScrollView(
-                              scrollDirection: Axis.horizontal,
-                              child: Row(
-                                children: _starterAiPrompts
-                                    .map(
-                                      (p) => Padding(
-                                        padding:
-                                            const EdgeInsets.only(right: 6),
-                                        child: ActionChip(
-                                          label: Text(
-                                            p,
-                                            style: BloomTypography.labelSm(
-                                              color: cs.secondary,
-                                            ),
-                                          ),
-                                          backgroundColor: cs.surfaceContainerLow,
-                                          side: BorderSide(
-                                            color: cs.outlineVariant,
-                                          ),
-                                          visualDensity: VisualDensity.compact,
-                                          onPressed: _isGeneratingAi
-                                              ? null
-                                              : () => _generateAiDrill(p),
-                                        ),
-                                      ),
-                                    )
-                                    .toList(growable: false),
-                              ),
-                            ),
-                            const SizedBox(height: BloomSpacing.sm),
-                            Wrap(
-                              spacing: 6,
-                              runSpacing: 6,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                for (final n in const [5, 10, 15])
-                                  _CompactOptionPill(
-                                    label: '$n items',
-                                    selected: _aiCount == n,
-                                    onTap: () => setState(() => _aiCount = n),
-                                  ),
-                                const SizedBox(width: 4),
-                                for (final entry in const [
-                                  ('adaptive', 'Adaptive'),
-                                  ('easy', 'Easy'),
-                                  ('difficult', 'Board-Level'),
-                                ])
-                                  _CompactOptionPill(
-                                    label: entry.$2,
-                                    selected: _aiDifficulty == entry.$1,
-                                    onTap: () => setState(
-                                      () => _aiDifficulty = entry.$1,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            const SizedBox(height: BloomSpacing.md),
-                            BloomPrimaryButton(
-                              label: _isGeneratingAi
-                                  ? widget.appState.tr(
-                                      'Building Your Study Drill...',
-                                      'Inihahanda ang Drill...',
-                                    )
-                                  : widget.appState.tr(
-                                      'Generate Study Drill',
-                                      'Gumawa ng Study Drill',
-                                    ),
-                              icon: _isGeneratingAi
-                                  ? Icons.hourglass_top_rounded
-                                  : Icons.bolt_rounded,
-                              onPressed:
-                                  _isGeneratingAi ? null : _generateAiDrill,
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      const SizedBox(height: BloomSpacing.xl),
-
-                      // 2. Minimalist Manual Study Options Below
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              widget.appState.tr(
-                                'Or study manually',
-                                'O mag-aral nang manual',
-                              ),
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: BloomTypography.titleMd(
-                                color: cs.secondary,
-                              ),
-                            ),
-                          ),
-                          TextButton.icon(
-                            onPressed: () => _openModuleReader(continueModule),
-                            style: TextButton.styleFrom(
-                              visualDensity: VisualDensity.compact,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 4,
-                              ),
-                            ),
-                            icon: Icon(
-                              Icons.play_arrow_rounded,
-                              size: 16,
-                              color: cs.secondary,
-                            ),
-                            label: Text(
-                              widget.appState.tr('Continue', 'Ipagpatuloy'),
-                              style: BloomTypography.labelMd(
-                                color: cs.secondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
                       const SizedBox(height: BloomSpacing.xs),
-                      SingleChildScrollView(
-                        scrollDirection: Axis.horizontal,
-                        child: Row(
-                          children: [
-                            _ManualToolPill(
-                              icon: Icons.style_rounded,
-                              label: 'Flashcards ($totalFlashcards)',
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => FlashcardDeckScreen(
-                                      appState: widget.appState,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(width: BloomSpacing.sm),
-                            _ManualToolPill(
-                              icon: Icons.gavel_rounded,
-                              label: 'Laws & Theorists (24)',
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) =>
-                                        const LawsAndTheoristsScreen(),
-                                  ),
-                                );
-                              },
-                            ),
-                            const SizedBox(width: BloomSpacing.sm),
-                            _ManualToolPill(
-                              icon: Icons.edit_note_rounded,
-                              label:
-                                  'My Notes (${widget.appState.savedNotesCount})',
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute<void>(
-                                    builder: (_) => MyStudyNotesScreen(
-                                      appState: widget.appState,
-                                      onOpenLesson: _openModuleReader,
-                                    ),
-                                  ),
-                                );
-                              },
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: BloomSpacing.md),
 
+                      // 2. Clean Search + Minimal Category Pills
                       TextField(
                         controller: _searchController,
                         onChanged: (value) =>
                             setState(() => _searchQuery = value),
-                        decoration: const InputDecoration(
-                          hintText: 'Search lessons, theories, or laws...',
-                          prefixIcon: Icon(Icons.search),
+                        decoration: InputDecoration(
+                          hintText: 'Search lessons, laws, or theories...',
+                          filled: true,
+                          fillColor: cs.surfaceContainerLowest,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 11,
+                          ),
+                          prefixIcon: Icon(
+                            Icons.search_rounded,
+                            size: 20,
+                            color: cs.onSurfaceVariant,
+                          ),
+                          suffixIcon: _searchQuery.isNotEmpty
+                              ? IconButton(
+                                  icon: Icon(
+                                    Icons.close_rounded,
+                                    size: 18,
+                                    color: cs.onSurfaceVariant,
+                                  ),
+                                  onPressed: () {
+                                    _searchController.clear();
+                                    setState(() => _searchQuery = '');
+                                  },
+                                )
+                              : null,
+                          border: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                            borderSide: BorderSide(color: cs.outlineVariant),
+                          ),
+                          enabledBorder: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                            borderSide: BorderSide(color: cs.outlineVariant),
+                          ),
+                          focusedBorder: OutlineInputBorder(
+                            borderRadius:
+                                BorderRadius.circular(BloomRadius.full),
+                            borderSide:
+                                BorderSide(color: cs.secondary, width: 1.4),
+                          ),
                         ),
                       ),
-                      const SizedBox(height: BloomSpacing.md),
-
+                      const SizedBox(height: BloomSpacing.sm),
                       SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
                         child: Row(
                           children: [
-                            _FilterChip(
-                              label: 'All (${allModules.length})',
-                              selected: _selectedSubject == null && !_savedOnly,
+                            _CategoryTabPill(
+                              label: 'All',
+                              selected:
+                                  _selectedSubject == null && !_savedOnly,
                               onTap: () => setState(() {
                                 _selectedSubject = null;
                                 _savedOnly = false;
                               }),
                             ),
-                            const SizedBox(width: BloomSpacing.sm),
-                            _FilterChip(
-                              label: 'Saved ($savedCount)',
-                              selected: _savedOnly,
-                              onTap: () => setState(() {
-                                _savedOnly = !_savedOnly;
-                                if (_savedOnly) _selectedSubject = null;
-                              }),
-                            ),
-                            const SizedBox(width: BloomSpacing.sm),
-                            ...activeSubjects.map(
-                              (subject) => Padding(
-                                padding: const EdgeInsets.only(
-                                  right: BloomSpacing.sm,
-                                ),
-                                child: _FilterChip(
-                                  label: subject.shortLabel,
-                                  selected: _selectedSubject == subject &&
-                                      !_savedOnly,
-                                  onTap: () => setState(() {
-                                    _savedOnly = false;
-                                    _selectedSubject = subject;
-                                  }),
-                                ),
+                            for (final subj in activeSubjects) ...[
+                              const SizedBox(width: BloomSpacing.xs),
+                              _CategoryTabPill(
+                                label: subj == LptSubject.specialization
+                                    ? 'Major'
+                                    : subj.shortLabel,
+                                selected:
+                                    _selectedSubject == subj && !_savedOnly,
+                                onTap: () => setState(() {
+                                  _selectedSubject = subj;
+                                  _savedOnly = false;
+                                }),
                               ),
-                            ),
+                            ],
+                            if (savedCount > 0) ...[
+                              const SizedBox(width: BloomSpacing.xs),
+                              _CategoryTabPill(
+                                label: 'Saved ($savedCount)',
+                                selected: _savedOnly,
+                                onTap: () => setState(() {
+                                  _savedOnly = !_savedOnly;
+                                  if (_savedOnly) _selectedSubject = null;
+                                }),
+                              ),
+                            ],
                           ],
                         ),
                       ),
 
-                      const SizedBox(height: BloomSpacing.xl),
-                      Text(
-                        continueModule.isCompleted
-                            ? 'All Lessons Mastered'
-                            : (hasStartedReading
-                                ? 'Continue Guided Lesson'
-                                : 'Recommended Next Lesson'),
-                        style: BloomTypography.titleLg(color: cs.onSurface),
-                      ),
-                      const SizedBox(height: BloomSpacing.md),
+                      const SizedBox(height: BloomSpacing.lg),
 
-                      BloomCard(
-                        radius: BloomRadius.xl,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Flexible(
-                                  child: Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 10,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: cs.primaryContainer,
-                                      borderRadius: BorderRadius.circular(
-                                        BloomRadius.full,
-                                      ),
-                                    ),
-                                    child: Text(
-                                      continueModule.moduleLabel,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BloomTypography.labelMd(
-                                        color: cs.onPrimaryContainer,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                const SizedBox(width: BloomSpacing.xs),
-                                Text(
-                                  '${(continueModule.progress * 100).round()}%',
-                                  style: BloomTypography.metricMd(
-                                    color: cs.secondary,
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: BloomSpacing.md),
-                            Text(
-                              continueModule.title,
-                              style: BloomTypography.titleLg(
-                                color: cs.onSurface,
-                              ),
-                            ),
-                            const SizedBox(height: BloomSpacing.xs),
-                            Text(
-                              '${continueModule.lessonMetaLabel} • ${continueModule.summary}',
-                              style: BloomTypography.bodyMd(
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                            const SizedBox(height: BloomSpacing.md),
-                            BloomProgressBar(value: continueModule.progress),
-                            const SizedBox(height: BloomSpacing.lg),
-                            BloomPrimaryButton(
-                              label: continueModule.isCompleted
-                                  ? 'Review Lesson Again'
-                                  : (hasStartedReading
-                                      ? 'Resume 4-Step Lesson'
-                                      : 'Start 4-Step Lesson'),
-                              icon: Icons.play_arrow_rounded,
-                              onPressed: () =>
-                                  _openModuleReader(continueModule),
-                            ),
-                          ],
-                        ),
-                      ),
+                      // 3. Up Next Focal Card
+                      _buildUpNextCard(context, cs, continueModule),
 
-                      const SizedBox(height: BloomSpacing.xl),
+                      const SizedBox(height: BloomSpacing.lg),
 
-                      // Grouped Mastery Chapters OR Filtered Flat List
+                      // 4. Minimalist Study Tools Strip (3 Clean Tiles)
+                      _buildStudyToolsStrip(context, cs, totalFlashcards),
+
+                      const SizedBox(height: BloomSpacing.lg),
+
+                      // 5. Highlight Feature: Learn with other Learners
+                      _buildLearnWithOthersCard(context),
+
+                      const SizedBox(height: BloomSpacing.lg),
+
+                      // 6. Clean Lesson List
                       if (filtered.isEmpty)
-                        BloomCard(
-                          radius: BloomRadius.xl,
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(BloomSpacing.xl),
+                          decoration: BoxDecoration(
+                            color: cs.surfaceContainerLowest,
+                            borderRadius: BorderRadius.circular(BloomRadius.xl),
+                            border: Border.all(color: cs.outlineVariant),
+                          ),
                           child: Column(
                             children: [
                               Icon(
-                                _savedOnly
-                                    ? Icons.bookmark_border
-                                    : Icons.menu_book_outlined,
+                                Icons.search_off_rounded,
                                 size: 32,
-                                color: cs.outline,
+                                color: cs.onSurfaceVariant,
                               ),
-                              const SizedBox(height: BloomSpacing.sm),
+                              const SizedBox(height: BloomSpacing.xs),
                               Text(
-                                _savedOnly
-                                    ? 'No saved lessons yet'
-                                    : 'No lessons match your filter',
+                                'No matching lessons',
                                 style: BloomTypography.titleMd(
-                                  color: cs.onSurface,
+                                  color: cs.secondary,
                                 ),
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                _savedOnly
-                                    ? 'Tap the bookmark icon inside any lesson to save it here.'
-                                    : 'Try clearing your search or switching subject filters.',
+                                'Try another keyword or clear your subject filter.',
                                 textAlign: TextAlign.center,
                                 style: BloomTypography.bodyMd(
                                   color: cs.onSurfaceVariant,
                                 ),
                               ),
-                              const SizedBox(height: BloomSpacing.md),
-                              BloomSecondaryButton(
-                                label: 'Show All Lessons',
-                                onPressed: () {
-                                  _searchController.clear();
-                                  setState(() {
-                                    _selectedSubject = null;
-                                    _savedOnly = false;
-                                    _searchQuery = '';
-                                  });
-                                },
-                              ),
                             ],
                           ),
                         )
                       else if (showGroupedChapters)
-                        ...activeSubjects.map((subject) {
-                          final chapterMods = filtered
-                              .where((m) => m.subject == subject)
-                              .toList(growable: false);
-                          if (chapterMods.isEmpty) {
-                            return const SizedBox.shrink();
-                          }
-                          final mastered =
-                              chapterMods.where((m) => m.isCompleted).length;
-                          final chapterRatio = mastered / chapterMods.length;
-
-                          return Padding(
-                            padding: const EdgeInsets.only(
-                              bottom: BloomSpacing.xl,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.spaceBetween,
+                        for (final subj in activeSubjects) ...[
+                          Builder(
+                            builder: (ctx) {
+                              final group = filtered
+                                  .where((m) => m.subject == subj)
+                                  .toList(growable: false);
+                              if (group.isEmpty) return const SizedBox.shrink();
+                              final done =
+                                  group.where((m) => m.isCompleted).length;
+                              return Padding(
+                                padding: const EdgeInsets.only(
+                                  bottom: BloomSpacing.lg,
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Expanded(
-                                      child: Text(
-                                        _chapterTitleFor(subject),
-                                        style: BloomTypography.titleLg(
-                                          color: cs.secondary,
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            _chapterTitleFor(subj),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: BloomTypography.titleLg(
+                                              color: cs.secondary,
+                                            ),
+                                          ),
                                         ),
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 9,
-                                        vertical: 3,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: mastered == chapterMods.length
-                                            ? BloomColors.successContainer
-                                            : cs.primaryContainer,
-                                        borderRadius: BorderRadius.circular(
-                                          BloomRadius.full,
+                                        const SizedBox(width: BloomSpacing.sm),
+                                        Text(
+                                          '$done / ${group.length}',
+                                          style: BloomTypography.labelMd(
+                                            color: cs.onSurfaceVariant,
+                                          ).copyWith(
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
                                         ),
-                                      ),
-                                      child: Text(
-                                        '$mastered / ${chapterMods.length} Mastered',
-                                        style: BloomTypography.labelSm(
-                                          color: mastered == chapterMods.length
-                                              ? BloomColors.onSuccessContainer
-                                              : cs.onPrimaryContainer,
-                                        ).copyWith(fontWeight: FontWeight.w700),
-                                      ),
+                                      ],
                                     ),
+                                    const SizedBox(height: BloomSpacing.xs),
+                                    _buildLessonListCard(ctx, cs, group),
                                   ],
                                 ),
-                                const SizedBox(height: 6),
-                                BloomProgressBar(
-                                  value: chapterRatio,
-                                  fillColor: mastered == chapterMods.length
-                                      ? BloomColors.success
-                                      : BloomColors.primary,
-                                ),
-                                const SizedBox(height: BloomSpacing.md),
-                                ...chapterMods.map(
-                                  (m) => _buildLessonCard(context, cs, m),
-                                ),
-                              ],
-                            ),
-                          );
-                        })
+                              );
+                            },
+                          ),
+                        ]
                       else ...[
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: Text(
-                                _savedOnly
-                                    ? 'Saved Lessons'
-                                    : (_selectedSubject != null
-                                        ? _chapterTitleFor(_selectedSubject!)
-                                        : 'Search Results'),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: BloomTypography.titleLg(
-                                  color: cs.onSurface,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: BloomSpacing.xs),
                             Text(
-                              '${filtered.length} shown',
+                              _savedOnly
+                                  ? 'Saved Lessons'
+                                  : (_selectedSubject != null
+                                      ? _chapterTitleFor(_selectedSubject!)
+                                      : 'Search Results'),
+                              style:
+                                  BloomTypography.titleLg(color: cs.secondary),
+                            ),
+                            Text(
+                              '${filtered.length} found',
                               style: BloomTypography.labelMd(
                                 color: cs.onSurfaceVariant,
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: BloomSpacing.md),
-                        ...filtered.map(
-                          (m) => _buildLessonCard(context, cs, m),
-                        ),
+                        const SizedBox(height: BloomSpacing.xs),
+                        _buildLessonListCard(context, cs, filtered),
+                        const SizedBox(height: BloomSpacing.lg),
                       ],
+
+                      // 7. Quick Secondary Study Reference Pills (Laws & My Notes)
+                      Wrap(
+                        spacing: BloomSpacing.xs,
+                        runSpacing: BloomSpacing.xs,
+                        children: [
+                          _SecondaryLinkChip(
+                            icon: Icons.gavel_rounded,
+                            label: 'Laws & Theorists (24)',
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) =>
+                                      const LawsAndTheoristsScreen(),
+                                ),
+                              );
+                            },
+                          ),
+                          _SecondaryLinkChip(
+                            icon: Icons.edit_note_rounded,
+                            label:
+                                'My Notes (${widget.appState.savedNotesCount})',
+                            onTap: () {
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => MyStudyNotesScreen(
+                                    appState: widget.appState,
+                                    onOpenLesson: _openModuleReader,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
                     ],
                   ),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _CompactOptionPill extends StatelessWidget {
-  const _CompactOptionPill({
+class _CategoryTabPill extends StatelessWidget {
+  const _CategoryTabPill({
     required this.label,
     required this.selected,
     required this.onTap,
@@ -1023,31 +945,249 @@ class _CompactOptionPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return InkWell(
+    return Material(
+      color: selected ? cs.secondary : cs.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(BloomRadius.full),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? cs.secondary : cs.surfaceContainerLow,
-          borderRadius: BorderRadius.circular(BloomRadius.full),
-          border: Border.all(
-            color: selected ? cs.secondary : cs.outlineVariant,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BloomRadius.full),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 7),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BloomRadius.full),
+            border: Border.all(
+              color: selected ? cs.secondary : cs.outlineVariant,
+            ),
           ),
-        ),
-        child: Text(
-          label,
-          style: BloomTypography.labelSm(
-            color: selected ? cs.onSecondary : cs.onSurfaceVariant,
-          ).copyWith(fontWeight: FontWeight.w700),
+          child: Text(
+            label,
+            style: BloomTypography.labelMd(
+              color: selected ? cs.onSecondary : cs.onSurfaceVariant,
+            ),
+          ),
         ),
       ),
     );
   }
 }
 
-class _ManualToolPill extends StatelessWidget {
-  const _ManualToolPill({
+class _StudyToolTile extends StatelessWidget {
+  const _StudyToolTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final tileBg = highlighted
+        ? cs.primaryContainer.withValues(alpha: 0.65)
+        : cs.surfaceContainerLowest;
+    final tileBorder = highlighted
+        ? BloomColors.primary.withValues(alpha: 0.55)
+        : cs.outlineVariant;
+    final iconBg = highlighted ? BloomColors.primary : cs.surfaceContainerLow;
+    final iconFg = highlighted ? BloomColors.onPrimary : cs.secondary;
+
+    return Material(
+      color: tileBg,
+      borderRadius: BorderRadius.circular(BloomRadius.xl),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BloomRadius.xl),
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BloomRadius.xl),
+            border: Border.all(color: tileBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(
+                  color: iconBg,
+                  borderRadius: BorderRadius.circular(BloomRadius.sm),
+                ),
+                child: Icon(icon, size: 17, color: iconFg),
+              ),
+              const SizedBox(height: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.labelLg(color: cs.secondary)
+                        .copyWith(fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 1),
+                  Text(
+                    subtitle,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.labelSm(
+                      color: highlighted
+                          ? cs.onPrimaryContainer
+                          : cs.onSurfaceVariant,
+                    ).copyWith(
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniAvatarCircle extends StatelessWidget {
+  const _MiniAvatarCircle({
+    required this.initials,
+    required this.bg,
+    required this.fg,
+    required this.ringColor,
+    required this.left,
+  });
+
+  final String initials;
+  final Color bg;
+  final Color fg;
+  final Color ringColor;
+  final double left;
+
+  @override
+  Widget build(BuildContext context) {
+    return Positioned(
+      left: left,
+      child: Container(
+        width: 28,
+        height: 28,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: bg,
+          shape: BoxShape.circle,
+          border: Border.all(color: ringColor, width: 2),
+        ),
+        child: Text(
+          initials,
+          style: BloomTypography.labelSm(color: fg).copyWith(
+            fontSize: 10,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LessonRow extends StatelessWidget {
+  const _LessonRow({
+    required this.module,
+    required this.icon,
+    required this.onTap,
+  });
+
+  final StudyModule module;
+  final IconData icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    final isGenEd = module.subject == LptSubject.genEd;
+    final iconBg = module.isCompleted
+        ? BloomColors.successContainer
+        : (isGenEd ? cs.primaryContainer : cs.surfaceContainerLow);
+    final iconFg = module.isCompleted
+        ? BloomColors.onSuccessContainer
+        : cs.secondary;
+
+    final metaParts = <String>[
+      module.subCategory,
+      '${module.readMinutes} min',
+      if (module.isCompleted)
+        'Mastered'
+      else if (module.progress > 0)
+        '${(module.progress * 100).round()}%',
+    ];
+
+    return InkWell(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: BloomSpacing.md,
+          vertical: 12,
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: iconBg,
+                borderRadius: BorderRadius.circular(BloomRadius.sm),
+              ),
+              child: Icon(
+                module.isCompleted ? Icons.check_rounded : icon,
+                size: 18,
+                color: iconFg,
+              ),
+            ),
+            const SizedBox(width: BloomSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    module.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.titleMd(color: cs.secondary),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    metaParts.join(' â€¢ '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: BloomTypography.bodyMd(
+                      color: cs.onSurfaceVariant,
+                    ).copyWith(fontSize: 13),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: BloomSpacing.xs),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 20,
+              color: cs.onSurfaceVariant,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SecondaryLinkChip extends StatelessWidget {
+  const _SecondaryLinkChip({
     required this.icon,
     required this.label,
     required this.onTap,
@@ -1060,92 +1200,32 @@ class _ManualToolPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return InkWell(
+    return Material(
+      color: cs.surfaceContainerLowest,
       borderRadius: BorderRadius.circular(BloomRadius.full),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-        decoration: BoxDecoration(
-          color: cs.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(BloomRadius.full),
-          border: Border.all(color: cs.outlineVariant),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 16, color: cs.secondary),
-            const SizedBox(width: 6),
-            Text(
-              label,
-              style: BloomTypography.labelMd(color: cs.secondary),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniTag extends StatelessWidget {
-  const _MiniTag({
-    required this.label,
-    required this.bg,
-    required this.fg,
-  });
-
-  final String label;
-  final Color bg;
-  final Color fg;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(
-        color: bg,
+      child: InkWell(
         borderRadius: BorderRadius.circular(BloomRadius.full),
-      ),
-      child: Text(
-        label,
-        style: BloomTypography.labelSm(color: fg).copyWith(
-          fontSize: 10.5,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      borderRadius: BorderRadius.circular(BloomRadius.full),
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-        decoration: BoxDecoration(
-          color: selected ? cs.secondary : cs.surfaceContainerLowest,
-          borderRadius: BorderRadius.circular(BloomRadius.full),
-          border: Border.all(
-            color: selected ? cs.secondary : cs.outlineVariant,
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(BloomRadius.full),
+            border: Border.all(color: cs.outlineVariant),
           ),
-        ),
-        child: Text(
-          label,
-          style: BloomTypography.labelMd(
-            color: selected ? cs.onSecondary : cs.onSurface,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 15, color: cs.secondary),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: BloomTypography.labelMd(color: cs.secondary),
+                ),
+              ),
+            ],
           ),
         ),
       ),

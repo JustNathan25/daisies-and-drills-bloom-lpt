@@ -139,137 +139,136 @@ class _GuidedLessonScreenState extends State<GuidedLessonScreen> {
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
         final module = _module;
-        final headerFg = BloomLivelyHeader.foregroundColor(context);
-        final headerSubFg = BloomLivelyHeader.subtitleColor(context);
 
         return Scaffold(
           backgroundColor: cs.surface,
           body: Column(
             children: [
-              // Compact Sunflower Guided Lesson Header + 4-Step Segmented Bar
-              BloomLivelyHeader(
-                topPadding: BloomSpacing.sm,
-                bottomPadding: BloomSpacing.md,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        IconButton(
-                          onPressed: () => Navigator.of(context).pop(),
-                          icon: Icon(Icons.arrow_back, color: headerFg),
-                          visualDensity: VisualDensity.compact,
+              // Minimalist Stitch Top Bar + 4-Segment Step Progress
+              Container(
+                decoration: BoxDecoration(
+                  color: cs.surface,
+                  border: Border(
+                    bottom: BorderSide(color: cs.outlineVariant),
+                  ),
+                ),
+                child: SafeArea(
+                  bottom: false,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 720),
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          BloomSpacing.pageMargin,
+                          BloomSpacing.md,
+                          BloomSpacing.pageMargin,
+                          BloomSpacing.sm,
                         ),
-                        const SizedBox(width: 4),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                module.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: BloomTypography.titleLg(color: headerFg),
-                              ),
-                              Text(
-                                'Step ${_stepIndex + 1} of 4 • ${_stepLabels[_stepIndex]}',
-                                style: BloomTypography.labelSm(
-                                  color: headerSubFg,
+                        child: Column(
+                          children: [
+                            Row(
+                              children: [
+                                _ReaderCircleBtn(
+                                  icon: Icons.arrow_back_rounded,
+                                  tooltip: 'Back to Learn',
+                                  onTap: () => Navigator.of(context).pop(),
                                 ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: 'My study note',
-                          onPressed: () => showEditLessonNoteSheet(
-                            context,
-                            appState: widget.appState,
-                            module: module,
-                          ),
-                          icon: Icon(
-                            widget.appState
-                                    .noteForModule(module.id)
-                                    .isNotEmpty
-                                ? Icons.sticky_note_2_rounded
-                                : Icons.sticky_note_2_outlined,
-                            color: headerFg,
-                          ),
-                        ),
-                        IconButton(
-                          tooltip: module.isSaved
-                              ? 'Remove from saved'
-                              : 'Save for later',
-                          onPressed: () =>
-                              widget.appState.toggleModuleSaved(module.id),
-                          icon: Icon(
-                            module.isSaved
-                                ? Icons.bookmark
-                                : Icons.bookmark_border,
-                            color: headerFg,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: BloomSpacing.sm),
-                    // Interactive 4-Step Segmented Stepper
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
-                      child: Row(
-                        children: List.generate(4, (i) {
-                          final active = i == _stepIndex;
-                          final reached = i <= _stepIndex;
-                          return Expanded(
-                            child: Padding(
-                              padding: EdgeInsets.only(right: i < 3 ? 6 : 0),
-                              child: InkWell(
-                                borderRadius:
-                                    BorderRadius.circular(BloomRadius.full),
-                                onTap: () => _goToStep(i),
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
-                                  children: [
-                                    AnimatedContainer(
-                                      duration:
-                                          const Duration(milliseconds: 200),
-                                      height: 5,
-                                      decoration: BoxDecoration(
-                                        color: reached
-                                            ? cs.secondary
-                                            : cs.secondary
-                                                .withValues(alpha: 0.22),
-                                        borderRadius: BorderRadius.circular(
-                                          BloomRadius.full,
+                                const SizedBox(width: BloomSpacing.xs),
+                                Expanded(
+                                  child: Column(
+                                    children: [
+                                      Text(
+                                        'Lesson Reader',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: BloomTypography.titleMd(
+                                          color: cs.secondary,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 1),
+                                      Text(
+                                        'Step ${_stepIndex + 1} of 4 • ${_stepLabels[_stepIndex]}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: BloomTypography.labelSm(
+                                          color: cs.onSurfaceVariant,
+                                        ).copyWith(
+                                          fontFeatures: const [
+                                            FontFeature.tabularFigures(),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: BloomSpacing.xs),
+                                _ReaderCircleBtn(
+                                  icon: widget.appState
+                                          .noteForModule(module.id)
+                                          .isNotEmpty
+                                      ? Icons.sticky_note_2_rounded
+                                      : Icons.sticky_note_2_outlined,
+                                  tooltip: 'My study note',
+                                  onTap: () => showEditLessonNoteSheet(
+                                    context,
+                                    appState: widget.appState,
+                                    module: module,
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                _ReaderCircleBtn(
+                                  icon: module.isSaved
+                                      ? Icons.bookmark_rounded
+                                      : Icons.bookmark_border_rounded,
+                                  tooltip: module.isSaved
+                                      ? 'Remove from saved'
+                                      : 'Save for later',
+                                  highlighted: module.isSaved,
+                                  onTap: () => widget.appState
+                                      .toggleModuleSaved(module.id),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: BloomSpacing.md),
+                            // 4-Segment Interactive Step Bar
+                            Row(
+                              children: List.generate(4, (i) {
+                                final reached = i <= _stepIndex;
+                                return Expanded(
+                                  child: Padding(
+                                    padding:
+                                        EdgeInsets.only(right: i < 3 ? 6 : 0),
+                                    child: GestureDetector(
+                                      behavior: HitTestBehavior.opaque,
+                                      onTap: () => _goToStep(i),
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 4,
+                                        ),
+                                        child: AnimatedContainer(
+                                          duration:
+                                              const Duration(milliseconds: 200),
+                                          height: 6,
+                                          decoration: BoxDecoration(
+                                            color: reached
+                                                ? BloomColors.primary
+                                                : cs.surfaceContainer,
+                                            borderRadius: BorderRadius.circular(
+                                              BloomRadius.full,
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                    const SizedBox(height: 4),
-                                    Text(
-                                      _stepLabels[i],
-                                      textAlign: TextAlign.center,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: BloomTypography.labelSm(
-                                        color: active
-                                            ? headerFg
-                                            : headerSubFg,
-                                      ).copyWith(
-                                        fontSize: 10.5,
-                                        fontWeight: active
-                                            ? FontWeight.w700
-                                            : FontWeight.w500,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                                  ),
+                                );
+                              }),
                             ),
-                          );
-                        }),
+                          ],
+                        ),
                       ),
                     ),
-                  ],
+                  ),
                 ),
               ),
 
@@ -286,28 +285,73 @@ class _GuidedLessonScreenState extends State<GuidedLessonScreen> {
                   child: Center(
                     child: ConstrainedBox(
                       constraints: const BoxConstraints(maxWidth: 720),
-                      child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 220),
-                        switchInCurve: Curves.easeOutCubic,
-                        child: KeyedSubtree(
-                          key: ValueKey(_stepIndex),
-                          child: switch (_stepIndex) {
-                            0 => _buildStepUnderstand(cs, module),
-                            1 => _buildStepDistinguish(cs, module),
-                            2 => _buildStepRecall(cs, module),
-                            _ => _buildStepApply(cs, module),
-                          },
-                        ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          // Lesson Title Header (matches Stitch Lesson Reader)
+                          Wrap(
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 8,
+                            runSpacing: 4,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 3,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: cs.primaryContainer,
+                                  borderRadius:
+                                      BorderRadius.circular(BloomRadius.full),
+                                ),
+                                child: Text(
+                                  '${module.subject.shortLabel} • ${module.moduleLabel}',
+                                  style: BloomTypography.labelSm(
+                                    color: cs.onPrimaryContainer,
+                                  ).copyWith(fontWeight: FontWeight.w600),
+                                ),
+                              ),
+                              Text(
+                                '${module.readMinutes} min read',
+                                style: BloomTypography.labelSm(
+                                  color: cs.onSurfaceVariant,
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          Text(
+                            module.title,
+                            style: BloomTypography.headlineLg(
+                              color: cs.secondary,
+                            ),
+                          ),
+                          const SizedBox(height: BloomSpacing.lg),
+
+                          AnimatedSwitcher(
+                            duration: const Duration(milliseconds: 220),
+                            switchInCurve: Curves.easeOutCubic,
+                            child: KeyedSubtree(
+                              key: ValueKey(_stepIndex),
+                              child: switch (_stepIndex) {
+                                0 => _buildStepUnderstand(cs, module),
+                                1 => _buildStepDistinguish(cs, module),
+                                2 => _buildStepRecall(cs, module),
+                                _ => _buildStepApply(cs, module),
+                              },
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
               ),
 
-              // Bottom Step Navigation Bar
+              // Bottom Step Controls (Stitch: Circular Prev + Pill Next / Complete)
               Container(
                 decoration: BoxDecoration(
-                  color: cs.surfaceContainerLowest,
+                  color: cs.surface,
                   border: Border(top: BorderSide(color: cs.outlineVariant)),
                 ),
                 child: SafeArea(
@@ -318,50 +362,72 @@ class _GuidedLessonScreenState extends State<GuidedLessonScreen> {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(
                           horizontal: BloomSpacing.pageMargin,
-                          vertical: BloomSpacing.md,
+                          vertical: 12,
                         ),
                         child: Row(
                           children: [
-                            if (_stepIndex > 0) ...[
-                              OutlinedButton.icon(
-                                onPressed: () => _goToStep(_stepIndex - 1),
-                                icon: const Icon(
-                                  Icons.arrow_back_rounded,
-                                  size: 18,
-                                ),
-                                label: const Text('Back'),
-                                style: OutlinedButton.styleFrom(
-                                  foregroundColor: cs.secondary,
-                                  side: BorderSide(color: cs.outlineVariant),
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 14,
-                                    vertical: 12,
-                                  ),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      BloomRadius.full,
+                            Opacity(
+                              opacity: _stepIndex > 0 ? 1.0 : 0.4,
+                              child: Material(
+                                color: cs.surfaceContainerLowest,
+                                shape: const CircleBorder(),
+                                child: InkWell(
+                                  customBorder: const CircleBorder(),
+                                  onTap: _stepIndex > 0
+                                      ? () => _goToStep(_stepIndex - 1)
+                                      : null,
+                                  child: Container(
+                                    width: 48,
+                                    height: 48,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      border: Border.all(
+                                        color: cs.outlineVariant,
+                                      ),
+                                    ),
+                                    child: Icon(
+                                      Icons.chevron_left_rounded,
+                                      size: 24,
+                                      color: cs.secondary,
                                     ),
                                   ),
                                 ),
                               ),
-                              const SizedBox(width: BloomSpacing.sm),
-                            ],
+                            ),
+                            const SizedBox(width: BloomSpacing.sm),
                             Expanded(
-                              child: _stepIndex < 3
-                                  ? BloomPrimaryButton(
-                                      label:
-                                          'Next: ${_stepLabels[_stepIndex + 1]}',
-                                      icon: Icons.arrow_forward_rounded,
-                                      onPressed: () =>
-                                          _goToStep(_stepIndex + 1),
-                                    )
-                                  : BloomPrimaryButton(
-                                      label: module.isCompleted
-                                          ? 'Done Reviewing'
-                                          : 'Complete Lesson',
-                                      icon: Icons.check_circle_rounded,
-                                      onPressed: _completeLesson,
-                                    ),
+                              child: SizedBox(
+                                height: 48,
+                                child: _stepIndex < 3
+                                    ? BloomPrimaryButton(
+                                        label: 'Next Step',
+                                        icon: Icons.arrow_forward_rounded,
+                                        onPressed: () =>
+                                            _goToStep(_stepIndex + 1),
+                                      )
+                                    : ElevatedButton.icon(
+                                        onPressed: _completeLesson,
+                                        icon: const Icon(
+                                          Icons.check_circle_rounded,
+                                          size: 19,
+                                        ),
+                                        label: Text(
+                                          module.isCompleted
+                                              ? 'Done Reviewing'
+                                              : 'Complete Lesson',
+                                        ),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: cs.secondary,
+                                          foregroundColor: cs.onSecondary,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              BloomRadius.full,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                              ),
                             ),
                           ],
                         ),
@@ -1059,6 +1125,46 @@ class _GuidedLessonScreenState extends State<GuidedLessonScreen> {
             },
           ),
       ],
+    );
+  }
+}
+
+class _ReaderCircleBtn extends StatelessWidget {
+  const _ReaderCircleBtn({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(BloomRadius.full),
+        onTap: onTap,
+        child: Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(
+            color: highlighted
+                ? cs.primaryContainer
+                : cs.surfaceContainerLowest,
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: highlighted ? BloomColors.primary : cs.outlineVariant,
+            ),
+          ),
+          child: Icon(icon, size: 19, color: cs.secondary),
+        ),
+      ),
     );
   }
 }
