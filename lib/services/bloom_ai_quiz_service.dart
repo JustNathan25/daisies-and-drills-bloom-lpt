@@ -260,11 +260,14 @@ abstract final class BloomAiQuizService {
     return null;
   }
 
+  static final RegExp _nonAlnumRe = RegExp(r'[^a-z0-9\s]');
+  static final RegExp _whitespaceRe = RegExp(r'\s+');
+
   static List<String> _extractKeywords(String prompt) {
     return prompt
         .toLowerCase()
-        .replaceAll(RegExp(r'[^a-z0-9\s]'), ' ')
-        .split(RegExp(r'\s+'))
+        .replaceAll(_nonAlnumRe, ' ')
+        .split(_whitespaceRe)
         .where((w) => w.length >= 2 && !_stopWords.contains(w))
         .toSet()
         .toList(growable: false);
@@ -335,7 +338,7 @@ abstract final class BloomAiQuizService {
               'subject_hint': subjectHint,
             },
           )
-          .timeout(const Duration(seconds: 22));
+          .timeout(const Duration(seconds: 14));
 
       final data = res.data;
       if (data is! Map) return null;

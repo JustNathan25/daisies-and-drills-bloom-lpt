@@ -187,10 +187,11 @@ class StudyMatchRealtimeService {
   }
 
   /// Host transitions the room to `in_progress` and broadcasts an instant
-  /// `match_start` signal to all connected peers.
+  /// `match_start` signal (including shared [questionIds]) to all peers.
   static Future<void> hostStartMatch({
     required String roomId,
     required RealtimeChannel? channel,
+    List<String> questionIds = const [],
   }) async {
     final client = _clientOrNull();
     final uid = client?.auth.currentUser?.id;
@@ -212,7 +213,11 @@ class StudyMatchRealtimeService {
       try {
         await channel.sendBroadcastMessage(
           event: 'match_start',
-          payload: {'room_id': roomId, 'started_at': nowIso},
+          payload: {
+            'room_id': roomId,
+            'started_at': nowIso,
+            if (questionIds.isNotEmpty) 'question_ids': questionIds,
+          },
         );
       } catch (_) {}
     }
@@ -313,7 +318,7 @@ class StudyMatchRealtimeService {
     required String roomId,
     required void Function() onPlayersDirty,
     required void Function(StudyMatchRoomRecord room) onRoomUpdated,
-    required void Function() onMatchStartBroadcast,
+    required void Function(List<String> questionIds) onMatchStartBroadcast,
     required void Function(StudyMatchScoreBroadcast score) onScoreBroadcast,
   }) {
     final client = _clientOrNull();
@@ -352,7 +357,13 @@ class StudyMatchRealtimeService {
           )
           .onBroadcast(
             event: 'match_start',
-            callback: (_) => onMatchStartBroadcast(),
+            callback: (payload) {
+              final rawIds = payload['question_ids'];
+              final ids = rawIds is List
+                  ? rawIds.map((e) => e.toString()).toList(growable: false)
+                  : const <String>[];
+              onMatchStartBroadcast(ids);
+            },
           )
           .onBroadcast(
             event: 'score_update',

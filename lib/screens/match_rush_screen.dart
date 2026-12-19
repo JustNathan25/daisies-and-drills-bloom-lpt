@@ -63,7 +63,7 @@ class _BloomReadyUpOverlayState extends State<BloomReadyUpOverlay> {
     _completed = true;
     _stepTimer?.cancel();
     setState(() => _fadingOut = true);
-    Timer(const Duration(milliseconds: 260), () {
+    _stepTimer = Timer(const Duration(milliseconds: 260), () {
       if (mounted) widget.onFinished();
     });
   }
@@ -439,6 +439,7 @@ class _MatchRushScreenState extends State<MatchRushScreen> {
   List<_MatchPair> _leftItems = const [];
   List<_MatchPair> _rightItems = const [];
   final Set<String> _matchedIds = <String>{};
+  final Set<String> _lastRoundIds = <String>{};
   String? _selectedLeftId;
   String? _wrongRightId;
 
@@ -511,11 +512,18 @@ class _MatchRushScreenState extends State<MatchRushScreen> {
   }
 
   void _loadRound({required bool resetFeedback}) {
-    final pool = _topic == _MatchTopic.mix
+    final fullPool = _topic == _MatchTopic.mix
         ? List<_MatchPair>.from(_bank)
         : _bank.where((p) => p.topic == _topic).toList();
+    // Prefer fresh pairs that were not in the immediately preceding round
+    final freshPool =
+        fullPool.where((p) => !_lastRoundIds.contains(p.id)).toList();
+    final pool = freshPool.length >= 4 ? freshPool : fullPool;
     pool.shuffle(_rng);
     final chosen = pool.take(4).toList(growable: false);
+    _lastRoundIds
+      ..clear()
+      ..addAll(chosen.map((p) => p.id));
     final rightShuffled = List<_MatchPair>.from(chosen)..shuffle(_rng);
 
     setState(() {

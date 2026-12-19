@@ -135,6 +135,7 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
   _FlashcardFilter _activeFilter = _FlashcardFilter.all;
   late List<_DeckCard> _allCards;
   late List<_DeckCard> _cards;
+  late List<_FlashcardFilter> _availableFilters;
   final Set<String> _masteredKeys = <String>{};
   int _index = 0;
   bool _flipped = false;
@@ -145,6 +146,10 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
     super.initState();
     _allCards = _buildAllCards();
     _cards = List<_DeckCard>.from(_allCards);
+    _availableFilters = _FlashcardFilter.values.where((f) {
+      if (f == _FlashcardFilter.all) return true;
+      return _filteredCards(f).isNotEmpty;
+    }).toList(growable: false);
   }
 
   List<_DeckCard> _buildAllCards() {
@@ -301,10 +306,7 @@ class _FlashcardDeckScreenState extends State<FlashcardDeckScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    final availableFilters = _FlashcardFilter.values.where((f) {
-      if (f == _FlashcardFilter.all) return true;
-      return _filteredCards(f).isNotEmpty;
-    }).toList(growable: false);
+    final availableFilters = _availableFilters;
 
     final total = _cards.length;
     final currentCard = total > 0 ? _cards[_index % total] : null;

@@ -90,6 +90,7 @@ class _ChatEntry {
 }
 
 class _BloomAiChatScreenState extends State<BloomAiChatScreen> {
+  static final RegExp _tokenSplitRe = RegExp(r'[^a-z0-9]+');
   final TextEditingController _inputController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final List<_ChatEntry> _messages = [];
@@ -102,7 +103,9 @@ class _BloomAiChatScreenState extends State<BloomAiChatScreen> {
     _remainingDrills = widget.initialRemainingDrills ??
         BloomAiQuizService.dailyFreeAiLimit;
     _seedInitialDemoConversation();
-    if (widget.appState.isSignedIn && !widget.appState.isPreviewMode) {
+    if (widget.initialRemainingDrills == null &&
+        widget.appState.isSignedIn &&
+        !widget.appState.isPreviewMode) {
       BloomAiQuizService.fetchRemainingAiQuota().then((rem) {
         if (!mounted) return;
         setState(() => _remainingDrills = rem);
@@ -195,7 +198,7 @@ class _BloomAiChatScreenState extends State<BloomAiChatScreen> {
   StudyModule? _findMatchingModule(String query) {
     final q = query.toLowerCase();
     final tokens = q
-        .split(RegExp(r'[^a-z0-9]+'))
+        .split(_tokenSplitRe)
         .where((t) => t.length >= 3)
         .toList();
     if (tokens.isEmpty) return null;

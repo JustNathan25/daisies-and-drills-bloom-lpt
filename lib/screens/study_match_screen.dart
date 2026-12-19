@@ -143,6 +143,7 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
   bool _isBotMatch = false;
   bool _youReadyConfirmed = false;
   bool _isReadyingUp = false;
+  bool _backfillLocked = false;
   bool _isRealtimeRoom = false;
   String? _activeRoomId;
   String? _roomHostUserId;
@@ -355,6 +356,7 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
     _isBotMatch = false;
     _youReadyConfirmed = false;
     _isReadyingUp = false;
+    _backfillLocked = false;
     _joinedPlayersCount = 1;
     _waitSeconds = 0;
   }
@@ -412,10 +414,12 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
     if (!mounted) return;
     setState(() {
       _players = padded;
-      _joinedPlayersCount = realPlayers.length.clamp(1, 5);
-      if (_joinedPlayersCount >= 5) {
-        _isSearching = false;
-        _waitClockTimer?.cancel();
+      if (!_backfillLocked) {
+        _joinedPlayersCount = realPlayers.length.clamp(1, 5);
+        if (_joinedPlayersCount >= 5) {
+          _isSearching = false;
+          _waitClockTimer?.cancel();
+        }
       }
       final me = realPlayers.where((p) => p.isYou).firstOrNull;
       if (me != null) {
@@ -450,6 +454,7 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
       if (_waitSeconds >= _autoBackfillSeconds && _joinedPlayersCount < 5) {
         t.cancel();
         setState(() {
+          _backfillLocked = true;
           _joinedPlayersCount = 5;
           _isSearching = false;
         });
@@ -469,7 +474,17 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
           )
         : null;
 
-    if (!mounted || _phase != _MatchPhase.waitingRoom) return;
+    if (!mounted || _phase != _MatchPhase.waitingRoom) {
+      // User cancelled or exited mid-flight — clean up the orphan room immediately
+      if (room != null) {
+        StudyMatchRealtimeService.leaveRoom(
+          roomId: room.id,
+          isHost: room.hostUserId == StudyMatchRealtimeService.currentUserId,
+          wasWaiting: true,
+        );
+      }
+      return;
+    }
 
     if (room != null) {
       _isRealtimeRoom = true;
@@ -506,15 +521,23 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
             _cancelToMainLobby();
           }
         },
-        onMatchStartBroadcast: () {
+        onMatchStartBroadcast: (broadcastIds) {
           if (!mounted || _phase != _MatchPhase.waitingRoom) return;
+          if (broadcastIds.length >= 10) {
+            _sharedQuestionIds = broadcastIds;
+          }
+          _backfillLocked = true;
           _joinedPlayersCount = 5;
           _isSearching = false;
           _waitClockTimer?.cancel();
           _startLiveQuiz();
         },
         onScoreBroadcast: (packet) {
-          if (!mounted || _phase != _MatchPhase.liveQuiz) return;
+          if (!mounted ||
+              (_phase != _MatchPhase.liveQuiz &&
+                  _phase != _MatchPhase.result)) {
+            return;
+          }
           final idx = _players.indexWhere((p) => p.id == packet.userId);
           if (idx <= 0) return;
           setState(() {
@@ -581,6 +604,7 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
       await StudyMatchRealtimeService.hostStartMatch(
         roomId: _activeRoomId!,
         channel: _roomChannel,
+        questionIds: _sharedQuestionIds,
       );
     }
     if (mounted && _phase == _MatchPhase.waitingRoom) {
@@ -979,42 +1003,50 @@ class _StudyMatchScreenState extends State<StudyMatchScreen> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
-    return Scaffold(
-      backgroundColor: cs.surface,
-      body: Stack(
-        children: [
-          SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 640),
-                child: switch (_phase) {
-                  _MatchPhase.mainLobby => _buildMainLobbyView(cs),
-                  _MatchPhase.waitingRoom => _buildWaitingRoomView(cs),
-                  _MatchPhase.liveQuiz => _buildLiveQuizView(cs),
-                  _MatchPhase.result => _buildResultView(cs),
-                },
+    return PopScope(
+      canPop: _phase != _MatchPhase.liveQuiz,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _phase == _MatchPhase.liveQuiz) {
+          _confirmLeaveMatch();
+        }
+      },
+      child: Scaffold(
+        backgroundColor: cs.surface,
+        body: Stack(
+          children: [
+            SafeArea(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 640),
+                  child: switch (_phase) {
+                    _MatchPhase.mainLobby => _buildMainLobbyView(cs),
+                    _MatchPhase.waitingRoom => _buildWaitingRoomView(cs),
+                    _MatchPhase.liveQuiz => _buildLiveQuizView(cs),
+                    _MatchPhase.result => _buildResultView(cs),
+                  },
+                ),
               ),
             ),
-          ),
 
-          // Full-screen Ready Up! -> 3 -> 2 -> 1 -> GO! countdown transition
-          if (_phase == _MatchPhase.liveQuiz && _showReadyOverlay)
-            Positioned.fill(
-              child: BloomReadyUpOverlay(
-                key: ValueKey<int>(_overlayRunKey),
-                badgeLabel: _isBotMatch
-                    ? 'STUDY MATCH • VS BOTS (5 PLAYERS)'
-                    : 'STUDY MATCH • 5 PLAYERS',
-                subtitle:
-                    '10s per question • 5 Easy, 3 Medium, 2 Hard — Answer fast!',
-                onFinished: () {
-                  if (!mounted) return;
-                  setState(() => _showReadyOverlay = false);
-                  _startQuestionTimer();
-                },
+            // Full-screen Ready Up! -> 3 -> 2 -> 1 -> GO! countdown transition
+            if (_phase == _MatchPhase.liveQuiz && _showReadyOverlay)
+              Positioned.fill(
+                child: BloomReadyUpOverlay(
+                  key: ValueKey<int>(_overlayRunKey),
+                  badgeLabel: _isBotMatch
+                      ? 'STUDY MATCH • VS BOTS (5 PLAYERS)'
+                      : 'STUDY MATCH • 5 PLAYERS',
+                  subtitle:
+                      '10s per question • 5 Easy, 3 Medium, 2 Hard — Answer fast!',
+                  onFinished: () {
+                    if (!mounted) return;
+                    setState(() => _showReadyOverlay = false);
+                    _startQuestionTimer();
+                  },
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     );
   }
